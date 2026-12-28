@@ -14,6 +14,7 @@ import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.fetchJournalCapability
 import app.solstone.core.segment.SealedSegment
 import app.solstone.core.segment.SegmentPayload
+import app.solstone.core.sources.OBSIDIAN_STREAM
 import app.solstone.core.sources.PayloadRef
 import app.solstone.platform.foldersync.DISCARDED_LOCALLY
 import app.solstone.platform.foldersync.FolderCheckWorker
@@ -529,10 +530,11 @@ class ObsidianSession(
         val persistedReadFailure = enabled && persistedStreak >= OBSIDIAN_BACKGROUND_READ_FAILURE_THRESHOLD
         val effectiveFault = resolveObsidianEffectiveFault(ledger, global, fault, enabled)
         val instance = currentJournalId()
+        val latestObsidian = delivery.latestDelivered(OBSIDIAN_STREAM, instance)
         val activeBatches = batches.filter { batch ->
             if (!batch.spooled) return@filter true
             val row = delivery.receipt(batch.keys.day, "obsidian", batch.name)
-            row == null || !isUnfixableFailedSegment(row, instance)
+            row == null || !isUnfixableFailedSegment(row, instance, latestObsidian)
         }
         ui = ObsidianUi(configured = root != null, enabled = enabled, paused = globalPause || pauseOwed || ledger.get(global, "settings", "paused") == "1",
             vault = meta("vault"), lastChecked = meta("last_scan")?.toLong(),

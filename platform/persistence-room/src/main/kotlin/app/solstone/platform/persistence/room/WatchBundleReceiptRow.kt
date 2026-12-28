@@ -5,9 +5,13 @@ package app.solstone.platform.persistence.room
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "watch_bundle_receipt")
+@Entity(
+    tableName = "watch_bundle_receipt",
+    indices = [Index(value = ["segment_id"])],
+)
 data class WatchBundleReceiptRow(
     @PrimaryKey
     @ColumnInfo(name = "bundle_id")

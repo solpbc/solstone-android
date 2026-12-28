@@ -512,7 +512,6 @@ class SyncWithTransportTest {
             override fun receiptByBundleId(bundleId: String): app.solstone.platform.persistence.room.WatchBundleReceiptRow? = null
             override fun insertSegment(segment: SegmentRow) = Unit
             override fun insertFiles(files: List<SegmentFileRow>) = Unit
-            override fun insertEvents(events: List<EventRow>) = Unit
             override fun segmentsByState(state: QueueState): List<SegmentRow> = emptyList()
             override fun segmentsForDrain(stream: String): List<SegmentRow> = store.segmentsForDrain()
             override fun segmentsByDay(day: String): List<SegmentRow> = emptyList()
@@ -540,7 +539,6 @@ class SyncWithTransportTest {
                 return 1
             }
             override fun deleteFilesBySegmentId(segmentId: String): Int = 0
-            override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int = 0
         }
         val finisher = ConfirmedCopyFinisher(spoolRoot = spool, dao = dao)
         val client = RecordingPlHttpClient(statusOk(), uploadRequiredSegments(), ingestAccepted())
@@ -609,7 +607,6 @@ class SyncWithTransportTest {
             override fun receiptByBundleId(bundleId: String): app.solstone.platform.persistence.room.WatchBundleReceiptRow? = null
             override fun insertSegment(segment: SegmentRow) = Unit
             override fun insertFiles(files: List<SegmentFileRow>) = Unit
-            override fun insertEvents(events: List<EventRow>) = Unit
             override fun segmentsByState(state: QueueState): List<SegmentRow> = emptyList()
             override fun segmentsForDrain(stream: String): List<SegmentRow> = store.segmentsForDrain()
             override fun segmentsByDay(day: String): List<SegmentRow> = emptyList()
@@ -637,7 +634,6 @@ class SyncWithTransportTest {
                 return 1
             }
             override fun deleteFilesBySegmentId(segmentId: String): Int = 0
-            override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int = 0
         }
         val finisher = ConfirmedCopyFinisher(spoolRoot = spool, dao = dao)
         val client = RecordingPlHttpClient(*responses.toTypedArray())

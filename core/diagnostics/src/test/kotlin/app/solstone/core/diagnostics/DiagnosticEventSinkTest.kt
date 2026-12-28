@@ -69,11 +69,6 @@ class DiagnosticEventSinkTest {
 
     @Test
     fun formatDiagEventsAreTightAndRedacted() {
-        assertEquals("kind=fgs phase=create", formatDiagEvent(DiagEvent.FgsLifecycle(DiagEvent.FgsPhase.CREATE)))
-        assertEquals(
-            "kind=fgs phase=start startId=1 flags=0",
-            formatDiagEvent(DiagEvent.FgsLifecycle(DiagEvent.FgsPhase.START, startId = 1, flags = 0)),
-        )
         assertEquals(
             "kind=mem trim=15",
             formatDiagEvent(DiagEvent.MemoryPressure.Trim(level = 15)),

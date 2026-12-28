@@ -20,6 +20,7 @@ import app.solstone.core.spool.RecoveryScanner
 import app.solstone.core.spool.applyRecoveryActions
 import app.solstone.core.spool.emitDroppedRecoveryEvents
 import app.solstone.core.identity.JournalConfirmationPolicy
+import app.solstone.core.identity.SubscriptionHandle
 import app.solstone.core.identity.confirmedFor
 import app.solstone.platform.identity.file.CommitMarkerStatus
 import app.solstone.platform.identity.file.PairingCommitMarker
@@ -79,6 +80,33 @@ interface ObserverRuntimeContainer {
  */
 internal fun journalIdToStamp(marker: PairingCommitMarker?, isConfirmed: (String) -> Boolean): String? =
     marker?.takeIf { it.status == CommitMarkerStatus.COMMITTED && isConfirmed(it.clientCertSha256.orEmpty()) }?.instanceId
+
+/** Isolates routine spool-to-Room reconciliation failures so confirmed-copy eviction still runs. */
+internal fun runJournalCacheMaintenancePass(
+    reconcile: () -> Unit,
+    finish: () -> Unit,
+    onReconcileError: (Throwable) -> Unit,
+) {
+    runCatching(reconcile).onFailure(onReconcileError)
+    finish()
+}
+
+/**
+ * Attaches both synchronous legacy confirmation listening and active-pairing observation (covering
+ * keyed pairings), returning a single cleanup handle invoked on container close.
+ */
+internal fun attachPairingGapListeners(
+    confirmation: app.solstone.core.identity.JournalConfirmationStore?,
+    observePairingChanges: ((() -> Unit) -> SubscriptionHandle)?,
+    onChanged: () -> Unit,
+): () -> Unit {
+    val removeConfirm = confirmation?.addListener(onChanged)
+    val pairingSub = observePairingChanges?.invoke(onChanged)
+    return {
+        pairingSub?.cancel()
+        removeConfirm?.invoke()
+    }
+}
 
 class ObserverAppContainer(
     private val context: Context,
@@ -151,11 +179,22 @@ class ObserverAppContainer(
             }
         },
         monotonicElapsedMs = SystemClock::elapsedRealtime,
-        runPass = { finisher.finishPass() },
+        runPass = {
+            runJournalCacheMaintenancePass(
+                reconcile = {
+                    SpoolRoomReconciler(spoolDir, database.segmentDao()) { line ->
+                        Log.w("SpoolRoomReconciler", line)
+                    }.reconcile()
+                },
+                finish = { finisher.finishPass() },
+                onReconcileError = { error ->
+                    Log.w("SpoolRoomReconciler", "routine reconcile failed: ${error.javaClass.simpleName}", error)
+                },
+            )
+        },
     )
 
     @Volatile private var activePipeline: CapturePipeline? = null
-    private var previousDiagnostics: HarnessDiagnostics? = null
     @Volatile private var backgroundStatusRefreshListener: (() -> Unit)? = null
 
     /**
@@ -206,7 +245,7 @@ class ObserverAppContainer(
         refreshWithoutStoppingService = { ObserverForegroundService.refreshRunningCaptureTypes(context) },
     )
 
-    private var removeConfirmationListener: (() -> Unit)? = null
+    private var removePairingListeners: (() -> Unit)? = null
     private var removeTransferActivityListener: AutoCloseable? = null
 
     override val flavor: SharedObserverFlavor = buildObserverFlavor(
@@ -392,7 +431,6 @@ class ObserverAppContainer(
                     runCatching { controller.reconcile(ObserverStartMode.Rehydrate) }
                     runCatching {
                         val current = controller.diagnostics()
-                        previousDiagnostics = current
                         backgroundStatusRefreshListener?.invoke()
                         sources.refreshSubscribersIfChanged()
                         refreshServiceNotification(current)
@@ -459,7 +497,13 @@ class ObserverAppContainer(
             }
         }
         controller.onPairingCommitted = { applyPairedJournal() }
-        removeConfirmationListener = flavor.journalConfirmation?.addListener { applyPairedJournal() }
+        // Keep synchronous legacy confirmation listener attached alongside async-warmed keyed
+        // observation so a legacy confirmation immediately stamps GapNoticeStore.
+        removePairingListeners = attachPairingGapListeners(
+            confirmation = flavor.journalConfirmation,
+            observePairingChanges = flavor.observePairingChanges,
+            onChanged = { applyPairedJournal() },
+        )
         removeTransferActivityListener = app.solstone.platform.work.SyncTransferActivity.tracker.addOnChangeListener {
             refreshStatusInBackground()
         }
@@ -500,9 +544,12 @@ class ObserverAppContainer(
                         emitDroppedRecoveryEvents(events, gapListener)
                     },
                     {
-                        SpoolRoomReconciler(spoolDir, database.segmentDao()) { line ->
-                            Log.w("SpoolRoomReconciler", line)
-                        }.reconcile()
+                        SpoolRoomReconciler(
+                            baseDir = spoolDir,
+                            dao = database.segmentDao(),
+                            log = { line -> Log.w("SpoolRoomReconciler", line) },
+                            pruneUnmatchedWatchIntents = true,
+                        ).reconcile()
                     },
                     { gaps?.dropGoneSeenMaterials() },
                     { gaps?.sweepMilestone(unknown.toList()) },
@@ -529,13 +576,15 @@ class ObserverAppContainer(
     }
 
     private fun committedJournalId(): String? =
-        journalIdToStamp(PairingCommitMarker.parse(java.io.File(context.filesDir, "pl/pairing.commit"))) { fingerprint ->
-            flavor.journalConfirmation?.let { confirmedFor(JournalConfirmationPolicy.consults, it, fingerprint) } ?: true
-        }
+        flavor.committedJournalId?.invoke()
+            ?: journalIdToStamp(PairingCommitMarker.parse(java.io.File(context.filesDir, "pl/pairing.commit"))) { fingerprint ->
+                flavor.journalConfirmation?.let { confirmedFor(JournalConfirmationPolicy.consults, it, fingerprint) } ?: true
+            }
 
     override fun close() {
         recoveryClosed = true
-        removeConfirmationListener?.invoke()
+        removePairingListeners?.invoke()
+        removePairingListeners = null
         removeTransferActivityListener?.close()
         removeTransferActivityListener = null
         ObserverForegroundService.onDestroyCallback = null

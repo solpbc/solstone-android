@@ -28,15 +28,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Instrumented coverage for the durable Room queue store on a real Android runtime.
+ * Instrumented coverage for durable [SegmentDao] lifecycle transitions and persistence on a real Android runtime.
  */
 @RunWith(AndroidJUnit4::class)
-class RoomQueueStoreInstrumentedTest {
+class SegmentDaoLifecycleInstrumentedTest {
 
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
     private lateinit var db: SolstonePersistenceDatabase
     private lateinit var dao: SegmentDao
-    private lateinit var store: RoomQueueStore
 
     @Before
     fun setUp() {
@@ -44,7 +43,6 @@ class RoomQueueStoreInstrumentedTest {
             .allowMainThreadQueries()
             .build()
         dao = db.segmentDao()
-        store = RoomQueueStore(db)
     }
 
     @After
@@ -82,9 +80,9 @@ class RoomQueueStoreInstrumentedTest {
             segment("u", QueueState.RECORDING, sealedAt = 100),
             listOf(file("u", "audio", "sha-old")),
         )
-        store.advance("u", QueueEvent.SEAL)
-        store.advance("u", QueueEvent.START_UPLOAD)
-        store.advance("u", QueueEvent.MARK_UPLOADED)
+        dao.advanceState("u", QueueEvent.SEAL)
+        dao.advanceState("u", QueueEvent.START_UPLOAD)
+        dao.advanceState("u", QueueEvent.MARK_UPLOADED)
         dao.recordUploaded("u")
         dao.recordAttempt("u", 3, 999, "home-1")
 
@@ -144,26 +142,26 @@ class RoomQueueStoreInstrumentedTest {
     fun advanceState_followsLegalLifecycleAndRejectsIllegalTransitions() {
         dao.insertSegmentWithFiles(segment("up", QueueState.RECORDING, sealedAt = 100), emptyList())
 
-        assertEquals(QueueState.SEALED, store.advance("up", QueueEvent.SEAL))
-        assertEquals(QueueState.UPLOADING, store.advance("up", QueueEvent.START_UPLOAD))
-        assertEquals(QueueState.UPLOADED, store.advance("up", QueueEvent.MARK_UPLOADED))
-        assertEquals(QueueState.EVICTED, store.advance("up", QueueEvent.FINISH))
-        assertEquals(QueueState.EVICTED, store.advance("up", QueueEvent.FINISH))
+        assertEquals(QueueState.SEALED, dao.advanceState("up", QueueEvent.SEAL))
+        assertEquals(QueueState.UPLOADING, dao.advanceState("up", QueueEvent.START_UPLOAD))
+        assertEquals(QueueState.UPLOADED, dao.advanceState("up", QueueEvent.MARK_UPLOADED))
+        assertEquals(QueueState.EVICTED, dao.advanceState("up", QueueEvent.FINISH))
+        assertEquals(QueueState.EVICTED, dao.advanceState("up", QueueEvent.FINISH))
         assertEquals(QueueState.EVICTED, stateOf("up"))
 
         // Illegal transition throws and leaves the persisted state untouched.
         dao.insertSegmentWithFiles(segment("rec", QueueState.RECORDING, sealedAt = 200), emptyList())
         assertThrows(IllegalStateException::class.java) {
-            store.advance("rec", QueueEvent.MARK_UPLOADED)
+            dao.advanceState("rec", QueueEvent.MARK_UPLOADED)
         }
         assertThrows(IllegalStateException::class.java) {
-            store.advance("rec", QueueEvent.FINISH)
+            dao.advanceState("rec", QueueEvent.FINISH)
         }
         assertEquals(QueueState.RECORDING, stateOf("rec"))
 
         // Advancing a missing segment is a hard error, not a silent no-op.
         assertThrows(NoSuchElementException::class.java) {
-            store.advance("ghost", QueueEvent.SEAL)
+            dao.advanceState("ghost", QueueEvent.SEAL)
         }
     }
 
@@ -177,7 +175,7 @@ class RoomQueueStoreInstrumentedTest {
                 segment("r", QueueState.RECORDING, sealedAt = 100),
                 listOf(file("r", "audio", "sha-reboot")),
             )
-            RoomQueueStore(first).advance("r", QueueEvent.SEAL)
+            first.segmentDao().advanceState("r", QueueEvent.SEAL)
             first.close() // simulate process death / device reboot
 
             val second = openFileBacked(name)

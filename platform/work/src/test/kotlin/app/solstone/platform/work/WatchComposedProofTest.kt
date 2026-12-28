@@ -60,6 +60,8 @@ class WatchComposedProofTest {
         }
 
         override fun receiptByBundleId(bundleId: String): WatchBundleReceiptRow? = receipts[bundleId]
+        override fun receiptBySegmentId(segmentId: String): WatchBundleReceiptRow? =
+            receipts.values.firstOrNull { it.segmentId == segmentId }
 
         override fun insertSegment(segment: SegmentRow) {
             segments[segment.id] = segment
@@ -70,8 +72,6 @@ class WatchComposedProofTest {
                 this.files.getOrPut(f.segmentId) { mutableListOf() }.add(f)
             }
         }
-
-        override fun insertEvents(events: List<EventRow>) = Unit
 
         override fun segmentsByState(state: QueueState): List<SegmentRow> =
             segments.values.filter { it.state == state }
@@ -132,11 +132,6 @@ class WatchComposedProofTest {
             files.remove(segmentId)
             return 1
         }
-
-        override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int {
-            segmentIds.forEach { files.remove(it) }
-            return 1
-        }
     }
 
     private companion object {
@@ -164,12 +159,10 @@ class WatchComposedProofTest {
     fun sameDayAndSameKeyIngestDoesNotDropWatchBundle() {
         val root = Files.createTempDirectory("watch-composed-proof-same-key")
         val spoolDir = root.resolve("spool")
-        val stagingDir = root.resolve("staging")
         Files.createDirectories(spoolDir)
-        Files.createDirectories(stagingDir)
 
         val dao = InMemorySegmentDao()
-        val publisher = WatchCustodyPublisher(spoolDir, stagingDir, dao) { 1000L }
+        val publisher = WatchCustodyPublisher(spoolDir, dao) { 1000L }
 
         // Both phone audio and watch bundle share this exact day and HHMMSS_LEN
         val sharedDay = "20261109"
@@ -341,12 +334,10 @@ class WatchComposedProofTest {
     fun locationRoundTripAndDeniedLocationOmission() {
         val root = Files.createTempDirectory("watch-location-round-trip")
         val spoolDir = root.resolve("spool")
-        val stagingDir = root.resolve("staging")
         Files.createDirectories(spoolDir)
-        Files.createDirectories(stagingDir)
 
         val dao = InMemorySegmentDao()
-        val publisher = WatchCustodyPublisher(spoolDir, stagingDir, dao) { 1000L }
+        val publisher = WatchCustodyPublisher(spoolDir, dao) { 1000L }
 
         // 1. With location fix
         val fix = WatchLocationFix(

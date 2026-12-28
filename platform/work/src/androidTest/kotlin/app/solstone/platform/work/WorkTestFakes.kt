@@ -79,15 +79,22 @@ internal class FakeDrainStore(
         return 1
     }
 
-    override fun pendingCount(stream: String, homeInstanceId: String?): Int =
-        rows.values.count {
+    override fun pendingCount(stream: String, homeInstanceId: String?): Int {
+        val latestObsidian = if (stream == app.solstone.core.sources.OBSIDIAN_STREAM) {
+            latestDelivered(app.solstone.core.sources.OBSIDIAN_STREAM, homeInstanceId)
+        } else {
+            null
+        }
+        return rows.values.count {
             it.stream == stream &&
                 app.solstone.platform.persistence.room.isSealedQueuedWaitingSegment(
                     row = it,
                     hasFiles = mutableFiles[it.id].orEmpty().isNotEmpty(),
                     homeInstanceId = homeInstanceId,
+                    latestObsidian = latestObsidian,
                 )
         }
+    }
 
     override fun upsertSyncState(row: SyncStateRow) {
         syncState = row

@@ -4,6 +4,7 @@
 package app.solstone.platform.persistence.room
 
 import app.solstone.core.model.QueueState
+import app.solstone.core.sources.OBSIDIAN_STREAM
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
@@ -37,7 +38,12 @@ class FailedSegmentRetirer(
         if (row.lastError?.startsWith("local copy unproven:") == true) {
             return FailedSegmentRetirementResult.ReadOnly
         }
-        if (!isUnfixableFailedSegment(row, homeInstanceId)) {
+        val latestObsidian = if (row.stream == OBSIDIAN_STREAM) {
+            dao.latestDelivered(OBSIDIAN_STREAM, homeInstanceId)
+        } else {
+            null
+        }
+        if (!isUnfixableFailedSegment(row, homeInstanceId, latestObsidian)) {
             return FailedSegmentRetirementResult.InFlight
         }
 
@@ -78,7 +84,7 @@ class FailedSegmentRetirer(
             return FailedSegmentRetirementResult.IoError
         }
 
-        dao.markRetiredSegmentLocalCopyAbsent(segmentId)
+        dao.markLocalCopyAbsent(segmentId)
         return FailedSegmentRetirementResult.Retired
     }
 }

@@ -30,7 +30,7 @@ import app.solstone.core.model.QueueState
         SourceIntakeFixRow::class,
         SourceIntakeSeenRow::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 @TypeConverters(QueueStateConverters::class)

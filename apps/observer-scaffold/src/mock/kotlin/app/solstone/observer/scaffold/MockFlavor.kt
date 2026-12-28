@@ -59,7 +59,10 @@ fun buildObserverFlavor(
     val coordinator = JournalVersionRefreshCoordinator(journalVersionStore)
     val heartbeat = MockHeartbeat()
     val sync = MockSyncEnqueue()
-    val evidenceReader = RealEvidenceReader(database.segmentDao())
+    val evidenceReader = RealEvidenceReader(
+        dao = database.segmentDao(),
+        pendingFolders = pendingFolders,
+    )
     val opportunisticSync = OpportunisticSync(evidenceReader, sync, NoopNetworkAvailability)
     val controller = HarnessController(
         permissionStatusReader = AndroidPermissionStatusReader(context),

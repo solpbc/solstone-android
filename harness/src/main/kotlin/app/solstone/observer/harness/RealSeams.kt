@@ -35,7 +35,6 @@ import app.solstone.core.pl.RelayPairLink
 import app.solstone.core.sources.CALENDAR_STREAM
 import app.solstone.core.sources.OBSIDIAN_STREAM
 import app.solstone.core.sources.SCREENSHOTS_STREAM
-import app.solstone.core.sources.DELIVERY_STREAMS
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.core.sources.WATCH_STREAM
 import app.solstone.platform.fgs.ObserverForegroundService
@@ -632,10 +631,52 @@ class AndroidNetworkAvailability(context: Context) : NetworkAvailability {
     }
 }
 
+internal data class PendingBacklogCounts(
+    val mainPending: Int,
+    val watchPending: Int,
+    val calendarPending: Int,
+    val calendarHeldForJournal: Boolean,
+    val obsidianPending: Int,
+    val screenshotsPending: Int,
+    val foldersPending: Int,
+    val glowPending: Int,
+    val importPending: Int,
+) {
+    val totalPending: Int
+        get() = mainPending + calendarPending + obsidianPending + screenshotsPending + foldersPending + glowPending + watchPending + importPending
+}
+
+internal fun countPendingBacklog(
+    dao: SegmentDao,
+    instance: String?,
+    calendarHeld: Boolean = false,
+    obsidianSupported: Boolean = true,
+    screenshotsSupported: Boolean = true,
+    pendingFolders: Int = 0,
+    pendingGlows: Int = 0,
+    pendingImports: Int = 0,
+): PendingBacklogCounts {
+    val rawCalendarPending = dao.pendingCount(CALENDAR_STREAM, instance)
+    val calendarHeldForJournal = calendarHeld && rawCalendarPending > 0
+    return PendingBacklogCounts(
+        mainPending = dao.pendingCount(MAIN_STREAM, instance),
+        watchPending = dao.pendingCount(WATCH_STREAM, instance),
+        calendarPending = if (calendarHeldForJournal) 0 else rawCalendarPending,
+        calendarHeldForJournal = calendarHeldForJournal,
+        obsidianPending = if (obsidianSupported) dao.pendingCount(OBSIDIAN_STREAM, instance) else 0,
+        screenshotsPending = if (screenshotsSupported) dao.pendingCount(SCREENSHOTS_STREAM, instance) else 0,
+        foldersPending = pendingFolders,
+        glowPending = pendingGlows,
+        importPending = pendingImports,
+    )
+}
+
 class RealEvidenceReader(
     private val dao: SegmentDao,
     private val currentJournalId: () -> String? = { null },
     private val pendingImports: () -> Int = { 0 },
+    private val pendingFolders: () -> Int = { 0 },
+    private val pendingGlows: () -> Int = { 0 },
 ) : EvidenceReader {
     override fun listEvidence(): List<HarnessEvidenceSegment> =
         dao.segmentsByState(QueueState.SEALED).map { row ->
@@ -660,10 +701,16 @@ class RealEvidenceReader(
             )
         }
 
-    override fun pendingCount(): Int {
-        val instance = currentJournalId()
-        return DELIVERY_STREAMS.sumOf { dao.pendingCount(it, instance) } + pendingImports()
-    }
+    // Wake truth intentionally does not suppress streams on cached unsupported journal capabilities,
+    // so network recovery still wakes sync to re-probe after a journal upgrade.
+    override fun pendingCount(): Int =
+        countPendingBacklog(
+            dao = dao,
+            instance = currentJournalId(),
+            pendingFolders = pendingFolders(),
+            pendingGlows = pendingGlows(),
+            pendingImports = pendingImports(),
+        ).totalPending
 
     override fun syncState(): HarnessSyncState {
         val row = dao.syncState()
@@ -710,32 +757,32 @@ class RealBacklogStatusReader(
             null
         }
         val importBacklog = imports?.let { runCatching(it).getOrNull() }
-        val instance = identity?.instanceId ?: currentJournalId()
-        val rawCalendarPending = dao.pendingCount(CALENDAR_STREAM, instance)
-        val calendarHeldForJournal = journal != null &&
-            calendarCapability(journal.first, journal.second) == 0 &&
-            rawCalendarPending > 0
-        val calendarPending = if (calendarHeldForJournal) 0 else rawCalendarPending
-        val obsidianSupported = obsidianCapability() != false
-        val screenshotsSupported = screenshotsCapability() != false
-        val obsidianPending = if (obsidianSupported) dao.pendingCount(OBSIDIAN_STREAM, instance) else 0
-        val screenshotsPending = if (screenshotsSupported) dao.pendingCount(SCREENSHOTS_STREAM, instance) else 0
-        val foldersPending = pendingFolders()
-        val glowPending = pendingGlows()
-        val mainPending = dao.pendingCount(MAIN_STREAM, instance)
-        val watchPending = dao.pendingCount(WATCH_STREAM, instance)
-        val importPending = importBacklog?.pendingCount ?: 0
-        val pendingCount = mainPending + calendarPending + obsidianPending + screenshotsPending + foldersPending + glowPending + watchPending + importPending
+        val instance = if (snapshot is PairingGraphSnapshot.Uncertain) {
+            null
+        } else {
+            identity?.instanceId ?: currentJournalId() ?: journal?.first
+        }
+        val counts = countPendingBacklog(
+            dao = dao,
+            instance = instance,
+            calendarHeld = journal != null && calendarCapability(journal.first, journal.second) == 0,
+            obsidianSupported = obsidianCapability() != false,
+            screenshotsSupported = screenshotsCapability() != false,
+            pendingFolders = pendingFolders(),
+            pendingGlows = pendingGlows(),
+            pendingImports = importBacklog?.pendingCount ?: 0,
+        )
+        val pendingCount = counts.totalPending
         val transferring = activelyTransferring() || (importBacklog?.sending == true)
         val presented = present?.invoke(pendingCount, transferring)
         val pendingSourceIds = buildList {
-            if (mainPending > 0) addAll(dao.pendingSourceIds(MAIN_STREAM, instance))
-            if (watchPending > 0) addAll(dao.pendingSourceIds(WATCH_STREAM, instance))
-            if (calendarPending > 0) add(CALENDAR_STREAM)
-            if (obsidianPending > 0) add(OBSIDIAN_STREAM)
-            if (screenshotsPending > 0) add(SCREENSHOTS_STREAM)
-            if (foldersPending > 0) add(app.solstone.core.sources.FOLDERS_SOURCE_ID)
-            if (glowPending > 0) add("glow")
+            if (counts.mainPending > 0) addAll(dao.pendingSourceIds(MAIN_STREAM, instance))
+            if (counts.watchPending > 0) addAll(dao.pendingSourceIds(WATCH_STREAM, instance))
+            if (counts.calendarPending > 0) add(CALENDAR_STREAM)
+            if (counts.obsidianPending > 0) add(OBSIDIAN_STREAM)
+            if (counts.screenshotsPending > 0) add(SCREENSHOTS_STREAM)
+            if (counts.foldersPending > 0) add(app.solstone.core.sources.FOLDERS_SOURCE_ID)
+            if (counts.glowPending > 0) add("glow")
         }.distinct()
         val backlog = HarnessBacklogStatus(
             plStatus = status,
@@ -744,7 +791,7 @@ class RealBacklogStatusReader(
             pendingSourceIds = pendingSourceIds,
             journalVersion = journalVersion,
             imports = importBacklog,
-            calendarHeldForJournal = calendarHeldForJournal,
+            calendarHeldForJournal = counts.calendarHeldForJournal,
             glowsHeldForJournal = glowsHeld(),
             activelyTransferring = transferring,
             syncingLingers = presented?.syncingLingers ?: false,

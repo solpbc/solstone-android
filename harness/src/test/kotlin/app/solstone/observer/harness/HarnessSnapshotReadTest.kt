@@ -335,7 +335,6 @@ class HarnessSnapshotReadTest {
             override fun receiptByBundleId(bundleId: String): app.solstone.platform.persistence.room.WatchBundleReceiptRow? = null
             override fun insertSegment(segment: SegmentRow) = Unit
             override fun insertFiles(files: List<SegmentFileRow>) = Unit
-            override fun insertEvents(events: List<EventRow>) = Unit
             override fun segmentsByState(state: QueueState): List<SegmentRow> = emptyList()
             override fun segmentsForDrain(stream: String): List<SegmentRow> = emptyList()
             override fun segmentsByDay(day: String): List<SegmentRow> = emptyList()
@@ -352,7 +351,6 @@ class HarnessSnapshotReadTest {
             override fun segmentState(id: String): QueueState? = null
             override fun updateState(id: String, state: QueueState): Int = 0
             override fun deleteFilesBySegmentId(segmentId: String): Int = 0
-            override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int = 0
         }
         val pub = MutableSnapshotPublisher(committed(home(instanceId = "inst-1", caFp = "sha256:ca-1"), true))
         val reader = RealBacklogStatusReader(

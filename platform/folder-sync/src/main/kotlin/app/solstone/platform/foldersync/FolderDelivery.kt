@@ -48,6 +48,9 @@ class FolderDelivery(private val spool: Path, private val database: SolstonePers
 
     fun receipt(segmentId: String): SegmentRow? = dao.segmentById(segmentId)
 
+    fun latestDelivered(stream: String, homeInstanceId: String?): SegmentRow? =
+        dao.latestDelivered(stream, homeInstanceId)
+
     fun receipt(day: String, stream: String, name: String): SegmentRow? =
         dao.segmentsByDay(day).firstOrNull { row ->
             row.stream == stream && dao.filesBySegmentId(row.id).any { it.name == name }

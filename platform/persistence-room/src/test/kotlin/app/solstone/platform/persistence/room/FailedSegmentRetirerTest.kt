@@ -20,7 +20,6 @@ class FailedSegmentRetirerTest {
         override fun receiptByBundleId(bundleId: String): WatchBundleReceiptRow? = null
         override fun insertSegment(segment: SegmentRow) { rows[segment.id] = segment }
         override fun insertFiles(files: List<SegmentFileRow>) = Unit
-        override fun insertEvents(events: List<EventRow>) = Unit
         override fun segmentsByState(state: QueueState): List<SegmentRow> = rows.values.filter { it.state == state }
         override fun segmentsForDrain(stream: String): List<SegmentRow> = emptyList()
         override fun segmentsByDay(day: String): List<SegmentRow> = emptyList()
@@ -37,7 +36,6 @@ class FailedSegmentRetirerTest {
         override fun segmentState(id: String): QueueState? = rows[id]?.state
         override fun updateState(id: String, state: QueueState): Int = 0
         override fun deleteFilesBySegmentId(segmentId: String): Int = 0
-        override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int = 0
         override fun retireFailedSegmentAsEvicted(id: String, discardedReason: String): Int {
             val row = rows[id] ?: return 0
             if (row.state != QueueState.FAILED) return 0
@@ -50,7 +48,7 @@ class FailedSegmentRetirerTest {
             rows[id] = row.copy(state = QueueState.EVICTED, lastError = discardedReason, localCopyAbsent = false)
             return 1
         }
-        override fun markRetiredSegmentLocalCopyAbsent(id: String): Int {
+        override fun markLocalCopyAbsent(id: String): Int {
             val row = rows[id] ?: return 0
             if (row.state != QueueState.EVICTED) return 0
             rows[id] = row.copy(localCopyAbsent = true)
@@ -237,6 +235,59 @@ class FailedSegmentRetirerTest {
             assertEquals(0, SpoolRoomReconciler(root, dao).reconcile())
             assertEquals(QueueState.EVICTED, dao.rows[id]!!.state)
             assertEquals(SEGMENT_DISCARDED_LOCALLY, dao.rows[id]!!.lastError)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun retiresSupersededObsidianBatchOnDeliveredJournalAndLeavesItInFlightElsewhere() {
+        val root = createTempDirectory("retire-superseded-obsidian")
+        try {
+            val stream = app.solstone.core.sources.OBSIDIAN_STREAM
+            val oldId = "20261213/$stream/100000_1"
+            val newerId = "20261213/$stream/110000_1"
+            val oldDir = root.resolve(oldId)
+            Files.createDirectories(oldDir)
+            Files.write(oldDir.resolve("notes.jsonl"), "{}".toByteArray())
+
+            val oldRow = SegmentRow(
+                id = oldId,
+                day = "20261213",
+                stream = stream,
+                segment = "100000_1",
+                dirSegment = "100000_1",
+                state = QueueState.FAILED,
+                byteSize = 2,
+                sealedAt = 1_000L,
+                homeInstanceId = "journal-B",
+                observerHandle = null,
+                lastStatusCode = 500,
+                lastError = "retry",
+            )
+            val newerRow = SegmentRow(
+                id = newerId,
+                day = "20261213",
+                stream = stream,
+                segment = "110000_1",
+                dirSegment = "110000_1",
+                state = QueueState.EVICTED,
+                byteSize = 2,
+                sealedAt = 2_000L,
+                homeInstanceId = "journal-A",
+                observerHandle = null,
+            )
+            val dao = InMemoryDao(listOf(oldRow, newerRow))
+
+            // On journal-C (no delivered newer batch), oldRow is still retryable and cannot be retired.
+            assertEquals(FailedSegmentRetirementResult.InFlight, FailedSegmentRetirer(root, dao).retire(oldId, "journal-C"))
+            assertEquals(QueueState.FAILED, dao.rows[oldId]!!.state)
+
+            // On journal-A (which already took 110000_1), oldRow is superseded and retires cleanly via markLocalCopyAbsent.
+            assertEquals(FailedSegmentRetirementResult.Retired, FailedSegmentRetirer(root, dao).retire(oldId, "journal-A"))
+            assertFalse(Files.exists(oldDir))
+            assertEquals(QueueState.EVICTED, dao.rows[oldId]!!.state)
+            assertTrue(dao.rows[oldId]!!.localCopyAbsent)
         } finally {
             root.toFile().deleteRecursively()
         }

@@ -97,15 +97,22 @@ internal class FakeDrainStore(
         return 1
     }
 
-    override fun pendingCount(stream: String, homeInstanceId: String?): Int =
-        rows.values.count {
+    override fun pendingCount(stream: String, homeInstanceId: String?): Int {
+        val latestObsidian = if (stream == app.solstone.core.sources.OBSIDIAN_STREAM) {
+            latestDelivered(app.solstone.core.sources.OBSIDIAN_STREAM, homeInstanceId)
+        } else {
+            null
+        }
+        return rows.values.count {
             it.stream == stream &&
                 app.solstone.platform.persistence.room.isSealedQueuedWaitingSegment(
                     row = it,
                     hasFiles = mutableFiles[it.id].orEmpty().isNotEmpty(),
                     homeInstanceId = homeInstanceId,
+                    latestObsidian = latestObsidian,
                 )
         }
+    }
 
     override fun upsertSyncState(row: SyncStateRow) {
         syncState = row
@@ -193,7 +200,6 @@ internal open class DummySegmentDao : SegmentDaoWithoutIntake() {
     override fun receiptByBundleId(bundleId: String): app.solstone.platform.persistence.room.WatchBundleReceiptRow? = null
     override fun insertSegment(segment: SegmentRow) = Unit
     override fun insertFiles(files: List<SegmentFileRow>) = Unit
-    override fun insertEvents(events: List<EventRow>) = Unit
     override fun segmentsByState(state: QueueState): List<SegmentRow> = emptyList()
     override fun segmentsForDrain(stream: String): List<SegmentRow> = emptyList()
     override fun segmentsByDay(day: String): List<SegmentRow> = emptyList()
@@ -210,5 +216,4 @@ internal open class DummySegmentDao : SegmentDaoWithoutIntake() {
     override fun segmentState(id: String): QueueState? = null
     override fun updateState(id: String, state: QueueState): Int = 0
     override fun deleteFilesBySegmentId(segmentId: String): Int = 0
-    override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int = 0
 }

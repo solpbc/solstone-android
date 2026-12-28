@@ -72,6 +72,7 @@ internal fun resetObserverRuntime() {
 }
 
 private fun closeSessionsAndContainers(context: Context) {
+    (context as? PhoneApplication)?.stopFollowingPairingForTest()
     app.solstone.platform.calendar.CalendarRuntimes.current?.close()
     app.solstone.platform.obsidian.ObsidianRuntimes.current?.close()
     app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.close()
@@ -88,7 +89,8 @@ private fun isAnySessionOrContainerOpen(context: Context): Boolean =
         app.solstone.platform.screenshots.ScreenshotsRuntimes.current != null ||
         app.solstone.platform.folders.FoldersRuntimes.current != null ||
         ObserverHarnessRuntime.container != null ||
-        (context as ObserverApplication).runtime.containerIfInitialized != null
+        (context as ObserverApplication).runtime.containerIfInitialized != null ||
+        context.hasOpenSharedPersistenceDatabaseForTest()
 
 /** The threads still inside a job of ours. WorkManager calls a cancelled job finished before its thread has left it. */
 private fun threadsInsideAJob(): List<String> =

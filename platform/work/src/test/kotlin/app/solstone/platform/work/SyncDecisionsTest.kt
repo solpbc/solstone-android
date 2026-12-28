@@ -437,10 +437,6 @@ class SyncDecisionsTest {
         )
         assertEquals(listOf("cal-row", "held", "gone"), segmentsForStream(rows, CALENDAR_STREAM).map { it.id })
         assertEquals(listOf("main-row"), segmentsForStream(rows, MAIN_STREAM).map { it.id })
-        assertEquals(
-            listOf(CALENDAR_STREAM),
-            drainablePendingSourceIds(rows, CALENDAR_STREAM) { id -> files.getValue(id) },
-        )
     }
 
     @Test
@@ -699,6 +695,77 @@ class SyncDecisionsTest {
         val refused = tried.single { it.id == "hard failure" }
         for (stream in listOf(WATCH_STREAM, OBSIDIAN_STREAM)) {
             assertEquals(listOf(refused.id), selectOrdered(stream, listOf(refused.copy(stream = stream)), now, "new"))
+        }
+    }
+
+    @Test
+    fun localPhoneFaultsNeverRetryOnSameOrAnotherJournalAndNeverStarveWatchOrObsidian() {
+        val now = 48 * HOUR_MS
+        val localFaults = listOf("payload missing", "payload unreadable", "local copy unproven: symlink")
+        for (fault in localFaults) {
+            assertFalse(
+                isRetryDue(
+                    state = QueueState.FAILED,
+                    attemptCount = 1,
+                    lastAttemptAt = 0L,
+                    lastStatusCode = null,
+                    lastError = fault,
+                    now = now,
+                ),
+                "same-journal isRetryDue must stay false for $fault",
+            )
+            for (stream in listOf(MAIN_STREAM, WATCH_STREAM, OBSIDIAN_STREAM)) {
+                val broken = segment(
+                    id = "100000_1",
+                    stream = stream,
+                    state = QueueState.FAILED,
+                    attemptCount = 1,
+                    lastAttemptAt = 0L,
+                    lastStatusCode = null,
+                    lastError = fault,
+                    homeInstanceId = "home",
+                )
+                val younger = segment("110000_1", stream, QueueState.SEALED)
+                assertEquals(listOf(younger.id), selectOrdered(stream, listOf(broken, younger), now, "home"), "$stream same-journal $fault")
+                assertEquals(listOf(younger.id), selectOrdered(stream, listOf(broken, younger), now, "other"), "$stream other-journal $fault")
+            }
+        }
+    }
+
+    @Test
+    fun obsidianSupersededAfterJournalHopDoesNotReplayOverNewerDeliveredBatch() {
+        val now = 48 * HOUR_MS
+        // Journal A took 11:00; Batch 1 (10:00) was subsequently failed on Journal B (422 or 500),
+        // overwriting homeInstanceId = "B", and owner paired back to Journal A.
+        for ((code, err) in listOf(422 to "hard failure", 500 to "retry")) {
+            val olderFailedOnB = segment(
+                id = "100000_1",
+                stream = OBSIDIAN_STREAM,
+                state = QueueState.FAILED,
+                attemptCount = 1,
+                lastAttemptAt = 0L,
+                lastStatusCode = code,
+                lastError = err,
+                homeInstanceId = "journal-B",
+            )
+            val younger = segment("120000_1", OBSIDIAN_STREAM, QueueState.SEALED)
+            val deliveredOnA = segment("110000_1", OBSIDIAN_STREAM, QueueState.EVICTED, homeInstanceId = "journal-A")
+
+            assertEquals(
+                listOf("120000_1"),
+                selectDrainSegments(listOf(olderFailedOnB, younger), now, "journal-A", deliveredOnA).map { it.id },
+                "Journal A with 11:00 must skip superseded 10:00 failed on B ($code/$err) and advance to 12:00",
+            )
+            assertEquals(
+                emptyList(),
+                selectDrainSegments(listOf(olderFailedOnB), now, "journal-A", deliveredOnA).map { it.id },
+                "Superseded 10:00 alone must not replay on Journal A ($code/$err)",
+            )
+            assertEquals(
+                listOf("100000_1"),
+                selectDrainSegments(listOf(olderFailedOnB, younger), now, "journal-C", latestObsidian = null).map { it.id },
+                "Fresh Journal C with no delivered batch still receives 10:00 first ($code/$err)",
+            )
         }
     }
 

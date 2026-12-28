@@ -68,13 +68,15 @@ class PhoneWatchCourierService : WearableListenerService() {
                 is CodecResult.Success -> {
                     if (AgeSignalGate.closed()) return
                     val spoolDir = app.filesDir.toPath().resolve("spool")
-                    val stagingDir = app.filesDir.toPath().resolve("staging")
                     val sharedDb = (app as? ObserverApplication)?.persistenceDatabase()
                     val ownedDb = if (sharedDb == null) openSolstonePersistenceDatabase(app) else null
                     val database = sharedDb ?: ownedDb!!
                     try {
-                        val publisher = WatchCustodyPublisher(spoolDir, stagingDir, database.segmentDao())
-                        publisher.publishDecoded(decodedResult.value)
+                        val publisher = WatchCustodyPublisher(spoolDir, database.segmentDao())
+                        publisher.publishDecoded(
+                            decodedResult.value,
+                            onFirstCommit = { SyncScheduler.enqueueFollowUp(app, MAIN_STREAM) },
+                        )
                     } finally {
                         ownedDb?.close()
                     }

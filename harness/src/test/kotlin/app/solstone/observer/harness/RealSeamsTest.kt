@@ -120,6 +120,134 @@ class RealSeamsTest {
     }
 
     @Test
+    fun evidenceReaderCountsFoldersAndGlowsAndKeepsCapabilityHeldStreamsWakeEligible() {
+        val countsByStream = mapOf(
+            app.solstone.core.sources.MAIN_STREAM to 0,
+            app.solstone.core.sources.WATCH_STREAM to 0,
+            app.solstone.core.sources.CALENDAR_STREAM to 2,
+            app.solstone.core.sources.OBSIDIAN_STREAM to 3,
+            app.solstone.core.sources.SCREENSHOTS_STREAM to 4,
+        )
+        val dao = object : TestSegmentDao() {
+            override fun pendingCount(stream: String, homeInstanceId: String?): Int = countsByStream[stream] ?: 0
+        }
+
+        // Folder-only backlog wakes opportunistic sync.
+        val folderOnly = RealEvidenceReader(
+            dao = TestSegmentDao(),
+            pendingFolders = { 2 },
+        )
+        assertEquals(2, folderOnly.pendingCount())
+
+        // Glow + folders + capability-held streams all stay wake-eligible so a journal upgrade
+        // re-probes capabilities on network recovery.
+        val wakeReader = RealEvidenceReader(
+            dao = dao,
+            currentJournalId = { "inst-1" },
+            pendingImports = { 1 },
+            pendingFolders = { 5 },
+            pendingGlows = { 6 },
+        )
+        assertEquals(2 + 3 + 4 + 1 + 5 + 6, wakeReader.pendingCount())
+
+        // Meanwhile RealBacklogStatusReader uses the shared counter with capability exclusions for UI truth.
+        val identityStore = TestIdentityStore().apply {
+            save(
+                PairedHome(
+                    instanceId = "inst-1",
+                    homeLabel = "home",
+                    relayOrigin = null,
+                    caChainFingerprint = "fp-1",
+                    clientCertFingerprint = "fp-client",
+                    observerHandle = "phone",
+                    deviceToken = null,
+                    expiresAt = null,
+                    state = IdentityState.PAIRED,
+                ),
+            )
+        }
+        val uiStatus = RealBacklogStatusReader(
+            dao = dao,
+            plStatus = { HarnessPlStatus.Reachable(200) },
+            identityStore = identityStore,
+            calendarCapability = { _, _ -> 0 },
+            obsidianCapability = { false },
+            screenshotsCapability = { false },
+            pendingFolders = { 5 },
+            pendingGlows = { 6 },
+        ).read()
+        assertEquals(5 + 6, uiStatus.pendingCount)
+        assertEquals(true, uiStatus.calendarHeldForJournal)
+    }
+
+    @Test
+    fun backlogStatusReaderForcesNullInstanceAndVersionWhenPublisherSnapshotIsUncertain() {
+        val observedInstances = mutableListOf<String?>()
+        val dao = object : TestSegmentDao() {
+            override fun pendingCount(stream: String, homeInstanceId: String?): Int {
+                observedInstances += homeInstanceId
+                return 0
+            }
+        }
+        val versionStore = TestJournalVersionStore().apply {
+            save(JournalVersionRecord("inst-keyed", "fp-keyed", "0.9.5"))
+        }
+        val uncertainPublisher = object : app.solstone.core.identity.PairingPublisher {
+            override fun currentSnapshot(): app.solstone.core.identity.PairingGraphSnapshot =
+                app.solstone.core.identity.PairingGraphSnapshot.Uncertain(
+                    sequenceNumber = 1L,
+                    reason = app.solstone.core.identity.PersistenceIssue.DURABILITY_UNCERTAIN,
+                )
+            override fun subscribe(
+                observer: (app.solstone.core.identity.PairingGraphSnapshot) -> Unit,
+            ): app.solstone.core.identity.SubscriptionHandle = app.solstone.core.identity.SubscriptionHandle {}
+            override fun <T> withMutationBoundary(block: () -> T): T = block()
+            override fun acquireDirectLease(): app.solstone.core.identity.PairingLease.Direct? = null
+            override fun acquireRelayLease(): app.solstone.core.identity.PairingLease.Relay? = null
+            override fun validateLease(lease: app.solstone.core.identity.PairingLease): Boolean = false
+            override fun installOrReplace(
+                home: PairedHome,
+                credential: ClientCredential,
+                directEndpoint: app.solstone.core.model.DirectEndpoint?,
+                isDirectAssociated: Boolean,
+                provenance: app.solstone.core.identity.PairingProvenance,
+                directEndpoints: List<app.solstone.core.model.DirectEndpoint>,
+            ): app.solstone.core.identity.GraphMutationResult = error("unused")
+            override fun replaceDirectEndpoints(
+                expected: app.solstone.core.identity.PairingGraphSnapshot.Committed,
+                endpoints: List<app.solstone.core.model.DirectEndpoint>,
+            ): app.solstone.core.identity.GraphMutationResult = error("unused")
+            override fun updateRelayAccess(
+                expectedPairing: app.solstone.core.identity.PairingGeneration,
+                relayOrigin: String,
+                deviceToken: String,
+                expiresAt: String?,
+            ): app.solstone.core.identity.GraphMutationResult = error("unused")
+            override fun revokeRelayAccess(
+                expectedPairing: app.solstone.core.identity.PairingGeneration,
+            ): app.solstone.core.identity.GraphMutationResult = error("unused")
+            override fun forget(): app.solstone.core.identity.GraphMutationResult = error("unused")
+            override fun associateDirectIfProven(
+                expectedPairing: app.solstone.core.identity.PairingGeneration,
+                endpoint: app.solstone.core.model.DirectEndpoint,
+                proof: () -> Boolean,
+            ): Boolean = false
+        }
+
+        val status = RealBacklogStatusReader(
+            dao = dao,
+            plStatus = { HarnessPlStatus.NotPaired },
+            coordinator = JournalVersionRefreshCoordinator(versionStore),
+            publisher = uncertainPublisher,
+            currentJournalId = { "stale-id-must-not-leak" },
+            keyedJournal = { "inst-keyed" to "fp-keyed" },
+        ).read()
+
+        assertNull(status.journalVersion)
+        assertEquals(listOf<String?>(null), observedInstances.distinct())
+    }
+
+    @Test
     fun backlogStatusReaderReturnsNullWhenNoIdentityOrCoordinator() {
         val reader = RealBacklogStatusReader(
             dao = TestSegmentDao(),
@@ -720,7 +848,6 @@ class RealSeamsTest {
         override fun receiptByBundleId(bundleId: String): app.solstone.platform.persistence.room.WatchBundleReceiptRow? = null
         override fun insertSegment(segment: SegmentRow) = Unit
         override fun insertFiles(files: List<SegmentFileRow>) = Unit
-        override fun insertEvents(events: List<EventRow>) = Unit
         override fun segmentsByState(state: QueueState): List<SegmentRow> = emptyList()
         override fun segmentsForDrain(stream: String): List<SegmentRow> = emptyList()
         override fun segmentsByDay(day: String): List<SegmentRow> = emptyList()
@@ -737,7 +864,6 @@ class RealSeamsTest {
         override fun segmentState(id: String): QueueState? = null
         override fun updateState(id: String, state: QueueState): Int = 0
         override fun deleteFilesBySegmentId(segmentId: String): Int = 0
-        override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int = 0
     }
 
     private class TestJournalVersionStore : JournalVersionStore {

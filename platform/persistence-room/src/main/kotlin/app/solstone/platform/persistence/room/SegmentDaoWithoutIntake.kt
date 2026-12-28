@@ -4,9 +4,10 @@
 package app.solstone.platform.persistence.room
 
 import app.solstone.core.model.QueueState
+import app.solstone.core.sources.OBSIDIAN_STREAM
 
 /**
- * In-memory intake for a hand-written [SegmentDao] double.
+ * In-memory intake and default helpers for a hand-written [SegmentDao] test double.
  * The database dao is generated from [SegmentDao] itself and does not use this class.
  */
 abstract class SegmentDaoWithoutIntake : SegmentDao() {
@@ -35,6 +36,8 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
         rows.forEach { seen += it.sourceId to it.seenKey }
     }
 
+    override fun receiptBySegmentId(segmentId: String): WatchBundleReceiptRow? = null
+
     override fun evictedWithLocalCopy(): List<SegmentRow> =
         segmentsByState(QueueState.EVICTED).filterNot { it.localCopyAbsent }
 
@@ -51,23 +54,30 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
             homeInstanceId,
         )
 
-    override fun pendingSegmentSourcePairs(stream: String, homeInstanceId: String?): List<PendingSegmentSourcePair> =
-        segmentsForDrain(stream)
+    override fun pendingSegmentSourcePairs(stream: String, homeInstanceId: String?): List<PendingSegmentSourcePair> {
+        val latestObsidian = if (stream == OBSIDIAN_STREAM) latestDelivered(OBSIDIAN_STREAM, homeInstanceId) else null
+        return segmentsForDrain(stream)
             .filter { row ->
                 val files = filesBySegmentId(row.id)
-                isSealedQueuedWaitingSegment(row, hasFiles = files.isNotEmpty(), homeInstanceId = homeInstanceId)
+                isSealedQueuedWaitingSegment(row, hasFiles = files.isNotEmpty(), homeInstanceId = homeInstanceId, latestObsidian = latestObsidian)
             }
             .flatMap { row ->
                 filesBySegmentId(row.id).map { file ->
                     PendingSegmentSourcePair(segmentId = row.id, sourceId = file.sourceId)
                 }
             }
+    }
 
-    override fun unfixableFailedSegments(homeInstanceId: String?): List<UnfixableFailedSegmentRow> =
-        segmentsByState(QueueState.FAILED)
+    override fun unfixableFailedSegments(homeInstanceId: String?): List<UnfixableFailedSegmentRow> {
+        val latestObsidian = latestDelivered(OBSIDIAN_STREAM, homeInstanceId)
+        return segmentsByState(QueueState.FAILED)
             .filter { row ->
                 val files = filesBySegmentId(row.id)
-                files.isNotEmpty() && isUnfixableFailedSegment(row, homeInstanceId)
+                files.isNotEmpty() && isUnfixableFailedSegment(
+                    row,
+                    homeInstanceId,
+                    latestObsidian = if (row.stream == OBSIDIAN_STREAM) latestObsidian else null,
+                )
             }
             .sortedWith(compareByDescending<SegmentRow> { it.sealedAt }.thenByDescending { it.id })
             .map { row ->
@@ -85,6 +95,7 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
                     attemptCount = row.attemptCount,
                 )
             }
+    }
 
     override fun retireFailedSegmentAsEvicted(id: String, discardedReason: String): Int {
         val row = segmentById(id)?.takeIf { it.state == QueueState.FAILED } ?: return 0
@@ -110,12 +121,6 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
         return 1
     }
 
-    override fun markRetiredSegmentLocalCopyAbsent(id: String): Int {
-        val row = segmentById(id)?.takeIf { it.state == QueueState.EVICTED } ?: return 0
-        insertSegment(row.copy(localCopyAbsent = true))
-        return 1
-    }
-
     override fun restoreFailedSegmentAfterRetirementIoError(
         id: String,
         priorError: String?,
@@ -134,14 +139,3 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
         return 1
     }
 }
-
-/** [SegmentDao.latestDelivered] over rows already in memory. */
-fun latestDeliveredOf(rows: List<SegmentRow>, stream: String, homeInstanceId: String?): SegmentRow? =
-    rows.filter {
-        it.stream == stream && it.homeInstanceId == homeInstanceId && when (it.state) {
-            QueueState.UPLOADED -> true
-            QueueState.EVICTED -> it.lastError != SEGMENT_DISCARDED_LOCALLY
-            QueueState.FAILED -> it.lastError?.startsWith("local copy unproven:") == true
-            else -> false
-        }
-    }.maxWithOrNull(compareBy({ it.day }, { it.segment }, { it.sealedAt }, { it.id }))

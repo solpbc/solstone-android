@@ -124,14 +124,6 @@ sealed interface DiagnosticLogRead {
 }
 
 sealed interface DiagEvent {
-    data class FgsLifecycle(
-        val phase: FgsPhase,
-        val startId: Int? = null,
-        val flags: Int? = null,
-    ) : DiagEvent
-
-    enum class FgsPhase { CREATE, START, DESTROY, TASK_REMOVED }
-
     sealed interface MemoryPressure : DiagEvent {
         data class Trim(val level: Int) : MemoryPressure
         data object Low : MemoryPressure
@@ -186,11 +178,6 @@ sealed interface DiagEvent {
 
 fun formatDiagEvent(event: DiagEvent): String =
     when (event) {
-        is DiagEvent.FgsLifecycle -> buildString {
-            append("kind=fgs phase=${event.phase.key()}")
-            event.startId?.let { append(" startId=$it") }
-            event.flags?.let { append(" flags=$it") }
-        }
         is DiagEvent.MemoryPressure.Trim -> "kind=mem trim=${event.level}"
         DiagEvent.MemoryPressure.Low -> "kind=mem low"
         is DiagEvent.Swipe -> "kind=swipe key=${event.keyCode} action=${event.action}"
@@ -203,14 +190,6 @@ fun formatDiagEvent(event: DiagEvent): String =
         is DiagEvent.CaptureRefused -> "kind=capture-refused source=${event.source.key()} reason=${event.reason.key()}"
         is DiagEvent.JournalBrowser -> "kind=journal-browser class=${event.eventClass} outcome=${event.outcome}"
         is DiagEvent.GapRow -> "kind=${event.gapKind} source=${event.source} reason=${event.reason} material=${event.material}"
-    }
-
-private fun DiagEvent.FgsPhase.key(): String =
-    when (this) {
-        DiagEvent.FgsPhase.CREATE -> "create"
-        DiagEvent.FgsPhase.START -> "start"
-        DiagEvent.FgsPhase.DESTROY -> "destroy"
-        DiagEvent.FgsPhase.TASK_REMOVED -> "task-removed"
     }
 
 private fun DiagEvent.CaptureOwnerTransition.key(): String = name.lowercase().replace('_', '-')

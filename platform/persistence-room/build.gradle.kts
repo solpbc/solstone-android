@@ -22,7 +22,7 @@ android {
         jvmTarget = "17"
     }
 
-    // Gradle Managed Device for the instrumented RoomQueueStore coverage.
+    // Gradle Managed Device for the instrumented SegmentDao lifecycle and migration coverage.
     // Run with `-Pandroid.testoptions.manageddevices.emulator.gpu=host` on the
     // headless build box (host-GL under Xvfb :99); the default GPU path segfaults there.
     testOptions {

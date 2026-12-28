@@ -146,6 +146,40 @@ internal fun currentPushPairing(
 }
 
 /**
+ * Owner-confirmed journal instance id for stamping gap notices across legacy (SPL/1) and keyed
+ * (SPL/2) pairings. Follows SyncWorker precedence: legacy [PairingGraphSnapshot.Committed] wins
+ * when paired and mark-confirmed; [PairingGraphSnapshot.Uncertain] returns null without falling
+ * through; [PairingGraphSnapshot.Absent] checks keyed pairing, returning null when
+ * [KeyedJournal.Removed] or unconfirmed.
+ */
+fun SyncStores.confirmedJournalId(): String? =
+    when (val snapshot = publisher.currentSnapshot()) {
+        is PairingGraphSnapshot.Committed ->
+            if (
+                snapshot.home.state == IdentityState.PAIRED &&
+                confirmedFor(
+                    JournalConfirmationPolicy.consults,
+                    journalConfirmationStore,
+                    snapshot.pairing.clientCertFingerprint,
+                )
+            ) {
+                snapshot.home.instanceId
+            } else {
+                null
+            }
+        is PairingGraphSnapshot.Uncertain -> null
+        is PairingGraphSnapshot.Absent -> {
+            val keyed = activeKeyedJournal() ?: return null
+            when (val state = keyed.observed.value) {
+                is KeyedJournal.Admission ->
+                    if (state.isAlive()) state.pairing.instanceId else keyed.confirmedPairing()?.pairing?.instanceId
+                is KeyedJournal.Removed -> null
+                KeyedJournal.Unavailable, KeyedJournal.Empty -> keyed.confirmedPairing()?.pairing?.instanceId
+            }
+        }
+    }
+
+/**
  * Current pairing generation for push registration, message decryption, and notice scoping across
  * keyed (SPL/2) and legacy (SPL/1) graphs. Set [allowBlocking] to false on the main thread.
  */

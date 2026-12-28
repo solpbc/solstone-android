@@ -12,6 +12,7 @@ import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
 import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
 import app.solstone.platform.persistence.room.startImportCustodyRecover
 import app.solstone.platform.work.JournalConfirmationGrandfather
+import app.solstone.platform.work.PersistenceDatabaseHost
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.syncStores
 
@@ -19,21 +20,22 @@ open class ObserverApplication(
     val spec: FormFactorSpec,
     private val syncFailureReporter: (String, Throwable) -> Unit = { _, _ -> },
     private val gapListener: (String, String, String, String) -> Unit = { _, _, _, _ -> },
-) : Application() {
+) : Application(), PersistenceDatabaseHost {
     lateinit var runtime: ObserverRuntime
         private set
 
     private val persistenceDbLock = Any()
     private var sharedPersistenceDb: SolstonePersistenceDatabase? = null
+    @Volatile private var importCustodyRecoverThread: Thread? = null
 
     /** Phone overrides this for the networkless `:tile` process. Watch stays on the default. */
     protected open fun isIsolatedSecondaryProcess(): Boolean = false
 
     /**
-     * Process-shared persistence database for background couriers and [ObserverAppContainer].
+     * Process-shared persistence database for background couriers, workers, and [ObserverAppContainer].
      * Does not initialize [ObserverAppContainer] or start observer polling/source sessions.
      */
-    fun persistenceDatabase(): SolstonePersistenceDatabase {
+    override fun persistenceDatabase(): SolstonePersistenceDatabase {
         check(!isIsolatedSecondaryProcess()) { "Secondary process may not open persistence database" }
         return synchronized(persistenceDbLock) {
             sharedPersistenceDb ?: openSolstonePersistenceDatabase(applicationContext).also {
@@ -42,7 +44,15 @@ open class ObserverApplication(
         }
     }
 
+    fun hasOpenSharedPersistenceDatabaseForTest(): Boolean =
+        synchronized(persistenceDbLock) { sharedPersistenceDb != null }
+
     private fun releaseSharedPersistenceDatabaseForTest(): () -> Unit {
+        val recoverThread = importCustodyRecoverThread
+        if (recoverThread != null && recoverThread !== Thread.currentThread()) {
+            runCatching { recoverThread.join(5_000L) }
+            if (!recoverThread.isAlive) importCustodyRecoverThread = null
+        }
         val db = synchronized(persistenceDbLock) { sharedPersistenceDb.also { sharedPersistenceDb = null } }
         return { db?.close() }
     }
@@ -53,7 +63,10 @@ open class ObserverApplication(
         ObserverForegroundService.declaredCaptureForegroundTypes =
             captureForegroundTypesFromTokens(spec.declaredCaptureForegroundTypes)
         val stores = syncStores(applicationContext)
-        startImportCustodyRecover(applicationContext)
+        importCustodyRecoverThread = startImportCustodyRecover(
+            context = applicationContext,
+            databaseProvider = ::persistenceDatabase,
+        )
         JournalConfirmationGrandfather.grandfather(stores.publisher, stores.journalConfirmationStore)
         SyncScheduler.enqueuePeriodic(applicationContext, spec.stream)
         if (stores.identityMutator.current()?.state == IdentityState.PAIRED) {

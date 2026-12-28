@@ -17,17 +17,21 @@ import app.solstone.core.watch.courier.DecodedBundle
 import app.solstone.core.watch.courier.WatchBundleReceipt
 import app.solstone.core.watch.courier.WatchCourierCodec
 import app.solstone.core.watch.courier.WatchCourierProtocol
+import app.solstone.platform.persistence.room.IntentSegmentMatch
 import app.solstone.platform.persistence.room.SegmentDao
 import app.solstone.platform.persistence.room.SegmentDao.WatchBundleCustodyResult
 import app.solstone.platform.persistence.room.SegmentFileRow
 import app.solstone.platform.persistence.room.SegmentRow
 import app.solstone.platform.persistence.room.WatchBundleReceiptRow
+import app.solstone.platform.persistence.room.WatchIntentFileDescriptor
+import app.solstone.platform.persistence.room.WatchReceiptIntent
+import app.solstone.platform.persistence.room.WatchReceiptIntentStore
+import app.solstone.platform.persistence.room.WatchSpoolCustodyLock
 import app.solstone.platform.persistence.room.occupiedDirSegments
 import app.solstone.platform.persistence.room.segmentRowId
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
-import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -41,7 +45,6 @@ sealed interface PublishBundleResult {
 
 class WatchCustodyPublisher(
     private val spoolDir: Path,
-    private val stagingDir: Path,
     private val dao: SegmentDao,
     private val nowProvider: () -> Long = System::currentTimeMillis,
 ) {
@@ -74,35 +77,97 @@ class WatchCustodyPublisher(
             return PublishBundleResult.Rejected("Invalid recording key: ${header.segment}")
         }
 
-        // Fast-path duplicate check before disk staging
-        val existing = dao.receiptByBundleId(header.bundleId)
-        if (existing != null) {
-            return if (existing.sha256.equals(bundleSha, ignoreCase = true)) {
-                PublishBundleResult.Ack(
-                    WatchBundleReceipt(
-                        protocolVersion = header.protocolVersion,
-                        bundleId = header.bundleId,
-                        sha256 = bundleSha,
-                        sealGeneration = header.sealGeneration,
-                        segmentId = existing.segmentId,
-                        committedAt = existing.committedAt,
-                    ),
-                )
-            } else {
-                PublishBundleResult.Conflict("Existing bundle ${header.bundleId} carries differing SHA-256")
-            }
-        }
+        return WatchSpoolCustodyLock.withLock(spoolDir) {
+            val intentStore = WatchReceiptIntentStore(spoolDir)
 
-        // Stage files outside the spool tree
-        Files.createDirectories(stagingDir)
-        val bundleStagingDir = Files.createTempDirectory(stagingDir, "stage-${header.bundleId}-")
-        try {
+            // Fast-path duplicate check before writing an intent or sealing to disk.
+            val existing = dao.receiptByBundleId(header.bundleId)
+            if (existing != null) {
+                intentStore.delete(header.bundleId)
+                return@withLock if (existing.sha256.equals(bundleSha, ignoreCase = true)) {
+                    PublishBundleResult.Ack(
+                        WatchBundleReceipt(
+                            protocolVersion = header.protocolVersion,
+                            bundleId = header.bundleId,
+                            sha256 = bundleSha,
+                            sealGeneration = header.sealGeneration,
+                            segmentId = existing.segmentId,
+                            committedAt = existing.committedAt,
+                        ),
+                    )
+                } else {
+                    PublishBundleResult.Conflict("Existing bundle ${header.bundleId} carries differing SHA-256")
+                }
+            }
+
+            // Recover a prior seal-to-Room crash before sealing a duplicate copy.
+            val pendingIntent = intentStore.read(header.bundleId)
+            if (pendingIntent != null) {
+                when (val match = WatchReceiptIntentStore.findMatchingUnclaimedSegmentDir(spoolDir, pendingIntent, dao)) {
+                    is IntentSegmentMatch.Verified -> {
+                        val segmentRow = SegmentRow(
+                            id = match.segmentId,
+                            day = pendingIntent.day,
+                            stream = WATCH_STREAM,
+                            segment = pendingIntent.segment,
+                            dirSegment = File(match.segmentDir.toString()).name,
+                            state = QueueState.SEALED,
+                            byteSize = match.parsed.manifest.files.sumOf { it.byteSize },
+                            sealedAt = pendingIntent.startEpochMs,
+                            homeInstanceId = null,
+                            observerHandle = null,
+                        )
+                        val fileRows = match.parsed.manifest.files.map { file ->
+                            SegmentFileRow(
+                                segmentId = match.segmentId,
+                                sourceId = file.sourceId,
+                                name = file.name,
+                                sha256 = file.sha256,
+                                byteSize = file.byteSize,
+                                mediaType = file.mediaType,
+                                captureStartEpochMs = file.captureStartEpochMs,
+                                captureEndEpochMs = file.captureEndEpochMs,
+                            )
+                        }
+                        val receiptRow = WatchBundleReceiptRow(
+                            bundleId = pendingIntent.bundleId,
+                            sha256 = pendingIntent.sha256,
+                            sealGeneration = pendingIntent.sealGeneration,
+                            segmentId = match.segmentId,
+                            committedAt = pendingIntent.committedAt,
+                        )
+                        val txResult = dao.insertWatchBundleReceiptTransaction(receiptRow, segmentRow, fileRows)
+                        intentStore.delete(pendingIntent.bundleId)
+                        if (txResult == WatchBundleCustodyResult.INSERTED) {
+                            onFirstCommit()
+                        }
+                        if (!pendingIntent.sha256.equals(bundleSha, ignoreCase = true) ||
+                            txResult == WatchBundleCustodyResult.CONFLICT_DIFFERENT_SHA
+                        ) {
+                            return@withLock PublishBundleResult.Conflict("Existing bundle ${header.bundleId} carries differing SHA-256")
+                        }
+                        return@withLock PublishBundleResult.Ack(
+                            WatchBundleReceipt(
+                                protocolVersion = header.protocolVersion,
+                                bundleId = pendingIntent.bundleId,
+                                sha256 = pendingIntent.sha256,
+                                sealGeneration = pendingIntent.sealGeneration,
+                                segmentId = match.segmentId,
+                                committedAt = pendingIntent.committedAt,
+                            ),
+                        )
+                    }
+                    is IntentSegmentMatch.CorruptPayload -> {
+                        if (!pendingIntent.sha256.equals(bundleSha, ignoreCase = true)) {
+                            return@withLock PublishBundleResult.Conflict("Existing bundle ${header.bundleId} carries differing SHA-256")
+                        }
+                        return@withLock PublishBundleResult.Rejected("Corrupt staged watch payload for ${header.bundleId}")
+                    }
+                    IntentSegmentMatch.None -> Unit
+                }
+            }
+
             val filePayloadMap = decoded.files.associateBy { it.name }
-            for (file in decoded.files) {
-                val stagedFile = bundleStagingDir.resolve(file.name)
-                Files.write(stagedFile, file.bytes)
-            }
-
             val wireKeys = WireKeys(
                 day = header.day,
                 segment = header.segment,
@@ -134,11 +199,34 @@ class WatchCustodyPublisher(
                 gaps = emptyList(),
             )
 
+            val committedAt = nowProvider()
+            val intent = WatchReceiptIntent(
+                bundleId = header.bundleId,
+                sha256 = bundleSha,
+                sealGeneration = header.sealGeneration,
+                day = header.day,
+                segment = header.segment,
+                startEpochMs = header.startEpochMs,
+                endEpochMs = header.endEpochMs,
+                committedAt = committedAt,
+                zoneId = header.zoneId,
+                utcOffsetSeconds = header.utcOffsetSeconds,
+                files = decoded.files.map { file ->
+                    WatchIntentFileDescriptor(
+                        sourceId = WatchCourierProtocol.SOURCE_ID_WATCH_AUDIO,
+                        name = file.name,
+                        sha256 = file.sha256,
+                        byteSize = file.byteSize,
+                        mediaType = file.mediaType,
+                    )
+                },
+            )
+            intentStore.write(intent)
+
             val spoolWriter = FileSpoolWriter(
                 baseDir = spoolDir,
                 occupiedLeaves = { day, stream -> dao.occupiedDirSegments(day, stream) },
             )
-
             val provider = object : PayloadBytesProvider {
                 override fun open(payload: SegmentPayload): InputStream {
                     val file = filePayloadMap[payload.ref.name] ?: error("Payload missing: ${payload.ref.name}")
@@ -148,10 +236,19 @@ class WatchCustodyPublisher(
                 override fun release(payload: SegmentPayload) {}
             }
 
-            val sealResult = spoolWriter.seal(sealedSegment, provider)
+            val sealResult = try {
+                spoolWriter.seal(sealedSegment, provider)
+            } catch (t: Throwable) {
+                runCatching {
+                    if (WatchReceiptIntentStore.findMatchingUnclaimedSegmentDir(spoolDir, intent, dao) is IntentSegmentMatch.None) {
+                        intentStore.delete(header.bundleId)
+                    }
+                }
+                throw t
+            }
+
             val dirSegment = File(sealResult.directory.toString()).name
             val segmentId = segmentRowId(header.day, WATCH_STREAM, dirSegment)
-            val committedAt = nowProvider()
 
             val segmentRow = SegmentRow(
                 id = segmentId,
@@ -188,6 +285,8 @@ class WatchCustodyPublisher(
             )
 
             val txResult = dao.insertWatchBundleReceiptTransaction(receiptRow, segmentRow, fileRows)
+            intentStore.delete(header.bundleId)
+
             val receipt = WatchBundleReceipt(
                 protocolVersion = header.protocolVersion,
                 bundleId = header.bundleId,
@@ -197,7 +296,7 @@ class WatchCustodyPublisher(
                 committedAt = committedAt,
             )
 
-            return when (txResult) {
+            when (txResult) {
                 WatchBundleCustodyResult.INSERTED -> {
                     onFirstCommit()
                     PublishBundleResult.Ack(receipt)
@@ -209,8 +308,6 @@ class WatchCustodyPublisher(
                     PublishBundleResult.Conflict("Conflict: existing bundle with different sha")
                 }
             }
-        } finally {
-            bundleStagingDir.toFile().deleteRecursively()
         }
     }
 

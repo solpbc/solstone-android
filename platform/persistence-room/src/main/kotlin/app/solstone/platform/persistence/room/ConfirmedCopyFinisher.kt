@@ -11,9 +11,18 @@ import java.nio.file.Path
 
 const val MAX_RESIDUAL_REMOVAL_ATTEMPTS_PER_PASS = 32
 
+interface ConfirmedCopyStore {
+    fun segmentById(id: String): SegmentRow?
+    fun advanceState(id: String, event: QueueEvent): QueueState
+    fun evictedWithLocalCopy(): List<SegmentRow>
+    fun markLocalCopyAbsent(id: String): Int
+    fun segmentsByState(state: QueueState): List<SegmentRow>
+    fun finishLegacyRemovedInJournal(id: String): Boolean
+}
+
 class ConfirmedCopyFinisher(
     private val spoolRoot: Path,
-    private val dao: SegmentDao,
+    private val dao: ConfirmedCopyStore,
     private val directoryRemover: SpoolDirectoryRemover = NioSpoolDirectoryRemover(),
     private val log: (String) -> Unit = {},
 ) {

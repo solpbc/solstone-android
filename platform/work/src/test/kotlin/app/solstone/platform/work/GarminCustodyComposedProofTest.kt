@@ -45,6 +45,8 @@ class GarminCustodyComposedProofTest {
         }
 
         override fun receiptByBundleId(bundleId: String): WatchBundleReceiptRow? = receipts[bundleId]
+        override fun receiptBySegmentId(segmentId: String): WatchBundleReceiptRow? =
+            receipts.values.firstOrNull { it.segmentId == segmentId }
 
         override fun insertSegment(segment: SegmentRow) {
             segments[segment.id] = segment
@@ -53,8 +55,6 @@ class GarminCustodyComposedProofTest {
         override fun insertFiles(files: List<SegmentFileRow>) {
             files.forEach { f -> this.files.getOrPut(f.segmentId) { mutableListOf() }.add(f) }
         }
-
-        override fun insertEvents(events: List<EventRow>) = Unit
 
         override fun segmentsByState(state: QueueState): List<SegmentRow> =
             segments.values.filter { it.state == state }
@@ -92,10 +92,6 @@ class GarminCustodyComposedProofTest {
             files.remove(segmentId)
             return 1
         }
-        override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int {
-            segmentIds.forEach { files.remove(it) }
-            return 1
-        }
     }
 
     @Test
@@ -104,9 +100,8 @@ class GarminCustodyComposedProofTest {
         try {
             val slabDir = root.resolve("garmin_slabs").toFile()
             val spoolDir = root.resolve("spool")
-            val stagingDir = root.resolve("staging")
             val dao = InMemorySegmentDao()
-            val publisher = WatchCustodyPublisher(spoolDir, stagingDir, dao)
+            val publisher = WatchCustodyPublisher(spoolDir, dao)
             var followUpCount = 0
 
             val spool = GarminSlabSpool(slabDir) { bundle ->
@@ -292,9 +287,8 @@ class GarminCustodyComposedProofTest {
         try {
             val slabDir = freshRoot.resolve("garmin_slabs").toFile()
             val spoolDir = freshRoot.resolve("spool")
-            val stagingDir = freshRoot.resolve("staging")
             val dao = InMemorySegmentDao()
-            val publisher = WatchCustodyPublisher(spoolDir, stagingDir, dao)
+            val publisher = WatchCustodyPublisher(spoolDir, dao)
             fun newSpool() = GarminSlabSpool(slabDir) { bundle ->
                 when (publisher.publishDecoded(bundle)) {
                     is PublishBundleResult.Ack -> GarminSlabSpool.CommitOutcome.Committed
@@ -336,9 +330,8 @@ class GarminCustodyComposedProofTest {
             try {
                 val slabDir = root.resolve("garmin_slabs").toFile()
                 val spoolDir = root.resolve("spool")
-                val stagingDir = root.resolve("staging")
                 val dao = InMemorySegmentDao()
-                val publisher = WatchCustodyPublisher(spoolDir, stagingDir, dao)
+                val publisher = WatchCustodyPublisher(spoolDir, dao)
                 fun newSpool() = GarminSlabSpool(slabDir) { bundle ->
                     when (publisher.publishDecoded(bundle)) {
                         is PublishBundleResult.Ack -> GarminSlabSpool.CommitOutcome.Committed
@@ -395,9 +388,8 @@ class GarminCustodyComposedProofTest {
         try {
             val slabDir = dblRoot.resolve("garmin_slabs").toFile()
             val spoolDir = dblRoot.resolve("spool")
-            val stagingDir = dblRoot.resolve("staging")
             val dao = InMemorySegmentDao()
-            val publisher = WatchCustodyPublisher(spoolDir, stagingDir, dao)
+            val publisher = WatchCustodyPublisher(spoolDir, dao)
             val payloadB = ByteArray(100) { 0x22 }
             val shaB = GarminSlv3Protocol.sha256Hex(payloadB)
             val baseId = GarminSlv3Protocol.deterministicBundleId(1L, 1_797_000_000L, 1)

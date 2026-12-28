@@ -13,30 +13,72 @@ import app.solstone.core.model.PrimarySegmentSource
 import app.solstone.core.model.QueueState
 import app.solstone.core.queue.QueueEvent
 import app.solstone.core.queue.transition
+import app.solstone.core.sources.OBSIDIAN_STREAM
 
 /** Local-discard sentinel matching `FolderDelivery.DISCARDED_LOCALLY` (`deleted_locally`). */
 const val SEGMENT_DISCARDED_LOCALLY = "deleted_locally"
 
+/** Canonical recording order for Obsidian segments across SQL and Kotlin predicates. */
+val OBSIDIAN_ROW_ORDER: Comparator<SegmentRow> =
+    compareBy<SegmentRow>({ it.day }, { it.segment }, { it.sealedAt }, { it.id })
+
+/** Errors tied to this phone's local copy or payload content that never clear on retry. */
+fun isLocalOrContentUnfixableError(error: String?): Boolean =
+    error in LOCAL_OR_CONTENT_ERRORS || error?.startsWith("local copy unproven:") == true
+
+/**
+ * A failed Obsidian batch strictly older than a batch [homeInstanceId] has already received is
+ * superseded on that journal (even if another journal subsequently failed it and overwrote
+ * `homeInstanceId`).
+ */
+fun isSupersededObsidianFailedSegment(row: SegmentRow, latestObsidian: SegmentRow?): Boolean =
+    row.stream == OBSIDIAN_STREAM &&
+        row.state == QueueState.FAILED &&
+        row.lastError != "removed_in_journal" &&
+        latestObsidian != null &&
+        OBSIDIAN_ROW_ORDER.compare(row, latestObsidian) < 0
+
 /** Content and local failures follow the bytes. A journal refusal belongs to that attempt. */
-fun isUnfixableFailedSegment(row: SegmentRow, homeInstanceId: String?): Boolean {
+fun isUnfixableFailedSegment(
+    row: SegmentRow,
+    homeInstanceId: String?,
+    latestObsidian: SegmentRow? = null,
+): Boolean {
     if (row.state != QueueState.FAILED || row.lastError == "removed_in_journal") return false
     val error = row.lastError
-    if (error in LOCAL_OR_CONTENT_ERRORS || error?.startsWith("local copy unproven:") == true) return true
+    if (isLocalOrContentUnfixableError(error)) return true
+    if (isSupersededObsidianFailedSegment(row, latestObsidian)) return true
     if (row.homeInstanceId != homeInstanceId) return false
     if (error == "hard failure" || error == "custody_not_written") return true
     val code = row.lastStatusCode ?: return false
     return code in 400..499 && code !in RETRYABLE_4XX_STATUS_CODES && error !in RETRYABLE_409_HOLDS
 }
 
-fun isSealedQueuedWaitingSegment(row: SegmentRow, hasFiles: Boolean, homeInstanceId: String?): Boolean {
+fun isSealedQueuedWaitingSegment(
+    row: SegmentRow,
+    hasFiles: Boolean,
+    homeInstanceId: String?,
+    latestObsidian: SegmentRow? = null,
+): Boolean {
     if (!hasFiles) return false
     if (row.lastError == "removed_in_journal") return false
     return when (row.state) {
         QueueState.SEALED, QueueState.UPLOADING -> true
-        QueueState.FAILED -> !isUnfixableFailedSegment(row, homeInstanceId)
+        QueueState.FAILED -> !isUnfixableFailedSegment(row, homeInstanceId, latestObsidian)
         else -> false
     }
 }
+
+/** [SegmentDao.latestDelivered] over rows already in memory. */
+fun latestDeliveredOf(rows: List<SegmentRow>, stream: String, homeInstanceId: String?): SegmentRow? =
+    rows.filter {
+        it.stream == stream && it.homeInstanceId == homeInstanceId && when (it.state) {
+            QueueState.UPLOADED -> true
+            QueueState.EVICTED -> it.lastError != SEGMENT_DISCARDED_LOCALLY
+            QueueState.FAILED -> it.lastError?.startsWith("local copy unproven:") == true
+            else -> false
+        }
+    }.maxWithOrNull(OBSIDIAN_ROW_ORDER)
 
 private val LOCAL_OR_CONTENT_ERRORS = setOf(
     "calendar_note_invalid",
@@ -79,6 +121,11 @@ data class UnfixableFailedSegmentRow(
 internal const val SQL_IS_UNFIXABLE_FAILED = "(" +
     "(s.last_error IS NOT NULL AND s.last_error IN ('calendar_note_invalid', 'obsidian_note_invalid', 'screenshot_invalid', 'multipart_part_too_large', 'payload missing', 'payload unreadable')) " +
     "OR (s.last_error IS NOT NULL AND s.last_error LIKE 'local copy unproven:%') " +
+    "OR (s.stream = '$OBSIDIAN_STREAM' AND EXISTS (" +
+    "SELECT 1 FROM segment d WHERE d.stream = '$OBSIDIAN_STREAM' AND d.home_instance_id IS :homeInstanceId " +
+    "AND (d.state = 'UPLOADED' OR (d.state = 'EVICTED' AND (d.last_error IS NULL OR d.last_error != '$SEGMENT_DISCARDED_LOCALLY')) OR (d.state = 'FAILED' AND d.last_error LIKE 'local copy unproven:%')) " +
+    "AND (d.day > s.day OR (d.day = s.day AND d.segment > s.segment) OR (d.day = s.day AND d.segment = s.segment AND d.sealed_at > s.sealed_at) OR (d.day = s.day AND d.segment = s.segment AND d.sealed_at = s.sealed_at AND d.id > s.id))" +
+    ")) " +
     "OR (s.home_instance_id IS :homeInstanceId AND (" +
     "(s.last_error IS NOT NULL AND s.last_error IN ('hard failure', 'custody_not_written')) " +
     "OR (s.last_status_code IS NOT NULL AND s.last_status_code BETWEEN 400 AND 499 AND s.last_status_code NOT IN (401, 403, 408, 425, 429) AND (s.last_error IS NULL OR s.last_error NOT IN ('obsidian_note_ahead', 'screenshot_ahead')))" +
@@ -90,15 +137,12 @@ internal const val SQL_IS_WAITING_SEGMENT =
         "AND (s.state IN ('SEALED','UPLOADING') OR (s.state = 'FAILED' AND NOT $SQL_IS_UNFIXABLE_FAILED))"
 
 @Dao
-abstract class SegmentDao {
+abstract class SegmentDao : ConfirmedCopyStore {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract fun insertSegment(segment: SegmentRow)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract fun insertFiles(files: List<SegmentFileRow>)
-
-    @Insert
-    abstract fun insertEvents(events: List<EventRow>)
 
     open fun insertSegmentWithFiles(segment: SegmentRow, files: List<SegmentFileRow>) {
         insertSegmentWithFiles(segment, files, emptyList(), System.currentTimeMillis())
@@ -184,13 +228,13 @@ abstract class SegmentDao {
     }
 
     @Query("SELECT * FROM segment WHERE state = :state ORDER BY sealed_at ASC, id ASC")
-    abstract fun segmentsByState(state: QueueState): List<SegmentRow>
+    abstract override fun segmentsByState(state: QueueState): List<SegmentRow>
 
     @Query("SELECT * FROM segment WHERE state = 'EVICTED' AND local_copy_absent = 0 ORDER BY sealed_at ASC, id ASC")
-    abstract fun evictedWithLocalCopy(): List<SegmentRow>
+    abstract override fun evictedWithLocalCopy(): List<SegmentRow>
 
     @Query("UPDATE segment SET local_copy_absent = 1 WHERE id = :id AND state = 'EVICTED'")
-    abstract fun markLocalCopyAbsent(id: String): Int
+    abstract override fun markLocalCopyAbsent(id: String): Int
 
     @Query("SELECT * FROM segment WHERE stream = :stream AND state IN ('SEALED','UPLOADING','FAILED') ORDER BY sealed_at ASC, id ASC")
     abstract fun segmentsForDrain(stream: String): List<SegmentRow>
@@ -209,7 +253,7 @@ abstract class SegmentDao {
     abstract fun segmentsByDay(day: String): List<SegmentRow>
 
     @Query("SELECT * FROM segment WHERE id = :id")
-    abstract fun segmentById(id: String): SegmentRow?
+    abstract override fun segmentById(id: String): SegmentRow?
 
     @Query("SELECT * FROM segment_file WHERE sha256 = :sha256 ORDER BY segment_id ASC, rowId ASC")
     abstract fun duplicateBySha256(sha256: String): List<SegmentFileRow>
@@ -222,6 +266,9 @@ abstract class SegmentDao {
 
     @Query("SELECT * FROM watch_bundle_receipt WHERE bundle_id = :bundleId")
     abstract fun receiptByBundleId(bundleId: String): WatchBundleReceiptRow?
+
+    @Query("SELECT * FROM watch_bundle_receipt WHERE segment_id = :segmentId LIMIT 1")
+    abstract fun receiptBySegmentId(segmentId: String): WatchBundleReceiptRow?
 
     enum class WatchBundleCustodyResult {
         INSERTED,
@@ -324,12 +371,6 @@ abstract class SegmentDao {
     ): Int
 
     @Query(
-        "UPDATE segment SET local_copy_absent = 1 " +
-            "WHERE id = :id AND state = 'EVICTED'",
-    )
-    abstract fun markRetiredSegmentLocalCopyAbsent(id: String): Int
-
-    @Query(
         "UPDATE segment SET state = 'FAILED', last_error = :priorError, local_copy_absent = 0 " +
             "WHERE id = :id AND state = 'EVICTED' AND last_error = :discardedReason",
     )
@@ -340,7 +381,7 @@ abstract class SegmentDao {
     ): Int
 
     @Transaction
-    open fun advanceState(id: String, event: QueueEvent): QueueState {
+    override fun advanceState(id: String, event: QueueEvent): QueueState {
         val current = segmentState(id) ?: throw NoSuchElementException("segment not found: $id")
         val next = transition(current, event)
         updateState(id, next)
@@ -348,7 +389,7 @@ abstract class SegmentDao {
     }
 
     @Transaction
-    open fun finishLegacyRemovedInJournal(id: String): Boolean {
+    override fun finishLegacyRemovedInJournal(id: String): Boolean {
         val row = segmentById(id) ?: return false
         if (row.state != QueueState.FAILED || row.lastError != "removed_in_journal") return false
         updateState(id, QueueState.EVICTED)
@@ -363,7 +404,4 @@ abstract class SegmentDao {
 
     @Query("DELETE FROM segment_file WHERE segment_id = :segmentId")
     protected abstract fun deleteFilesBySegmentId(segmentId: String): Int
-
-    @Query("DELETE FROM segment_file WHERE segment_id IN (:segmentIds)")
-    protected abstract fun deleteFilesBySegmentIds(segmentIds: List<String>): Int
 }

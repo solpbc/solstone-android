@@ -5,7 +5,6 @@ package app.solstone.platform.work
 
 import app.solstone.core.model.BundleFile
 import app.solstone.core.model.BundleManifest
-import app.solstone.core.model.PrimarySegmentSource
 import app.solstone.core.model.QueueState
 import app.solstone.core.model.SegmentKey
 import app.solstone.core.observer.IngestDescriptors
@@ -21,10 +20,11 @@ import app.solstone.core.sources.SCREENSHOTS_STREAM
 import app.solstone.core.sources.DELIVERY_STREAMS
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.core.sources.WATCH_STREAM
+import app.solstone.platform.persistence.room.OBSIDIAN_ROW_ORDER
 import app.solstone.platform.persistence.room.SegmentFileRow
 import app.solstone.platform.persistence.room.SegmentRow
 import app.solstone.platform.persistence.room.SyncStateRow
-import app.solstone.platform.persistence.room.isSealedQueuedWaitingSegment
+import app.solstone.platform.persistence.room.isLocalOrContentUnfixableError
 import app.solstone.platform.persistence.room.isUnfixableFailedSegment
 
 fun isRetryDue(
@@ -35,7 +35,7 @@ fun isRetryDue(
     lastError: String? = null,
     now: Long,
 ): Boolean {
-    if (lastError in FINISHED_ERRORS) return false
+    if (isNeverRetriedError(lastError)) return false
     return when (state) {
         QueueState.SEALED,
         QueueState.UPLOADING -> true
@@ -87,11 +87,11 @@ fun selectDrainSegments(
     // has a later one it stays put: sending it then would undo the later change.
     val obsidianHead = segments.filter { it.stream == OBSIDIAN_STREAM &&
         it.state in setOf(QueueState.SEALED, QueueState.UPLOADING, QueueState.FAILED) &&
-        it.lastError !in FINISHED_ERRORS }
-        .sortedWith(OBSIDIAN_ORDER)
+        !isNeverRetriedError(it.lastError) }
+        .sortedWith(OBSIDIAN_ROW_ORDER)
         .firstOrNull {
-            !isUnfixableFailedSegment(it, homeInstanceId) ||
-                isDue(it, now, homeInstanceId) && (latestObsidian == null || OBSIDIAN_ORDER.compare(it, latestObsidian) > 0)
+            !isUnfixableFailedSegment(it, homeInstanceId, latestObsidian) ||
+                isDue(it, now, homeInstanceId) && (latestObsidian == null || OBSIDIAN_ROW_ORDER.compare(it, latestObsidian) > 0)
         }?.id
     return segments.filter {
         it.stream in DELIVERY_STREAMS && it.stream != WATCH_STREAM && (it.stream != OBSIDIAN_STREAM || it.id == obsidianHead) &&
@@ -104,7 +104,7 @@ internal fun dueSegments(store: DrainStore, now: Long, homeInstanceId: String?):
     selectDrainSegments(store.segmentsForDrain(), now, homeInstanceId, store.latestDelivered(OBSIDIAN_STREAM, homeInstanceId))
 
 fun selectWatchDrainSegments(segments: List<SegmentRow>, now: Long, homeInstanceId: String? = null): List<SegmentRow> {
-    val (refused, waiting) = segments.filter { it.stream == WATCH_STREAM && it.lastError !in FINISHED_ERRORS }
+    val (refused, waiting) = segments.filter { it.stream == WATCH_STREAM && !isNeverRetriedError(it.lastError) }
         .sortedWith(compareBy({ it.sealedAt }, { it.id }))
         .partition { isUnfixableFailedSegment(it, homeInstanceId) }
     // A retrying head holds back every younger segment from this source. One that can't be fixed
@@ -112,22 +112,20 @@ fun selectWatchDrainSegments(segments: List<SegmentRow>, now: Long, homeInstance
     return waiting.takeWhile { isDue(it, now, homeInstanceId) } + refused.filter { isDue(it, now, homeInstanceId) }
 }
 
-private val OBSIDIAN_ORDER = compareBy<SegmentRow>({ it.day }, { it.segment }, { it.sealedAt }, { it.id })
-
 /** The attempt count a new attempt at [homeInstanceId] records: back-off starts over at a new journal. */
 fun nextAttemptCount(segment: SegmentRow, homeInstanceId: String?): Int =
     if (segment.homeInstanceId == homeInstanceId) segment.attemptCount + 1 else 1
 
 private fun isDue(segment: SegmentRow, now: Long, homeInstanceId: String?): Boolean =
     if (segment.state == QueueState.FAILED && segment.homeInstanceId != homeInstanceId) {
-        segment.lastError !in FINISHED_ERRORS && !failedOnThisPhone(segment.lastError)
+        !isNeverRetriedError(segment.lastError)
     } else {
         isRetryDue(segment.state, segment.attemptCount, segment.lastAttemptAt, segment.lastStatusCode, segment.lastError, now)
     }
 
-/** What went wrong with the phone's own copy goes wrong at every journal. */
-private fun failedOnThisPhone(error: String?): Boolean =
-    error == "payload missing" || error == "payload unreadable" || error?.startsWith("local copy unproven:") == true
+/** Never sent again to any journal, and never in the way of anything else. */
+private fun isNeverRetriedError(error: String?): Boolean =
+    error == "removed_in_journal" || isLocalOrContentUnfixableError(error)
 
 fun reconstructManifest(
     segment: SegmentRow,
@@ -293,9 +291,6 @@ private fun SegmentSyncResult.severityRank(): Int =
 
 private val SCREENSHOT_TERMINAL = setOf("screenshot_invalid", "multipart_part_too_large")
 
-/** Never sent again, and never in the way of anything else. */
-private val FINISHED_ERRORS = SCREENSHOT_TERMINAL + setOf("removed_in_journal", "calendar_note_invalid", "obsidian_note_invalid")
-
 private fun calendarNoteInvalid(root: Map<*, *>): Boolean {
     val fields = listOf("detail", "reason_code").mapNotNull { key ->
         if (!root.containsKey(key)) null else root[key]
@@ -310,19 +305,6 @@ fun haltsDrain(result: SegmentSyncResult): Boolean = result is SegmentSyncResult
 /** A calendar stream argument keeps calendar rows. Other streams do not see them. */
 fun segmentsForStream(rows: List<SegmentRow>, stream: String): List<SegmentRow> =
     rows.filter { it.stream == stream }
-
-/** Primary waiting source ids for one stream, matching [SegmentDao.pendingSourceIds]. */
-fun drainablePendingSourceIds(
-    rows: List<SegmentRow>,
-    stream: String,
-    homeInstanceId: String? = null,
-    files: (String) -> List<SegmentFileRow>,
-): List<String> =
-    rows.filter { row ->
-        row.stream == stream && isSealedQueuedWaitingSegment(row, hasFiles = files(row.id).isNotEmpty(), homeInstanceId = homeInstanceId)
-    }.mapNotNull { row ->
-        PrimarySegmentSource.resolve(files(row.id).map { it.sourceId })
-    }.distinct()
 
 fun nextSyncState(
     pendingCount: Int,

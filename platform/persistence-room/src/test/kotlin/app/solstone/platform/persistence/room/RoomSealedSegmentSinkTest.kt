@@ -401,6 +401,9 @@ class RoomSealedSegmentSinkTest {
         override fun receiptByBundleId(bundleId: String): WatchBundleReceiptRow? =
             receipts.firstOrNull { it.bundleId == bundleId }
 
+        override fun receiptBySegmentId(segmentId: String): WatchBundleReceiptRow? =
+            receipts.firstOrNull { it.segmentId == segmentId }
+
         override fun insertSegment(segment: SegmentRow) {
             segments.removeAll { it.id == segment.id }
             segments += segment
@@ -409,8 +412,6 @@ class RoomSealedSegmentSinkTest {
         override fun insertFiles(files: List<SegmentFileRow>) {
             this.files += files
         }
-
-        override fun insertEvents(events: List<EventRow>) = Unit
 
         override fun segmentsByState(state: QueueState): List<SegmentRow> =
             segments.filter { it.state == state }
@@ -467,12 +468,6 @@ class RoomSealedSegmentSinkTest {
         override fun deleteFilesBySegmentId(segmentId: String): Int {
             val before = files.size
             files.removeAll { it.segmentId == segmentId }
-            return before - files.size
-        }
-
-        override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int {
-            val before = files.size
-            files.removeAll { it.segmentId in segmentIds }
             return before - files.size
         }
     }

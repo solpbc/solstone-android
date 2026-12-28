@@ -59,12 +59,9 @@ import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.StoreInspectResult
 import app.solstone.core.identity.confirmedFor
 import app.solstone.core.model.QueueState
-import app.solstone.platform.persistence.room.EventRow
-import app.solstone.platform.persistence.room.SegmentDao
-import app.solstone.platform.persistence.room.SegmentDaoWithoutIntake
-import app.solstone.platform.persistence.room.SegmentFileRow
+import app.solstone.platform.persistence.room.ConfirmedCopyStore
 import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
-import app.solstone.platform.persistence.room.SyncStateRow
+import app.solstone.platform.persistence.room.SpoolRoomReconciler
 
 private const val TAG = "SyncWorker"
 private const val LONG_SYNC_MS = 60_000L
@@ -164,6 +161,7 @@ internal fun executeSyncRun(
         if ((context?.applicationContext as? KeyedSyncHost)?.keyedSyncEnabled == true) {
             { stop -> stores.keyedJournal().acquire(null, stop) }
         } else null,
+    openFallbackDb: (Context) -> SolstonePersistenceDatabase = ::openSolstonePersistenceDatabase,
 ): SyncRunExecutionResult {
     if (!SyncDrainGate.tryAcquire()) {
         workerLog("i", "identity boundary already in use; deferring", null)
@@ -232,6 +230,7 @@ internal fun executeSyncRun(
             setPhase = setPhase,
             importTimeBudgetMs = importTimeBudgetMs,
             scheduleFollowUp = scheduleFollowUp,
+            openFallbackDb = openFallbackDb,
         )
         val held = callResult.outcome == SyncOutcome.SUCCESS && !allowsOwnerMaterial
         return SyncRunExecutionResult(
@@ -476,6 +475,7 @@ private fun sync(
     setPhase: (String) -> Unit,
     importTimeBudgetMs: Long = WORKMANAGER_IMPORT_BUDGET_MS,
     scheduleFollowUp: (() -> Unit)? = null,
+    openFallbackDb: (Context) -> SolstonePersistenceDatabase = ::openSolstonePersistenceDatabase,
 ): SyncCallResult {
     require((admission == null) != (credentials == null))
     val attemptPairing = admission?.pairing ?: checkNotNull(credentials).let {
@@ -497,89 +497,74 @@ private fun sync(
     var shouldCloseDb = false
     var dbToClose: SolstonePersistenceDatabase? = null
     var capabilityDb: SolstonePersistenceDatabase? = null
-    val (store, finisher) = if (drainStore != null) {
-        val f = ConfirmedCopyFinisher(
-            spoolRoot = spoolDir.toPath(),
-            dao = object : SegmentDaoWithoutIntake() {
-                override fun insertReceipt(receipt: app.solstone.platform.persistence.room.WatchBundleReceiptRow) = Unit
-                override fun receiptByBundleId(bundleId: String): app.solstone.platform.persistence.room.WatchBundleReceiptRow? = null
-                override fun insertSegment(segment: SegmentRow) = Unit
-                override fun insertFiles(files: List<SegmentFileRow>) = Unit
-                override fun insertEvents(events: List<EventRow>) = Unit
-                override fun segmentsByState(state: QueueState): List<SegmentRow> = emptyList()
-                override fun segmentsForDrain(stream: String): List<SegmentRow> =
-                    segmentsForStream(drainStore.segmentsForDrain(), stream)
-                override fun segmentsByDay(day: String): List<SegmentRow> = emptyList()
-                override fun segmentById(id: String): SegmentRow? = drainStore.segmentRow(id)
-                override fun duplicateBySha256(sha256: String): List<SegmentFileRow> = emptyList()
-                override fun filesBySegmentId(segmentId: String): List<SegmentFileRow> = drainStore.filesBySegmentId(segmentId)
-                override fun recordAttempt(id: String, attempts: Int, at: Long, homeInstanceId: String?): Int =
-                    drainStore.recordAttempt(id, attempts, at, homeInstanceId)
-                override fun recordUploaded(id: String): Int = drainStore.recordUploaded(id)
-                override fun recordFailure(id: String, code: Int?, error: String?): Int = drainStore.recordFailure(id, code, error)
-                override fun upsertSyncState(row: SyncStateRow) = drainStore.upsertSyncState(row)
-                override fun syncState(): SyncStateRow? = drainStore.syncState()
-                override fun pendingCount(stream: String, homeInstanceId: String?): Int = drainStore.pendingCount(stream, homeInstanceId)
-                override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> =
-                    drainablePendingSourceIds(
-                        drainStore.segmentsForDrain(),
-                        stream,
-                        homeInstanceId,
-                    ) { id -> drainStore.filesBySegmentId(id) }
-                override fun segmentState(id: String): QueueState? = drainStore.segmentRow(id)?.state
-                override fun updateState(id: String, state: QueueState): Int {
-                    val event = when (state) {
-                        QueueState.EVICTED -> app.solstone.core.queue.QueueEvent.FINISH
-                        QueueState.UPLOADING -> app.solstone.core.queue.QueueEvent.START_UPLOAD
-                        QueueState.UPLOADED -> app.solstone.core.queue.QueueEvent.MARK_UPLOADED
-                        QueueState.FAILED -> app.solstone.core.queue.QueueEvent.MARK_FAILED
-                        QueueState.SEALED -> app.solstone.core.queue.QueueEvent.SEAL
-                        QueueState.RECORDING -> error("illegal")
-                    }
-                    drainStore.advanceState(id, event)
-                    return 1
-                }
-                override fun deleteFilesBySegmentId(segmentId: String): Int = 0
-                override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int = 0
-            },
-            log = { message -> workerLog("w", message, null) },
-        )
-        drainStore to f
-    } else {
-        val db = persistenceDb ?: (context?.let { openSolstonePersistenceDatabase(it) } ?: throw IllegalStateException("Database or Context required for sync"))
-        capabilityDb = db
-        if (persistenceDb == null) {
-            shouldCloseDb = true
-            dbToClose = db
-        }
-        val f = ConfirmedCopyFinisher(
-            spoolRoot = spoolDir.toPath(),
-            dao = db.segmentDao(),
-            log = { message -> workerLog("w", message, null) },
-        )
-        RoomDrainStore(db.segmentDao()) to f
-    }
-    val custody = customImportStore
-        ?: if (drainStore == null && context != null) {
-            ImportCustodyStore(importStoreRoot(context).toPath(), (persistenceDb ?: dbToClose)!!.importDao())
-        } else {
-            null
-        }
-    val importStore = if (alive == null) custody else custody?.forDelivery(alive)
-    val importRun = ImportRun()
-    val poster = defaultHttpsPoster()
-    val guard = if (admission == null) stores.handshakeGuard else null
-    if (guard != null && guard.stopped(attemptPairing)) {
-        // The journal stopped accepting this credential: nothing dials it again until a re-pair.
-        workerLog("w", "credential stopped; not dialling until a new pairing", null)
-        if (shouldCloseDb) dbToClose?.close()
-        return SyncCallResult(SyncOutcome.FAILURE)
-    }
-    // One attempt across every leg of this run: each saved address, then the relay.
-    val attempt = guard?.begin(attemptPairing) ?: JournalAttempt.untracked(attemptPairing)
-    val dial = DirectSyncDial(attempt, DialDiagnostics.events)
-    var importOnlyRetry = false
+    var attempt: JournalAttempt? = null
     try {
+        val (store, finisher) = if (drainStore != null) {
+            val f = ConfirmedCopyFinisher(
+                spoolRoot = spoolDir.toPath(),
+                dao = object : ConfirmedCopyStore {
+                    override fun segmentById(id: String): SegmentRow? = drainStore.segmentRow(id)
+                    override fun advanceState(id: String, event: app.solstone.core.queue.QueueEvent): QueueState =
+                        drainStore.advanceState(id, event)
+                    override fun evictedWithLocalCopy(): List<SegmentRow> = emptyList()
+                    override fun markLocalCopyAbsent(id: String): Int = 0
+                    override fun segmentsByState(state: QueueState): List<SegmentRow> = emptyList()
+                    override fun finishLegacyRemovedInJournal(id: String): Boolean {
+                        val row = drainStore.segmentRow(id) ?: return false
+                        if (row.state != QueueState.FAILED || row.lastError != "removed_in_journal") return false
+                        drainStore.advanceState(id, app.solstone.core.queue.QueueEvent.FINISH)
+                        return true
+                    }
+                },
+                log = { message -> workerLog("w", message, null) },
+            )
+            drainStore to f
+        } else {
+            val sharedDb = persistenceDb
+                ?: (context?.applicationContext as? PersistenceDatabaseHost)?.persistenceDatabase()
+            val db = sharedDb ?: (context?.let { openFallbackDb(it) }
+                ?: throw IllegalStateException("Database or Context required for sync"))
+            capabilityDb = db
+            if (sharedDb == null) {
+                shouldCloseDb = true
+                dbToClose = db
+            }
+            val f = ConfirmedCopyFinisher(
+                spoolRoot = spoolDir.toPath(),
+                dao = db.segmentDao(),
+                log = { message -> workerLog("w", message, null) },
+            )
+            RoomDrainStore(db.segmentDao()) to f
+        }
+        val custody = customImportStore
+            ?: if (drainStore == null && context != null) {
+                ImportCustodyStore(importStoreRoot(context).toPath(), capabilityDb!!.importDao())
+            } else {
+                null
+            }
+        val importStore = if (alive == null) custody else custody?.forDelivery(alive)
+        val importRun = ImportRun()
+        val poster = defaultHttpsPoster()
+        val guard = if (admission == null) stores.handshakeGuard else null
+        if (guard != null && guard.stopped(attemptPairing)) {
+            // The journal stopped accepting this credential: nothing dials it again until a re-pair.
+            workerLog("w", "credential stopped; not dialling until a new pairing", null)
+            return SyncCallResult(SyncOutcome.FAILURE)
+        }
+        if (drainStore == null && capabilityDb != null) {
+            runCatching {
+                SpoolRoomReconciler(spoolDir.toPath(), capabilityDb.segmentDao()) { line ->
+                    workerLog("w", line, null)
+                }.reconcile()
+            }.onFailure { error ->
+                workerLog("w", "spool reconcile failed: ${error.javaClass.simpleName}: ${error.message}", error)
+            }
+        }
+        // One attempt across every leg of this run: each saved address, then the relay.
+        val activeAttempt = guard?.begin(attemptPairing) ?: JournalAttempt.untracked(attemptPairing)
+        attempt = activeAttempt
+        val dial = DirectSyncDial(activeAttempt, DialDiagnostics.events)
+        var importOnlyRetry = false
         fun <T> deliver(
             transport: T,
             openClient: (T) -> CloseablePlHttpClient,
@@ -593,7 +578,7 @@ private fun sync(
                 onUsableConnection = onUsableConnection,
                 onRefused = onRefused,
                 onAuthorized = onAuthorized,
-                attempt = attempt,
+                attempt = activeAttempt,
                 store = store,
                 finisher = finisher,
                 openPayload = { segment, file -> openSealedFile(spoolDir, segment, file) },
@@ -873,7 +858,7 @@ private fun sync(
             outcome
         } catch (e: RelayDialWaitingException) {
             importOnlyRetry = false
-            attempt.legFailed(e)
+            activeAttempt.legFailed(e)
             workerLog("i", "home offline, waiting; will retry", e)
             SyncOutcome.RETRY
         } catch (e: RelayWebSocketClosedException) {
@@ -936,7 +921,7 @@ private fun sync(
         }
         return SyncCallResult(outcome = finalOutcome, importRetryScheduled = importRetryScheduled)
     } finally {
-        attempt.finish()
+        attempt?.finish()
         if (shouldCloseDb) {
             dbToClose?.close()
         }

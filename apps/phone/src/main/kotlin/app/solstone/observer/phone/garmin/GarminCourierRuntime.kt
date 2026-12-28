@@ -331,13 +331,15 @@ object GarminCourierRuntime {
             return GarminSlabSpool.CommitOutcome.Failed("age_gate_closed")
         }
         val spoolPath = appCtx.filesDir.toPath().resolve("spool")
-        val stagingPath = appCtx.filesDir.toPath().resolve("staging")
         val sharedDb = (appCtx as? ObserverApplication)?.persistenceDatabase()
         val ownedDb = if (sharedDb == null) openSolstonePersistenceDatabase(appCtx) else null
         val database = sharedDb ?: ownedDb!!
         return try {
-            val publisher = WatchCustodyPublisher(spoolPath, stagingPath, database.segmentDao())
-            val res = publisher.publishDecoded(bundle)
+            val publisher = WatchCustodyPublisher(spoolPath, database.segmentDao())
+            val res = publisher.publishDecoded(
+                bundle,
+                onFirstCommit = { SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM) },
+            )
             if (res is PublishBundleResult.Ack) {
                 SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM)
             }

@@ -261,13 +261,14 @@ class ConfirmedCopyFinisherTest {
         }
 
         override fun receiptByBundleId(bundleId: String): WatchBundleReceiptRow? = receipts[bundleId]
+        override fun receiptBySegmentId(segmentId: String): WatchBundleReceiptRow? =
+            receipts.values.firstOrNull { it.segmentId == segmentId }
 
         override fun insertSegment(segment: SegmentRow) {
             segments[segment.id] = segment
         }
 
         override fun insertFiles(files: List<SegmentFileRow>) = Unit
-        override fun insertEvents(events: List<EventRow>) = Unit
 
         override fun segmentsByState(state: QueueState): List<SegmentRow> =
             segments.values.filter { it.state == state }
@@ -319,6 +320,5 @@ class ConfirmedCopyFinisherTest {
         }
 
         override fun deleteFilesBySegmentId(segmentId: String): Int = 0
-        override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int = 0
     }
 }

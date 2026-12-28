@@ -46,6 +46,16 @@ class ObsidianOrderRuntimeTest {
             add("110000_1", QueueState.EVICTED)
             assertEquals(listOf("120000_1"), next("home"))
             assertEquals("another journal has none of it", listOf("100000_1"), next("elsewhere"))
+
+            // Journal hop A -> B (fails 100000_1, overwriting homeInstanceId) -> A:
+            // Journal A already has 110000_1, so 100000_1 must not replay over it or count as waiting on A.
+            dao.recordAttempt("100000_1", 2, 2L, "elsewhere")
+            dao.recordFailure("100000_1", 500, "retry")
+            assertEquals(listOf("120000_1"), next("home"))
+            assertEquals(1, dao.pendingCount(OBSIDIAN_STREAM, "home"))
+            assertEquals(listOf("100000_1"), dao.unfixableFailedSegments("home").map { it.id })
+            assertEquals(true, dao.unfixableFailedSegments("home").single().removable)
+            assertEquals("a third journal with nothing delivered still gets 100000_1 first", listOf("100000_1"), next("third"))
         } finally {
             database.close()
         }

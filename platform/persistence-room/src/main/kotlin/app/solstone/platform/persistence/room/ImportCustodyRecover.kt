@@ -6,12 +6,26 @@ package app.solstone.platform.persistence.room
 import android.content.Context
 import kotlin.concurrent.thread
 
-fun startImportCustodyRecover(context: Context) {
+fun startImportCustodyRecover(
+    context: Context,
+    databaseProvider: (() -> SolstonePersistenceDatabase)? = null,
+): Thread = startImportCustodyRecoverInternal(
+    context = context,
+    databaseProvider = databaseProvider,
+    openOwnedDb = ::openSolstonePersistenceDatabase,
+)
+
+internal fun startImportCustodyRecoverInternal(
+    context: Context,
+    databaseProvider: (() -> SolstonePersistenceDatabase)? = null,
+    openOwnedDb: (Context) -> SolstonePersistenceDatabase = ::openSolstonePersistenceDatabase,
+): Thread {
     val appContext = context.applicationContext
-    thread(name = "import-custody-recover", isDaemon = false) {
-        var db: SolstonePersistenceDatabase? = null
+    return thread(name = "import-custody-recover", isDaemon = false) {
+        var ownedDb: SolstonePersistenceDatabase? = null
         try {
-            db = openSolstonePersistenceDatabase(appContext)
+            val sharedDb = databaseProvider?.invoke()
+            val db = sharedDb ?: openOwnedDb(appContext).also { ownedDb = it }
             val store = ImportCustodyStore(
                 root = appContext.filesDir.toPath().resolve("import"),
                 dao = db.importDao(),
@@ -21,7 +35,7 @@ fun startImportCustodyRecover(context: Context) {
             // Background recovery failure must not crash the process
         } finally {
             try {
-                db?.close()
+                ownedDb?.close()
             } catch (_: Exception) {
             }
         }

@@ -171,6 +171,34 @@ class PendingSourceIdsInstrumentedTest {
         assertEquals(1, database.watchSourceDao().heldOnPhone())
     }
 
+    @Test
+    fun supersededObsidianBatchAfterJournalHopAgreesAcrossSqlAndKotlinPredicates() {
+        val stream = app.solstone.core.sources.OBSIDIAN_STREAM
+        // Batch 1 (10:00) failed on journal B (even with retryable 500); journal A already took Batch 2 (11:00).
+        insertFailed("100000_1", stream, listOf("obsidian"), code = 500, error = "retry")
+        dao.recordAttempt("100000_1", 2, 200L, "journal-B")
+        insert("110000_1", stream, QueueState.EVICTED, listOf("obsidian"))
+        dao.recordAttempt("110000_1", 1, 150L, "journal-A")
+        insert("120000_1", stream, QueueState.SEALED, listOf("obsidian"))
+
+        for (instance in listOf("journal-A", "journal-B", "journal-C", null)) {
+            val latest = dao.latestDelivered(stream, instance)
+            val oldRow = requireNotNull(dao.segmentById("100000_1"))
+            val superseded = instance == "journal-A"
+            assertEquals("unfixable Kotlin parity for $instance", superseded, isUnfixableFailedSegment(oldRow, instance, latest))
+            assertEquals("waiting Kotlin parity for $instance", !superseded, isSealedQueuedWaitingSegment(oldRow, true, instance, latest))
+            assertEquals("pendingCount for $instance", if (superseded) 1 else 2, dao.pendingCount(stream, instance))
+            assertEquals("pendingSourceIds for $instance", listOf("obsidian"), dao.pendingSourceIds(stream, instance))
+            val unfixable = dao.unfixableFailedSegments(instance)
+            if (superseded) {
+                assertEquals(listOf("100000_1"), unfixable.map { it.id })
+                assertEquals(true, unfixable.single().removable)
+            } else {
+                assertEquals(emptyList<String>(), unfixable.map { it.id })
+            }
+        }
+    }
+
     private fun insertFailed(id: String, stream: String, sourceIds: List<String>, code: Int?, error: String?) {
         insert(id, stream, QueueState.FAILED, sourceIds)
         dao.recordFailure(id, code, error)

@@ -264,4 +264,91 @@ class ObsidianLedgerDeviceTest {
         }
     }
 
+    @Test fun obsidianSessionExcludesSupersededBatchAfterJournalHopFromPendingOnDeliveredJournal() {
+        val baseContext = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val tempRoot = java.nio.file.Files.createTempDirectory(baseContext.cacheDir.toPath(), "obsidian-superseded-").toFile()
+        val isolatedContext = object : android.content.ContextWrapper(baseContext) {
+            override fun getApplicationContext(): android.content.Context = this
+            override fun getDatabasePath(name: String): java.io.File = tempRoot.resolve("db").apply { mkdirs() }.resolve(name)
+            override fun getFilesDir(): java.io.File = tempRoot.resolve("files").apply { mkdirs() }
+        }
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            baseContext,
+            app.solstone.platform.persistence.room.SolstonePersistenceDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        val spoolDir = tempRoot.resolve("spool").toPath()
+        val root = "hop-vault"
+        val olderKeys = obsidianWindow("2026-12-13T09:01:00Z")
+        val newerKeys = obsidianWindow("2026-12-13T09:11:00Z")
+        val olderBatch = PreparedObsidianBatch(root, "Notes", "obsidian_old.jsonl", olderKeys, 3, 0)
+        val payload = "{\"note\":\"v1\"}\n".toByteArray(Charsets.UTF_8)
+        val delivery = app.solstone.platform.foldersync.FolderDelivery(spoolDir, db)
+
+        fun sealObsidian(keys: app.solstone.core.model.WireKeys, name: String, sha: String): String =
+            requireNotNull(
+                delivery.seal(
+                    app.solstone.core.segment.SealedSegment(
+                        stream = "obsidian",
+                        key = app.solstone.core.model.SegmentKey(keys.day, keys.segment),
+                        wireKeys = keys,
+                        payloads = listOf(
+                            app.solstone.core.segment.SegmentPayload(
+                                sourceId = "obsidian",
+                                ref = app.solstone.core.sources.PayloadRef(name, OBSIDIAN_MEDIA_TYPE, payload.size.toLong(), sha),
+                                captureStartEpochMs = keys.startEpochMs,
+                                captureEndEpochMs = keys.endEpochMs,
+                            ),
+                        ),
+                        gaps = emptyList(),
+                    ),
+                    payload,
+                ),
+            )
+
+        val olderId = sealObsidian(olderKeys, olderBatch.name, "sha-old")
+        db.segmentDao().updateState(olderId, app.solstone.core.model.QueueState.FAILED)
+        db.segmentDao().recordAttempt(olderId, 2, 200L, "journal-B")
+        db.segmentDao().recordFailure(olderId, 500, "retry")
+
+        val newerId = sealObsidian(newerKeys, "obsidian_new.jsonl", "sha-new")
+        db.segmentDao().updateState(newerId, app.solstone.core.model.QueueState.EVICTED)
+        db.segmentDao().recordAttempt(newerId, 1, 150L, "journal-A")
+
+        SqliteObsidianLedger(isolatedContext).use { ledger ->
+            ledger.transaction {
+                ledger.put(SqliteObsidianLedger.GLOBAL_ROOT, "settings", "root", root)
+                ledger.put(root, "meta", "vault", "Notes")
+                ledger.prepare(olderBatch, payload)
+                ledger.markSpooled(root, olderBatch.name)
+            }
+        }
+
+        var activeJournal: String? = "journal-A"
+        val session = ObsidianSession(
+            context = isolatedContext,
+            database = db,
+            spoolDir = spoolDir,
+            wishOn = { true },
+            setEnabled = { true },
+            ownerStopWitness = { null },
+            onSealed = {},
+            onChanged = {},
+            currentJournalId = { activeJournal },
+        )
+        try {
+            // On journal-A (which already has newerId), olderBatch is superseded -> excluded from ui.pending.
+            session.observeDeliveryBlocking()
+            assertEquals(0, session.ui.pending)
+
+            // On journal-B (which has no delivered newer batch), olderBatch still counts as pending.
+            activeJournal = "journal-B"
+            session.observeDeliveryBlocking()
+            assertEquals(3, session.ui.pending)
+        } finally {
+            session.close()
+            db.close()
+            tempRoot.deleteRecursively()
+        }
+    }
+
 }

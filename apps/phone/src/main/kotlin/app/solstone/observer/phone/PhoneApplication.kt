@@ -81,6 +81,7 @@ import app.solstone.platform.tilehost.SolstoneTileHost
 import app.solstone.platform.tilehost.TileProcessSupport
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.installPushRegistration
+import app.solstone.platform.work.observeAuthorizedPairing
 import app.solstone.platform.work.segmentDestination
 import app.solstone.platform.work.syncStores
 
@@ -964,33 +965,54 @@ class PhoneApplication : ObserverApplication(
     private val pairingFollowExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "solstone-pairing-follow").apply { isDaemon = true }
     }
+    private val pairingFollowLock = Any()
+    private val pairingFollowGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    private var pairingFollowHandle: app.solstone.core.identity.SubscriptionHandle? = null
 
     /**
      * What this process knows about unknown-journal sightings is about one pairing, and does not
-     * outlive it, whichever surface changed it. When the pairing commits to a different journal
-     * instance, review-staged imports from the prior journal reset back to pending so they deliver
-     * cleanly to the new journal without ever querying Journal B with Journal A's `import_id`.
+     * outlive it, whichever surface changed it. When the active pairing (legacy or keyed) commits
+     * to a different journal instance, review-staged imports and upload sessions from the prior
+     * journal reset back to pending so they deliver cleanly to the new journal without ever
+     * querying Journal B with Journal A's `import_id`.
      */
     private fun followPairing() {
-        val publisher = syncStores(applicationContext).publisher
-        val resetForSnapshot = { snapshot: app.solstone.core.identity.PairingGraphSnapshot ->
-            val committed = snapshot as? app.solstone.core.identity.PairingGraphSnapshot.Committed
-            if (committed != null) {
-                pairingFollowExecutor.execute {
-                    runCatching {
-                        val importStore = ImportIntake.get(applicationContext).store
-                        importStore.resetReviewItemsForInstanceChange(committed.home.instanceId)
-                        importStore.resetUploadSessionsForInstanceChange(committed.home.instanceId)
-                    }
-                }
+        val stores = syncStores(applicationContext)
+        val prior = synchronized(pairingFollowLock) {
+            pairingFollowHandle.also { pairingFollowHandle = null }
+        }
+        prior?.cancel()
+        val generation = pairingFollowGeneration.incrementAndGet()
+        val handle = installPairingFollower(
+            publisher = stores.publisher,
+            observeAuthorized = { onChange -> stores.observeAuthorizedPairing(onChange) },
+            activeInstanceId = { stores.segmentDestination(applicationContext, loadOffline = true).instanceId },
+            onLegacySnapshot = { snapshot -> DialDiagnostics.sightings.followPairing(snapshot) },
+            dispatch = { task -> pairingFollowExecutor.execute(task) },
+            isGenerationCurrent = { pairingFollowGeneration.get() == generation },
+            resetImportsForInstance = { instanceId ->
+                val importStore = ImportIntake.get(applicationContext).store
+                importStore.resetReviewItemsForInstanceChange(instanceId)
+                importStore.resetUploadSessionsForInstanceChange(instanceId)
+            },
+        )
+        synchronized(pairingFollowLock) {
+            if (pairingFollowGeneration.get() == generation) {
+                pairingFollowHandle = handle
+            } else {
+                handle.cancel()
             }
         }
-        val initial = publisher.currentSnapshot()
-        DialDiagnostics.sightings.followPairing(initial)
-        resetForSnapshot(initial)
-        publisher.subscribe { next ->
-            DialDiagnostics.sightings.followPairing(next)
-            resetForSnapshot(next)
+    }
+
+    internal fun stopFollowingPairingForTest() {
+        pairingFollowGeneration.incrementAndGet()
+        val handle = synchronized(pairingFollowLock) {
+            pairingFollowHandle.also { pairingFollowHandle = null }
+        }
+        handle?.cancel()
+        runCatching {
+            pairingFollowExecutor.submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS)
         }
     }
 
@@ -1266,4 +1288,41 @@ private fun gapStore(filesDir: File): GapNoticeStore {
 
 internal val phoneGapListener: (String, String, String, String) -> Unit = { kind, source, reason, material ->
     PhoneDiagLog.emit(DiagEvent.GapRow(kind, source, reason, material))
+}
+
+internal fun installPairingFollower(
+    publisher: app.solstone.core.identity.PairingPublisher,
+    observeAuthorized: ((() -> Unit) -> app.solstone.core.identity.SubscriptionHandle),
+    activeInstanceId: () -> String?,
+    onLegacySnapshot: (app.solstone.core.identity.PairingGraphSnapshot) -> Unit,
+    dispatch: (Runnable) -> Unit,
+    isGenerationCurrent: () -> Boolean,
+    resetImportsForInstance: (String) -> Unit,
+): app.solstone.core.identity.SubscriptionHandle {
+    fun scheduleReset() {
+        if (!isGenerationCurrent()) return
+        dispatch(
+            Runnable {
+                if (!isGenerationCurrent()) return@Runnable
+                runCatching {
+                    val instanceId = activeInstanceId() ?: return@Runnable
+                    if (!isGenerationCurrent()) return@Runnable
+                    resetImportsForInstance(instanceId)
+                }
+            },
+        )
+    }
+
+    onLegacySnapshot(publisher.currentSnapshot())
+    scheduleReset()
+    val sightingsHandle = publisher.subscribe { next ->
+        onLegacySnapshot(next)
+    }
+    val authorizedHandle = observeAuthorized {
+        scheduleReset()
+    }
+    return app.solstone.core.identity.SubscriptionHandle {
+        sightingsHandle.cancel()
+        authorizedHandle.cancel()
+    }
 }

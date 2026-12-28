@@ -17,10 +17,12 @@ import app.solstone.core.observer.intakeMayCopy
 import app.solstone.core.observer.intakeMayStart
 import app.solstone.core.observer.intakeName
 import app.solstone.core.observer.intakeTextName
+import app.solstone.observer.scaffold.ObserverApplication
 import app.solstone.platform.persistence.room.IMPORT_SCRATCH_DIRECTORY
 import app.solstone.platform.persistence.room.IMPORT_AREA_FILE
 import app.solstone.platform.persistence.room.IMPORT_CONTEXT_FILE
 import app.solstone.platform.persistence.room.ImportCustodyStore
+import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
 import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.importStoreRoot
@@ -352,6 +354,11 @@ internal class ImportIntake(
         if (submission == finished.submission) _state.compareAndSet(finished, IntakeState.Idle)
     }
 
+    internal fun shutdownExecutor() {
+        executor.shutdown()
+        runCatching { executor.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) }
+    }
+
     companion object {
         /** This device can convert HEIC/HEIF photos to JPEG (Android 9 and later). */
         val canConvertHeic: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
@@ -361,24 +368,39 @@ internal class ImportIntake(
 
         @Volatile
         private var instance: ImportIntake? = null
+        private var cachedDb: SolstonePersistenceDatabase? = null
+        private var ownedDb: SolstonePersistenceDatabase? = null
 
-        /** The one intake for this process. */
-        fun get(context: Context): ImportIntake =
-            instance ?: synchronized(this) {
-                instance ?: run {
-                    val app = context.applicationContext
-                    val root = importStoreRoot(app)
-                    ImportIntake(
-                        store = ImportCustodyStore(root.toPath(), openSolstonePersistenceDatabase(app).importDao()),
-                        root = root,
-                        requestRun = { ImportUploadScheduler.scheduleForImports(app) },
-                        usableSpace = { app.filesDir.usableSpace },
-                    ).also { instance = it }
-                }
+        /** The one intake for this process. Rebinds cleanly if the shared persistence database rotates. */
+        fun get(context: Context): ImportIntake = synchronized(this) {
+            val app = context.applicationContext
+            val sharedDb = (app as? ObserverApplication)?.persistenceDatabase()
+            val current = instance
+            if (current != null && (sharedDb == null || cachedDb === sharedDb)) {
+                return current
             }
+            current?.shutdownExecutor()
+            ownedDb?.close()
+            val db = sharedDb ?: openSolstonePersistenceDatabase(app)
+            cachedDb = db
+            ownedDb = if (sharedDb == null) db else null
+            val root = importStoreRoot(app)
+            ImportIntake(
+                store = ImportCustodyStore(root.toPath(), db.importDao()),
+                root = root,
+                requestRun = { ImportUploadScheduler.scheduleForImports(app) },
+                usableSpace = { app.filesDir.usableSpace },
+            ).also { instance = it }
+        }
 
-        /** For a test that has deleted the database: the next [get] opens the new one. */
-        internal fun forgetForTest() = synchronized(this) { instance = null }
+        /** For a test that has deleted the database: the next [get] binds to the new one. */
+        internal fun forgetForTest() = synchronized(this) {
+            instance?.shutdownExecutor()
+            instance = null
+            cachedDb = null
+            ownedDb?.close()
+            ownedDb = null
+        }
     }
 }
 

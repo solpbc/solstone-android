@@ -4,7 +4,9 @@
 package app.solstone.observer.scaffold
 
 import android.content.Context
+import app.solstone.platform.work.confirmedJournalId
 import app.solstone.platform.work.displayPairing
+import app.solstone.platform.work.observeAuthorizedPairing
 import app.solstone.observer.harness.AndroidNetworkAvailability
 import app.solstone.observer.harness.HarnessController
 import app.solstone.observer.harness.ObserverLifecycle
@@ -57,8 +59,10 @@ fun buildObserverFlavor(
                 rows = database.importDao().all(),
                 instance = active?.pairing?.instanceId,
                 journalVersion = version,
-            ) + (glowHost?.pendingGlows() ?: 0)
+            )
         },
+        pendingFolders = pendingFolders,
+        pendingGlows = { glowHost?.pendingGlows() ?: 0 },
     )
     val syncEnqueue = RealSyncEnqueue(context, spec.stream)
     val networkAvailability = AndroidNetworkAvailability(context)
@@ -207,6 +211,8 @@ fun buildObserverFlavor(
         opportunisticSync = opportunisticSync,
         backlogStatus = backlogStatus,
         journalConfirmation = stores.journalConfirmationStore,
+        committedJournalId = { stores.confirmedJournalId() },
+        observePairingChanges = { onChange -> stores.observeAuthorizedPairing(onChange) },
     )
 }
 

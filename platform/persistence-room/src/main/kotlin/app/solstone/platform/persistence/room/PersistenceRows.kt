@@ -9,7 +9,14 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.solstone.core.model.QueueState
 
-@Entity(tableName = "segment", indices = [Index(value = ["stream", "state"])])
+@Entity(
+    tableName = "segment",
+    indices = [
+        Index(value = ["stream", "state"]),
+        Index(value = ["day", "stream"]),
+        Index(value = ["state", "local_copy_absent"]),
+    ],
+)
 data class SegmentRow(
     @PrimaryKey val id: String,
     val day: String,
@@ -29,7 +36,13 @@ data class SegmentRow(
     @ColumnInfo(name = "local_copy_absent", defaultValue = "0") val localCopyAbsent: Boolean = false,
 )
 
-@Entity(tableName = "segment_file")
+@Entity(
+    tableName = "segment_file",
+    indices = [
+        Index(value = ["segment_id"]),
+        Index(value = ["sha256"]),
+    ],
+)
 data class SegmentFileRow(
     // Room storage identity only; segment/source/name can repeat when a source reuses payload names.
     @PrimaryKey(autoGenerate = true) val rowId: Long = 0,

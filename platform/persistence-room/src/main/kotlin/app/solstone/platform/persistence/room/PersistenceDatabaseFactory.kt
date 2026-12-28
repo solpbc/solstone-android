@@ -168,6 +168,16 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
     }
 }
 
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_segment_day_stream` ON `segment` (`day`, `stream`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_segment_state_local_copy_absent` ON `segment` (`state`, `local_copy_absent`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_segment_file_segment_id` ON `segment_file` (`segment_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_segment_file_sha256` ON `segment_file` (`sha256`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_watch_bundle_receipt_segment_id` ON `watch_bundle_receipt` (`segment_id`)")
+    }
+}
+
 fun openSolstonePersistenceDatabase(
     context: Context,
     name: String = "solstone-persistence.db",
@@ -185,6 +195,7 @@ fun openSolstonePersistenceDatabase(
             MIGRATION_9_10,
             MIGRATION_10_11,
             MIGRATION_11_12,
+            MIGRATION_12_13,
         )
         .build()
 

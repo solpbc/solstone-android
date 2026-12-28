@@ -482,4 +482,68 @@ class ActivePairingTest {
         Thread.sleep(100)
         assertEquals(afterCancel, calls.get())
     }
+
+    @Test fun confirmedJournalIdFollowsSyncWorkerPrecedenceAndConfirmationRules() {
+        val storedKeyed = KeyedSetup.StoredPairing(keyedPairing, "sha256:keyed-ca", isRelay = false)
+        val keyed = KeyedJournal.forTest(confirmed = { storedKeyed })
+
+        // 1. Legacy Committed + PAIRED + mark-confirmed -> legacy instance id (wins over keyed).
+        val legacyConfirmed = stores(
+            publisher = StaticPublisher(legacySnapshot(state = IdentityState.PAIRED)),
+            confirmed = true,
+            keyedEnabled = true,
+            keyedOverride = keyed,
+        )
+        assertEquals(legacyPairing.instanceId, legacyConfirmed.confirmedJournalId())
+
+        // 2. Legacy Committed + unconfirmed -> null (does not fall through to keyed).
+        val legacyUnconfirmed = stores(
+            publisher = StaticPublisher(legacySnapshot(state = IdentityState.PAIRED)),
+            confirmed = false,
+            keyedEnabled = true,
+            keyedOverride = keyed,
+        )
+        assertNull(legacyUnconfirmed.confirmedJournalId())
+
+        // 3. Legacy Committed + REVOKED -> null (does not stamp revoked pairing).
+        val legacyRevoked = stores(
+            publisher = StaticPublisher(legacySnapshot(state = IdentityState.REVOKED)),
+            confirmed = true,
+            keyedEnabled = true,
+            keyedOverride = keyed,
+        )
+        assertNull(legacyRevoked.confirmedJournalId())
+
+        // 4. Legacy Uncertain -> null (never falls through to keyed).
+        val uncertain = stores(
+            publisher = StaticPublisher(
+                PairingGraphSnapshot.Uncertain(1L, PersistenceIssue.DURABILITY_UNCERTAIN),
+            ),
+            confirmed = true,
+            keyedEnabled = true,
+            keyedOverride = keyed,
+        )
+        assertNull(uncertain.confirmedJournalId())
+
+        // 5. Legacy Absent + confirmed keyed (offline or live) -> keyed instance id.
+        val absentKeyed = stores(
+            publisher = StaticPublisher(PairingGraphSnapshot.Absent(0L)),
+            confirmed = false,
+            keyedEnabled = true,
+            keyedOverride = keyed,
+        )
+        assertEquals(keyedPairing.instanceId, absentKeyed.confirmedJournalId())
+
+        // 6. Legacy Absent + KeyedJournal.Removed -> null (never stamps revoked keyed pairing).
+        var removed = false
+        val admission = keyed.state.adopt(
+            keyedPairing, "sha256:keyed-ca", fakeClient(), fakeBrowser(),
+            { removed }, { false }, intact = { true }, isRelay = false, onRemoved = keyed::noteCleared,
+        ) as KeyedJournal.Admission
+        assertEquals(keyedPairing.instanceId, absentKeyed.confirmedJournalId())
+        removed = true
+        admission.close()
+        assertTrue(keyed.observed.value is KeyedJournal.Removed)
+        assertNull(absentKeyed.confirmedJournalId())
+    }
 }

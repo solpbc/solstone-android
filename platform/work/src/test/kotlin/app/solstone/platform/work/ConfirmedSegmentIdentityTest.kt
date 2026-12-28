@@ -61,7 +61,6 @@ class ConfirmedSegmentIdentityTest {
                     files.getOrPut(f.segmentId) { mutableListOf() }.add(f)
                 }
             }
-            override fun insertEvents(events: List<EventRow>) = Unit
             override fun segmentsByState(state: QueueState): List<SegmentRow> =
                 rows.filter { it.state == state }
             override fun segmentsForDrain(stream: String): List<SegmentRow> =
@@ -122,10 +121,6 @@ class ConfirmedSegmentIdentityTest {
             override fun deleteFilesBySegmentId(segmentId: String): Int {
                 files.remove(segmentId)
                 return 1
-            }
-            override fun deleteFilesBySegmentIds(segmentIds: List<String>): Int {
-                segmentIds.forEach { files.remove(it) }
-                return segmentIds.size
             }
         }
 
