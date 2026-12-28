@@ -5,6 +5,7 @@ package app.solstone.observer.phone
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.os.Build
 import androidx.test.core.app.ActivityScenario
@@ -371,13 +372,28 @@ class JournalExportRuntimeTest {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         assertNotNull(scheduler)
         if (Build.VERSION.SDK_INT >= 34) {
-            val scheduled = ExportDownloadScheduler.scheduleUidtJob(context, 64L * 1024L * 1024L)
+            var scheduled = false
+            var pending: JobInfo? = null
+            var afterCancel: JobInfo? = null
+            // A job can start, and with nothing to export end, as soon as it is scheduled, and while one runs no other is.
+            // Both happen on the main thread, so nothing changes while this holds it.
+            awaitCondition(description = "no earlier export job running") {
+                var idle = false
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    idle = !ExportDownloadJobService.isActive()
+                    if (idle) {
+                        scheduled = ExportDownloadScheduler.scheduleUidtJob(context, 64L * 1024L * 1024L)
+                        pending = scheduler!!.getPendingJob(ExportDownloadScheduler.JOB_ID)
+                        ExportDownloadScheduler.cancelJob(context)
+                        afterCancel = scheduler.getPendingJob(ExportDownloadScheduler.JOB_ID)
+                    }
+                }
+                idle
+            }
             assertTrue("API 34+ must schedule UIDT job successfully", scheduled)
-            val pending = scheduler!!.getPendingJob(ExportDownloadScheduler.JOB_ID)
             assertNotNull("UIDT JobInfo must be visible in JobScheduler", pending)
             assertTrue("UIDT JobInfo must set isUserInitiated=true", pending!!.isUserInitiated)
-            ExportDownloadScheduler.cancelJob(context)
-            assertNull("cancelJob must remove pending UIDT job", scheduler.getPendingJob(ExportDownloadScheduler.JOB_ID))
+            assertNull("cancelJob must remove pending UIDT job", afterCancel)
         } else {
             val scheduled = ExportDownloadScheduler.scheduleUidtJob(context, 64L * 1024L * 1024L)
             assertFalse("API < 34 must not schedule UIDT job", scheduled)
