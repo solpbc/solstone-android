@@ -764,6 +764,8 @@ android.glow.remove.body = 이 glow를 이 기기에서 삭제하므로 내 저�
 
 android.glow.remove.body.many = 이 glow들을 이 기기에서 삭제하므로 내 저널에 도착하지 않습니다. 되돌릴 수 없습니다.
 
+android.glow.remove.failed = 선택한 항목이 모두 삭제되었는지 확인하지 못했습니다.
+
 android.glow.remove.title = 이 glow를 삭제하시겠습니까?
 
 android.glow.remove.title.count =

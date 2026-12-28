@@ -732,6 +732,8 @@ android.glow.remove.body = このデバイスから削除するため、ジャ�
 
 android.glow.remove.body.many = このデバイスから削除するため、ジャーナルには届きません。この操作は取り消せません。
 
+android.glow.remove.failed = 選んだものがすべて削除されたことを確認できませんでした。
+
 android.glow.remove.title = このglowを削除しますか？
 
 android.glow.remove.title.count = { $count ->
