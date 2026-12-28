@@ -6,8 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.84] - 2026-12-28
+
 ### Changed
 
+- screenshots still waiting to go to your journal from a folder you've switched away from now stay on your device until you choose that folder again.
 - on a phone or a closed foldable, once your journal is updated, the back gesture or button undoes the links you followed in your journal, one at a time, and then goes home. if a dialog or a photo is open over the page, back closes only that. once you switch views from the bottom bar, back goes straight home. on a tablet or an open foldable, back undoes links and closes dialogs the same way.
 
 ### Fixed
