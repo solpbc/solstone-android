@@ -3,13 +3,11 @@
 
 package app.solstone.platform.screen
 
-import app.solstone.platform.audio.AudioContinuousSourceEngine
-
 object ScreenConstants {
     const val SOURCE_ID = "screen"
     const val PAYLOAD_NAME = "screen.mp4"
     const val MEDIA_TYPE = "video/mp4"
-    const val WINDOW_MS = AudioContinuousSourceEngine.WINDOW_MS
+    const val WINDOW_MS = app.solstone.core.spool.WINDOW_MS
     // Codec bitrate is a hint. Bound each durable portion even when an encoder exceeds it.
     const val MAX_RECORD_BYTES = 32L * 1024L * 1024L
     const val MAX_MP4_BYTES = 33L * 1024L * 1024L

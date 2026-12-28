@@ -35,6 +35,25 @@ fun classifyMaskNarrow(serviceReachable: Boolean, apply: () -> Unit): MaskNarrow
     }
 }
 
+enum class StartForegroundAction {
+    UPDATE_RUNNING_MASK,
+    KEEP_RUNNING,
+    ENTER_FRESH;
+
+    /** Only already-live starts refresh notification 101; cold starts keep initial `TEXT_SETTING_UP`. */
+    val refreshOngoing: Boolean get() = this != ENTER_FRESH
+}
+
+fun resolveStartForegroundAction(
+    wishAware: Boolean,
+    alreadyInForeground: Boolean,
+): StartForegroundAction =
+    when {
+        !alreadyInForeground -> StartForegroundAction.ENTER_FRESH
+        wishAware -> StartForegroundAction.UPDATE_RUNNING_MASK
+        else -> StartForegroundAction.KEEP_RUNNING
+    }
+
 data class ObserverStartCommandPlan(
     val enterForeground: Boolean,
     val initialNeedsAttention: Boolean,
@@ -219,20 +238,6 @@ fun typesDiagLine(
     return "fgs phase=types granted=${formatTokens(granted)} declared=${formatTokens(declared)} subset=${formatTokens(subset)}"
 }
 
-fun handledForegroundStartExceptionNames(): Set<String> =
-    setOf(
-        "android.app.ForegroundServiceStartNotAllowedException",
-        "android.app.MissingForegroundServiceTypeException",
-        "android.app.InvalidForegroundServiceTypeException",
-        "java.lang.SecurityException",
-        "java.lang.IllegalArgumentException",
-        "ForegroundServiceStartNotAllowedException",
-        "MissingForegroundServiceTypeException",
-        "InvalidForegroundServiceTypeException",
-        "SecurityException",
-        "IllegalArgumentException",
-    )
-
 fun widgetRefusalReasonForStartException(className: String): ReasonCode =
     when (className) {
         "SecurityException",
@@ -304,9 +309,6 @@ fun shouldOfferStartAction(isRunning: Boolean, hasEnabledSources: Boolean = true
     !isRunning && hasEnabledSources
 
 fun shouldOfferStopAction(isLiveForegroundService: Boolean): Boolean = isLiveForegroundService
-
-fun shouldNotifyCaptureStopped(lastObservedStateWord: String?, currentStateWord: String): Boolean =
-    lastObservedStateWord == "on" && currentStateWord == "off"
 
 fun startFailureDiagLine(exceptionClassName: String): String =
     "fgs start-failure exception=$exceptionClassName"

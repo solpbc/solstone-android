@@ -14,6 +14,7 @@ import android.os.Looper
 import app.solstone.core.observer.GlowCapture
 import app.solstone.core.observer.GlowMeter
 import java.io.Closeable
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.sqrt
 
 // A route ID alone can be reassigned to another input after unplugging.
@@ -46,8 +47,8 @@ class GlowMicrophone(
             main.postDelayed(this, 40)
         }
     }
-    private var record: AudioRecord? = null
-    private var reader: Thread? = null
+    private val record = AtomicReference<AudioRecord?>(null)
+    private val reader = AtomicReference<Thread?>(null)
     @Volatile private var saveFailed = false
     @Volatile private var stopAt = Long.MAX_VALUE
 
@@ -59,12 +60,12 @@ class GlowMicrophone(
             val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val mic = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 32000))
-            record = mic
+            record.set(mic)
             if (input != null) check(mic.setPreferredDevice(input))
             mic.startRecording()
             check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
             val start = nowNs()
-            reader = Thread({ read(mic, start) }, "glow-audio").also { it.start() }
+            reader.set(Thread({ read(mic, start) }, "glow-audio").also { it.start() })
             main.post(tick)
             null
         } catch (_: Exception) {
@@ -135,17 +136,50 @@ class GlowMicrophone(
     }
 
     override fun close() {
-        fence()
-        val mic = record ?: return
-        record = null
-        runCatching { mic.stop() }
-        reader?.join(2000)
-        mic.release()
-        if (reader?.isAlive == true) {
-            reader?.interrupt()
-            reader?.join(500)
-            check(reader?.isAlive != true)
-        }
-        check(!saveFailed)
+        var mic: AudioRecord? = null
+        closeGlowMicrophone(
+            fence = ::fence,
+            removePendingTick = { main.removeCallbacks(tick) },
+            takeRecord = {
+                val current = record.getAndSet(null)
+                mic = current
+                current != null
+            },
+            stopRecord = { checkNotNull(mic).stop() },
+            releaseRecord = { checkNotNull(mic).release() },
+            reader = reader::get,
+            clearReader = { reader.set(null) },
+            saveFailed = { saveFailed },
+        )
     }
+}
+
+internal fun closeGlowMicrophone(
+    fence: () -> Unit,
+    removePendingTick: () -> Unit,
+    takeRecord: () -> Boolean,
+    stopRecord: () -> Unit,
+    releaseRecord: () -> Unit,
+    reader: () -> Thread?,
+    clearReader: () -> Unit,
+    saveFailed: () -> Boolean,
+    joinTimeoutMs: Long = 2_000L,
+    interruptJoinTimeoutMs: Long = 500L,
+) {
+    fence()
+    removePendingTick()
+    if (!takeRecord()) return
+    runCatching { stopRecord() }
+    val thread = reader()
+    if (thread != null) {
+        thread.join(joinTimeoutMs)
+        if (thread.isAlive) {
+            thread.interrupt()
+            thread.join(interruptJoinTimeoutMs)
+        }
+        check(!thread.isAlive)
+        clearReader()
+    }
+    releaseRecord()
+    check(!saveFailed())
 }

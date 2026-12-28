@@ -252,14 +252,26 @@ class FgsLogicTest {
     }
 
     @Test
-    fun handledStartExceptionNamesAndWidgetRefusalReasons() {
-        val handled = handledForegroundStartExceptionNames()
-        assertTrue("SecurityException" in handled)
-        assertTrue("IllegalArgumentException" in handled)
-        assertTrue("ForegroundServiceStartNotAllowedException" in handled)
-        assertTrue("MissingForegroundServiceTypeException" in handled)
-        assertTrue("InvalidForegroundServiceTypeException" in handled)
+    fun startForegroundActionPreservesFreshEntryAndLegacyKeepRunning() {
+        val freshWishAware = resolveStartForegroundAction(wishAware = true, alreadyInForeground = false)
+        assertEquals(StartForegroundAction.ENTER_FRESH, freshWishAware)
+        assertFalse(freshWishAware.refreshOngoing)
 
+        val freshLegacy = resolveStartForegroundAction(wishAware = false, alreadyInForeground = false)
+        assertEquals(StartForegroundAction.ENTER_FRESH, freshLegacy)
+        assertFalse(freshLegacy.refreshOngoing)
+
+        val runningWishAware = resolveStartForegroundAction(wishAware = true, alreadyInForeground = true)
+        assertEquals(StartForegroundAction.UPDATE_RUNNING_MASK, runningWishAware)
+        assertTrue(runningWishAware.refreshOngoing)
+
+        val runningLegacy = resolveStartForegroundAction(wishAware = false, alreadyInForeground = true)
+        assertEquals(StartForegroundAction.KEEP_RUNNING, runningLegacy)
+        assertTrue(runningLegacy.refreshOngoing)
+    }
+
+    @Test
+    fun widgetRefusalReasonsMatchStartExceptions() {
         assertEquals(ReasonCode.PERMISSION_REVOKED, widgetRefusalReasonForStartException("SecurityException"))
         assertEquals(ReasonCode.PERMISSION_REVOKED, widgetRefusalReasonForStartException("java.lang.SecurityException"))
         assertEquals(ReasonCode.PERMISSION_REVOKED, widgetRefusalReasonForStartException("IllegalArgumentException"))
@@ -424,16 +436,6 @@ class FgsLogicTest {
         assertFalse(shouldOfferStartAction(isRunning = true, hasEnabledSources = true))
         assertFalse(shouldOfferStartAction(isRunning = false, hasEnabledSources = false))
         assertFalse(shouldOfferStartAction(isRunning = true, hasEnabledSources = false))
-    }
-
-    @Test
-    fun shouldNotifyCaptureStoppedTriggersOnlyWhenLeavingOn() {
-        assertTrue(shouldNotifyCaptureStopped(lastObservedStateWord = "on", currentStateWord = "off"))
-        assertFalse(shouldNotifyCaptureStopped(lastObservedStateWord = "on", currentStateWord = "needs attention"))
-        assertFalse(shouldNotifyCaptureStopped(lastObservedStateWord = "on", currentStateWord = "on"))
-        assertFalse(shouldNotifyCaptureStopped(lastObservedStateWord = "off", currentStateWord = "off"))
-        assertFalse(shouldNotifyCaptureStopped(lastObservedStateWord = "setting up", currentStateWord = "off"))
-        assertFalse(shouldNotifyCaptureStopped(lastObservedStateWord = null, currentStateWord = "off"))
     }
 
     @Test

@@ -94,13 +94,17 @@ class RoomCalendarLedger(
     override fun identities(): List<CalendarIdentityRecord> = dao.identities().map { it.toRecord().let { row -> row.copy(pendingCanonical = row.pendingCanonical?.let { payloads.read(it).toString(Charsets.UTF_8) }) } }
 
     override fun saveIdentities(rows: List<CalendarIdentityRecord>) {
-        dao.replaceIdentities(rows.map { storedIdentity(it) })
+        val stored = payloads.batch { rows.map { storedIdentity(it) } }
+        dao.replaceIdentities(stored)
     }
 
     override fun intents(): List<CalendarIntentRecord> = dao.intents().filter { !it.sealed }.map { it.toRecord(payloads.read(it.body)) }
 
     override fun saveIntents(rows: List<CalendarIntentRecord>) {
-        if (rows.isNotEmpty()) dao.upsertIntents(rows.map { storedIntent(it) })
+        if (rows.isNotEmpty()) {
+            val stored = payloads.batch { rows.map { storedIntent(it) } }
+            dao.upsertIntents(stored)
+        }
     }
 
     override fun countFor(generation: Long): CalendarCountRow? = dao.countFor(generation)
@@ -110,11 +114,11 @@ class RoomCalendarLedger(
     override fun saveConfiguration(settings: CalendarSettingsRow, calendars: List<CalendarCalendarRow>) =
         dao.saveConfiguration(settings, calendars)
 
-    private fun storedIdentity(row: CalendarIdentityRecord): CalendarIdentityRow = row.toRow().copy(
-        pendingCanonical = row.pendingCanonical?.let { payloads.put(it.toByteArray(Charsets.UTF_8)) },
+    private fun CalendarPayloads.Batch.storedIdentity(row: CalendarIdentityRecord): CalendarIdentityRow = row.toRow().copy(
+        pendingCanonical = row.pendingCanonical?.let { put(it.toByteArray(Charsets.UTF_8)) },
     )
 
-    private fun storedIntent(row: CalendarIntentRecord): CalendarIntentRow = row.toRow(payloads.put(row.bytes))
+    private fun CalendarPayloads.Batch.storedIntent(row: CalendarIntentRecord): CalendarIntentRow = row.toRow(put(row.bytes))
 
     override fun stage(
         identities: List<CalendarIdentityRecord>,
@@ -126,21 +130,31 @@ class RoomCalendarLedger(
         nowEpochMs: Long,
     ): Boolean {
         // Every referenced payload is synced before the single metadata transaction.
-        val storedIdentities = identities.map(::storedIdentity)
-        val storedIntents = intents.map(::storedIntent)
+        val (storedIdentities, storedIntents) = payloads.batch {
+            identities.map { storedIdentity(it) } to intents.map { storedIntent(it) }
+        }
         return dao.stage(storedIdentities, storedIntents, settings, count, canCommit, addedKeys, nowEpochMs)
     }
 
     override fun clearPreview(generation: Long) = dao.clearPreview(generation)
 
     override fun appendPreview(generation: Long, rows: List<SeenEvent>) {
-        dao.upsertPreview(rows.map { row ->
-            val key = MessageDigest.getInstance("SHA-256")
-                .digest((row.event + "\u0000" + occurrenceKey(row.occurrence)).toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it) }
-            CalendarPreviewRow(generation, key, row.calendarId, row.startEpochMs,
-                encodeHolders(row.providerEventIds), payloads.put(encodeCalendarLine(row.note).toByteArray(Charsets.UTF_8)))
-        })
+        val previewRows = payloads.batch {
+            rows.map { row ->
+                val key = MessageDigest.getInstance("SHA-256")
+                    .digest((row.event + "\u0000" + occurrenceKey(row.occurrence)).toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+                CalendarPreviewRow(
+                    generation,
+                    key,
+                    row.calendarId,
+                    row.startEpochMs,
+                    encodeHolders(row.providerEventIds),
+                    put(encodeCalendarLine(row.note).toByteArray(Charsets.UTF_8)),
+                )
+            }
+        }
+        dao.upsertPreview(previewRows)
     }
 
     override fun previewCount(generation: Long): Int = dao.previewCount(generation)

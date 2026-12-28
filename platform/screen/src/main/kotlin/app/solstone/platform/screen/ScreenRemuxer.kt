@@ -13,6 +13,7 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 
@@ -117,6 +118,51 @@ internal fun keptFrames(samples: List<ScreenSample>, info: ScreenRecordInfo): Pa
     return frames to (lastPts + frameUs).coerceAtMost(spanUs).coerceAtLeast(lastPts + 1L)
 }
 
+internal inline fun <T> withoutInterrupt(block: () -> T): T {
+    val interrupted = Thread.interrupted()
+    return try {
+        block()
+    } finally {
+        if (interrupted) Thread.currentThread().interrupt()
+    }
+}
+
+internal fun forceDirectory(dir: Path) {
+    withoutInterrupt {
+        FileChannel.open(dir, StandardOpenOption.READ).use { it.force(true) }
+    }
+}
+
+internal fun readScreenSampleFrames(
+    h264File: File,
+    frames: List<ScreenSample>,
+    onSample: (sample: ScreenSample, data: ByteBuffer) -> Unit,
+) {
+    // Reuse one bounded direct buffer. Per-frame heap buffers and
+    // RandomAccessFile reads add avoidable work between encoders.
+    val data = ByteBuffer.allocateDirect(frames.maxOf { it.size })
+    withoutInterrupt {
+        FileInputStream(h264File).channel.use { raw ->
+            var cursor = 0L
+            for (sample in frames) {
+                if (cursor != sample.offset) raw.position(sample.offset)
+                data.clear()
+                data.limit(sample.size)
+                while (data.hasRemaining()) check(raw.read(data) > 0) { "screen sample truncated" }
+                cursor = sample.offset + sample.size
+                data.flip()
+                onSample(sample, data)
+            }
+        }
+    }
+}
+
+internal fun publishScreenRemuxOutput(attemptDir: File, temp: File, mp4File: File) {
+    FileOutputStream(temp, true).use { it.fd.sync() }
+    Files.move(temp.toPath(), mp4File.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    forceDirectory(attemptDir.toPath())
+}
+
 class AndroidScreenRemuxer(private val diag: (String) -> Unit = {}) : ScreenRemuxer {
     override fun remux(attemptDir: File, h264File: File, indexFile: File, recordFile: File, mp4File: File): ScreenRemuxResult {
         val temp = File(attemptDir, "remux.tmp.mp4")
@@ -140,22 +186,10 @@ class AndroidScreenRemuxer(private val diag: (String) -> Unit = {}) : ScreenRemu
                 val track = muxer.addTrack(format)
                 muxer.start()
                 val bufferInfo = MediaCodec.BufferInfo()
-                // Reuse one bounded direct buffer. Per-frame heap buffers and
-                // RandomAccessFile reads add avoidable work between encoders.
-                val data = ByteBuffer.allocateDirect(frames.maxOf { it.size })
-                FileInputStream(h264File).channel.use { raw ->
-                    var cursor = 0L
-                    for (sample in frames) {
-                        if (cursor != sample.offset) raw.position(sample.offset)
-                        data.clear()
-                        data.limit(sample.size)
-                        while (data.hasRemaining()) check(raw.read(data) > 0) { "screen sample truncated" }
-                        cursor = sample.offset + sample.size
-                        data.flip()
-                        bufferInfo.set(0, sample.size, sample.ptsUs - firstPts,
-                            if (sample.isKeyFrame) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
-                        muxer.writeSampleData(track, data, bufferInfo)
-                    }
+                readScreenSampleFrames(h264File, frames) { sample, data ->
+                    bufferInfo.set(0, sample.size, sample.ptsUs - firstPts,
+                        if (sample.isKeyFrame) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                    muxer.writeSampleData(track, data, bufferInfo)
                 }
                 // MediaMuxer uses this explicit EOS timestamp for the final frame duration.
                 bufferInfo.set(0, 0, durationUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
@@ -167,9 +201,7 @@ class AndroidScreenRemuxer(private val diag: (String) -> Unit = {}) : ScreenRemu
             }
             val muxEnded = System.nanoTime()
             check(temp.length() <= ScreenConstants.MAX_MP4_BYTES) { "screen container exceeds portion budget" }
-            FileOutputStream(temp, true).use { it.fd.sync() }
-            Files.move(temp.toPath(), mp4File.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            FileChannel.open(attemptDir.toPath(), StandardOpenOption.READ).use { it.force(true) }
+            publishScreenRemuxOutput(attemptDir, temp, mp4File)
             val syncEnded = System.nanoTime()
             diag("screen event=remux-timing samples=${frames.size} parseMs=${(parseEnded - parseStarted) / 1_000_000L} writeMs=${(writeEnded - parseEnded) / 1_000_000L} closeMs=${(muxEnded - writeEnded) / 1_000_000L} syncMs=${(syncEnded - muxEnded) / 1_000_000L}")
             return ScreenRemuxResult.Success(maxOf(1L, durationUs / 1_000L), mp4File.length())

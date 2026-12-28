@@ -268,8 +268,8 @@ class ScreenContinuousSourceEngineTest {
             attempt.copyRecursively(File(crashed, attempt.name))
             val adopted = mutableListOf<app.solstone.core.segment.SealedSegment>()
             val recovery = ScreenRecoveryManager(crashed, File(root, "spool").toPath(), { _, _ -> emptySet() },
-                app.solstone.platform.audio.AudioSpoolLookup { _, _, _, _, _, _, _, _ ->
-                    app.solstone.platform.audio.AudioCommitStatus.NotFound },
+                app.solstone.core.spool.AudioSpoolLookup { _, _, _, _, _, _, _, _ ->
+                    app.solstone.core.spool.AudioCommitStatus.NotFound },
                 { segment, _, _ -> adopted += segment }, gapsOf(root), FakeRemuxer())
             recovery.recover(); recovery.recover()
             assertEquals(1, adopted.size)
@@ -682,5 +682,59 @@ class ScreenContinuousSourceEngineTest {
             assertTrue(emitted.single().captureEndEpochMs > emitted.single().captureStartEpochMs)
             assertEquals(null, engine.reasonWhenOff())
         } finally { engine.stop(); holder.stopSession(); root.deleteRecursively() }
+    }
+
+    @Test
+    fun interruptShieldedScreenPersistenceAndRemuxIoSucceedAndPreserveInterruptFlag() {
+        val root = Files.createTempDirectory("screen-interrupt-shield").toFile()
+        try {
+            val recordFile = File(root, "record.txt")
+            val info = ScreenRecordInfo(
+                id = "rec-shield",
+                captureStartEpochMs = 1_700_000_000_000L,
+                zoneId = "UTC",
+                utcOffsetSeconds = 0,
+                windowStartEpochMs = 1_700_000_000_000L,
+                windowEndEpochMs = 1_700_000_300_000L,
+                width = 720,
+                height = 1280,
+            )
+            val h264File = File(root, "capture.h264").apply {
+                writeBytes("AAAA_BBBB_CCCC".encodeToByteArray())
+            }
+            val samples = listOf(
+                ScreenSample(ptsUs = 0L, size = 4, offset = 0L, isKeyFrame = true),
+                ScreenSample(ptsUs = 1_000_000L, size = 4, offset = 10L, isKeyFrame = false),
+            )
+            val tempMp4 = File(root, "remux.tmp.mp4").apply {
+                writeBytes("remuxed-mp4-bytes".encodeToByteArray())
+            }
+            val finalMp4 = File(root, ScreenConstants.PAYLOAD_NAME)
+
+            Thread.currentThread().interrupt()
+            try {
+                assertTrue(ScreenContinuousSourceEngine.writeAndForceRecordTxt(recordFile, info))
+                assertTrue(Thread.currentThread().isInterrupted)
+                assertEquals(info, ScreenRecordInfo.parse(recordFile.readText()))
+
+                val readChunks = mutableListOf<String>()
+                readScreenSampleFrames(h264File, samples) { _, data ->
+                    val bytes = ByteArray(data.remaining())
+                    data.get(bytes)
+                    readChunks += bytes.decodeToString()
+                }
+                assertTrue(Thread.currentThread().isInterrupted)
+                assertEquals(listOf("AAAA", "CCCC"), readChunks)
+
+                publishScreenRemuxOutput(root, tempMp4, finalMp4)
+                assertTrue(Thread.currentThread().isInterrupted)
+                assertFalse(tempMp4.exists())
+                assertEquals("remuxed-mp4-bytes", finalMp4.readText())
+            } finally {
+                Thread.interrupted()
+            }
+        } finally {
+            root.deleteRecursively()
+        }
     }
 }

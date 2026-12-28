@@ -264,7 +264,7 @@ class AudioContinuousSourceEngine(
         var nextRestartGap: GapEvent? = null
         while (running.get() && currentToken.get() === token) {
             if (exclusion.held) {
-                sleeper(100L)
+                if (!sleepWhileExcluded(token)) break
                 continue
             }
             val windowStart = windowStart(nowProvider())
@@ -279,7 +279,7 @@ class AudioContinuousSourceEngine(
 
             val lease = exclusion.ordinary()
             if (lease == null) {
-                sleeper(100L)
+                if (!sleepWhileExcluded(token)) break
                 continue
             }
             val held = HeldWindow(sealHold)
@@ -471,6 +471,15 @@ class AudioContinuousSourceEngine(
         )
     }
 
+    private fun sleepWhileExcluded(token: Any): Boolean =
+        try {
+            sleeper(100L)
+            true
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            if (!running.get() || currentToken.get() !== token) false else throw e
+        }
+
     private fun sleepUntilWindowEnd(windowEnd: Long, token: Any): Boolean {
         while (running.get() && currentToken.get() === token) {
             if (exclusion.held) return false
@@ -605,7 +614,7 @@ class AudioContinuousSourceEngine(
         const val SOURCE_ID = "audio"
         const val PAYLOAD_NAME = "audio.m4a"
         const val MEDIA_TYPE = "audio/mp4"
-        const val WINDOW_MS = 300_000L
+        const val WINDOW_MS = app.solstone.core.spool.WINDOW_MS
         const val SAMPLE_RATE_HZ = 16_000
         const val CHANNELS = 1
         const val BIT_RATE = 64_000

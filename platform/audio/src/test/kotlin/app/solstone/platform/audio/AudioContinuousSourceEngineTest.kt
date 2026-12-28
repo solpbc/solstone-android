@@ -19,6 +19,8 @@ import app.solstone.core.sources.SealWindowHold
 import app.solstone.core.sources.SealWindowHoldClient
 import app.solstone.core.sources.SourceCondition
 import app.solstone.core.sources.SourceEmission
+import app.solstone.core.spool.AudioCommitStatus
+import app.solstone.core.spool.AudioSpoolLookup
 import app.solstone.core.spool.GapNoticeStore
 import app.solstone.core.spool.GapRead
 import app.solstone.core.spool.PayloadBytesProvider
@@ -970,6 +972,101 @@ class AudioContinuousSourceEngineTest {
         waitForEmissions(sink, 1)
         engine.stop()
         return sink.emissions.first()
+    }
+
+    @Test
+    fun stoppingDuringExclusionWaitEmitsNoEngineFailureAndMidWindowStopStillEmitsAudio() {
+        // 1. Stop while waiting on exclusion.held
+        run {
+            val gate = app.solstone.core.sources.CaptureExclusion()
+            val held = checkNotNull(gate.reserve(2_000L))
+            val enteredWait = CountDownLatch(1)
+            val sink = CapturingSink()
+            val diags = CopyOnWriteArrayList<String>()
+            val engine = createEngine(
+                exclusion = gate,
+                sleeper = {
+                    enteredWait.countDown()
+                    Thread.sleep(60_000L)
+                },
+                diag = { diags += it },
+            )
+            try {
+                engine.start(sink)
+                assertTrue(enteredWait.await(3, TimeUnit.SECONDS))
+                engine.stop()
+                assertTrue(sink.emissions.isEmpty(), "expected no spurious gap emission: ${sink.emissions}")
+                assertTrue(diags.none { "engine-failed" in it }, "expected no engine-failed diag: $diags")
+            } finally {
+                engine.stop()
+                held.close()
+            }
+        }
+
+        // 2. Stop while waiting on exclusion.ordinary() == null (reserved after exclusion.held check)
+        run {
+            val gate = app.solstone.core.sources.CaptureExclusion()
+            val reserved = java.util.concurrent.atomic.AtomicReference<AutoCloseable?>(null)
+            val enteredWait = CountDownLatch(1)
+            val sink = CapturingSink()
+            val diags = CopyOnWriteArrayList<String>()
+            val storageChecks = AtomicInteger(0)
+            val engine = createEngine(
+                exclusion = gate,
+                storageStatus = StorageStatus(
+                    UsableSpaceProvider {
+                        if (storageChecks.incrementAndGet() == 1) {
+                            reserved.set(checkNotNull(gate.reserve(2_000L)))
+                        }
+                        100L * 1024L * 1024L
+                    },
+                    minimumFreeBytes = 1_024L,
+                ),
+                sleeper = {
+                    enteredWait.countDown()
+                    Thread.sleep(60_000L)
+                },
+                diag = { diags += it },
+            )
+            try {
+                engine.start(sink)
+                assertTrue(enteredWait.await(3, TimeUnit.SECONDS))
+                engine.stop()
+                assertTrue(sink.emissions.isEmpty(), "expected no spurious gap emission: ${sink.emissions}")
+                assertTrue(diags.none { "engine-failed" in it }, "expected no engine-failed diag: $diags")
+            } finally {
+                engine.stop()
+                reserved.getAndSet(null)?.close()
+            }
+        }
+
+        // 3. Normal mid-window stop still finalizes and emits captured audio.
+        run {
+            val gate = app.solstone.core.sources.CaptureExclusion()
+            val recordingEntered = CountDownLatch(1)
+            val now = AtomicLong(OFF_BOUNDARY_EPOCH_MS)
+            val sink = CapturingSink()
+            val engine = createEngine(
+                exclusion = gate,
+                nowProvider = now::get,
+                remuxer = FakeAacRemuxer(remuxDurationMs = 5_000L),
+                sleeper = {
+                    recordingEntered.countDown()
+                    Thread.sleep(60_000L)
+                },
+            )
+            try {
+                engine.start(sink)
+                assertTrue(recordingEntered.await(3, TimeUnit.SECONDS))
+                now.addAndGet(5_000L)
+                engine.stop()
+                assertEquals(1, sink.emissions.size)
+                assertTrue(sink.emissions.single().payloadRefs.isNotEmpty())
+                assertTrue(sink.emissions.single().gaps.isEmpty())
+            } finally {
+                engine.stop()
+            }
+        }
     }
 
     @Test

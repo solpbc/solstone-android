@@ -21,10 +21,8 @@ import app.solstone.platform.power.StorageStatus
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
-import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.nio.file.StandardOpenOption
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -406,7 +404,7 @@ class ScreenContinuousSourceEngine(
             return try {
                 FileOutputStream(temp).use { it.write(info.serialize().toByteArray(Charsets.UTF_8)); it.fd.sync() }
                 Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                FileChannel.open(file.parentFile!!.toPath(), StandardOpenOption.READ).use { it.force(true) }
+                forceDirectory(file.parentFile!!.toPath())
                 true
             } catch (_: Exception) { temp.delete(); false }
         }

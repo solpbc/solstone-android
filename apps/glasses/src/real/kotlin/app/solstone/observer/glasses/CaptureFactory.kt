@@ -8,14 +8,16 @@ import android.hardware.SensorManager
 import app.solstone.core.metadata.PhotoMetadataContract
 import app.solstone.core.metadata.PhotoMetadataEngine
 import app.solstone.core.segment.SegmentPayload
+import app.solstone.core.spool.AudioCommitStatus
+import app.solstone.core.spool.AudioSpoolFact
+import app.solstone.core.spool.AudioSpoolLookup
 import app.solstone.core.spool.GapNoticeStore
+import app.solstone.core.spool.classifyAudioAttempt
 import app.solstone.core.spool.ownerMaterialExists
 import app.solstone.core.spool.PayloadBytesProvider
 import app.solstone.platform.audio.AndroidAacAdtsRemuxer
-import app.solstone.platform.audio.AudioCommitStatus
 import app.solstone.platform.audio.AudioContinuousSourceEngine
 import app.solstone.platform.audio.AudioRecoveryManager
-import app.solstone.platform.audio.AudioSpoolLookup
 import app.solstone.platform.camera.camera2.Camera2StillCamera
 import app.solstone.platform.camera.still.CameraLock
 import app.solstone.platform.camera.still.StillCaptureEngine
@@ -116,7 +118,7 @@ fun createCaptureSetup(
                         val spoolPayload = spoolDir.resolve(segmentRow.day).resolve(segmentRow.stream).resolve(segmentRow.dirSegment).resolve(fileRow.name)
                         val exists = Files.isRegularFile(spoolPayload)
                         val matches = exists && runCatching { app.solstone.core.segment.sha256(spoolPayload) == fileRow.sha256 }.getOrDefault(false)
-                        app.solstone.platform.audio.AudioSpoolFact(
+                        AudioSpoolFact(
                             segmentId = fileRow.segmentId,
                             sha256 = fileRow.sha256,
                             captureStartEpochMs = fileRow.captureStartEpochMs,
@@ -130,7 +132,7 @@ fun createCaptureSetup(
                                 segmentRow.state == app.solstone.core.model.QueueState.EVICTED,
                         )
                     }
-                    return app.solstone.platform.audio.classifyAudioAttempt(
+                    return classifyAudioAttempt(
                         sha256 = sha256,
                         captureStartEpochMs = captureStartEpochMs,
                         captureEndEpochMs = captureEndEpochMs,
@@ -156,7 +158,7 @@ fun createCaptureSetup(
                         val spoolPayload = segDir.resolve(manifestFile.name)
                         if (!Files.isRegularFile(spoolPayload)) return@mapNotNull null
                         val matches = runCatching { app.solstone.core.segment.sha256(spoolPayload) == sha256 }.getOrDefault(false)
-                        app.solstone.platform.audio.AudioSpoolFact(
+                        AudioSpoolFact(
                             segmentId = fileRow.segmentId,
                             sha256 = sha256,
                             captureStartEpochMs = manifestFile.captureStartEpochMs,

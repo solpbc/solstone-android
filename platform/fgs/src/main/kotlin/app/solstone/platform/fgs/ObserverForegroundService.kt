@@ -95,20 +95,21 @@ class ObserverForegroundService : Service() {
             baseWished
         }
 
+        val wishAware = wishSupplier != null || widgetSourceId != null || promotable
         try {
-            if (wishSupplier != null || widgetSourceId != null || promotable) {
+            val liveHeldTypes = heldCaptureForegroundTypes
+            val targetTypes = if (wishAware) {
                 val effectivePlan = effectiveCapturePlan(
                     microphoneGranted = permissions.microphoneGranted,
                     cameraGranted = permissions.cameraGranted,
                     locationGranted = permissions.locationGranted,
                     declared = declared,
                     wishedOn = wished,
-                    liveHeld = heldCaptureForegroundTypes,
+                    liveHeld = liveHeldTypes,
                     mediaProjectionPromotable = promotable,
                 )
-
                 if (effectivePlan.types.isEmpty()) {
-                    val stopAction = emptyPlanStopAction(heldCaptureForegroundTypes)
+                    val stopAction = emptyPlanStopAction(liveHeldTypes)
                     if (stopAction.briefForegroundBeforeStop) {
                         refuseClosedStart()
                     } else {
@@ -121,110 +122,63 @@ class ObserverForegroundService : Service() {
                     else dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
                     return if (stopAction.restartSticky) START_STICKY else START_NOT_STICKY
                 }
-
-                val liveHeldTypes = heldCaptureForegroundTypes
-                if (liveHeldTypes != null) {
-                    if (effectivePlan.types != liveHeldTypes) {
-                        val narrow = narrowRunningMask(effectivePlan.types)
-                        if (narrow !is MaskNarrowResult.Applied) {
-                            return leaveForegroundAndStop()
-                        }
-                    }
-                    if (screenPromotedThisStart && heldToken != null) {
-                        screenRunning = startScreenSession(heldToken)
-                        if (!screenRunning) {
-                            if (!carriesOnWithoutScreen(effectivePlan.types, ::narrowRunningMask)) return leaveForegroundAndStop()
-                        } else {
-                            onScreenSessionStarted?.invoke()
-                        }
-                    }
-                    val plan = onStartCommandPlan(hasIntent = intent != null, hasRehydrator = hook != null, subsetEmpty = false)
-                    refreshOngoingNotification(this, needsAttention = plan.initialNeedsAttention)
-                    if (!plan.stopSelf) {
-                        cancelAttentionNotification(this)
-                    }
-                    dispatchLifecycle("fgs phase=start startId=$startId flags=$flags intent=${intent != null}")
-                    refreshHeartbeat()
-                    if (plan.dispatchRehydrate) {
-                        dispatchRehydrate(hook)
-                    }
-                    dispatchStartAccepted(widgetSourceId, isIntakeStart)
-                    if (plan.postAttentionOn102) {
-                        postAttentionNotification(this)
-                    }
-                    if (plan.stopSelf) {
-                        removeForegroundNotification()
-                        stopSelf()
-                    }
-                    return if (plan.restartSticky) START_STICKY else START_NOT_STICKY
-                }
-
-                val subset = effectivePlan.types
-                dispatchLifecycle(typesDiagLine(granted = granted, declared = declared, subset = subset))
-                val plan = onStartCommandPlan(
-                    hasIntent = intent != null,
-                    hasRehydrator = hook != null,
-                    subsetEmpty = false,
+                effectivePlan.types
+            } else {
+                liveHeldTypes ?: satisfiableCaptureForegroundTypes(
+                    microphoneGranted = permissions.microphoneGranted,
+                    cameraGranted = permissions.cameraGranted,
+                    locationGranted = permissions.locationGranted,
+                    declared = declared,
+                    mediaProjectionPromotable = promotable,
                 )
-                try {
-                    ServiceCompat.startForeground(
-                        this,
-                        ObserverNotification.SERVICE_NOTIFICATION_ID,
-                        ObserverNotification.ongoing(
-                            this,
-                            needsAttention = plan.initialNeedsAttention,
-                            decorate = true,
-                            requestPromotion = true,
-                            initialForegroundEntry = true,
-                        ),
-                        captureForegroundTypeMask(subset),
-                    )
-                    heldCaptureForegroundTypes = subset
-                    dispatchForegroundChanged(true)
-                } catch (e: SecurityException) {
-                    handleStartFailure(this, e.javaClass.simpleName)
-                    dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
-                    stopSelf()
-                    return START_NOT_STICKY
-                } catch (e: IllegalArgumentException) {
-                    handleStartFailure(this, e.javaClass.simpleName)
-                    dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
-                    stopSelf()
-                    return START_NOT_STICKY
-                } catch (e: RuntimeException) {
-                    handleStartFailure(this, e.javaClass.simpleName)
-                    val reason = widgetRefusalReasonForStartException(e.javaClass.simpleName)
-                    dispatchStartRefused(widgetSourceId, isIntakeStart, reason)
-                    stopSelf()
-                    return START_NOT_STICKY
-                }
-
-                if (screenPromotedThisStart && heldToken != null) {
-                    screenRunning = startScreenSession(heldToken)
-                    if (!screenRunning) {
-                        if (!carriesOnWithoutScreen(subset, ::narrowRunningMask)) return leaveForegroundAndStop()
-                    } else {
-                        onScreenSessionStarted?.invoke()
-                    }
-                }
-                if (!plan.stopSelf) {
-                    cancelAttentionNotification(this)
-                }
-                dispatchLifecycle("fgs phase=start startId=$startId flags=$flags intent=${intent != null}")
-                refreshHeartbeat()
-                if (plan.dispatchRehydrate) {
-                    dispatchRehydrate(hook)
-                }
-                dispatchStartAccepted(widgetSourceId, isIntakeStart)
-                if (plan.postAttentionOn102) {
-                    postAttentionNotification(this)
-                }
-                if (plan.stopSelf) {
-                    removeForegroundNotification()
-                    stopSelf()
-                }
-                return if (plan.restartSticky) START_STICKY else START_NOT_STICKY
             }
+
+            val startAction = resolveStartForegroundAction(
+                wishAware = wishAware,
+                alreadyInForeground = liveHeldTypes != null,
+            )
+            val plan = when (startAction) {
+                StartForegroundAction.UPDATE_RUNNING_MASK -> {
+                    if (targetTypes != liveHeldTypes &&
+                        narrowRunningMask(targetTypes) !is MaskNarrowResult.Applied
+                    ) {
+                        return leaveForegroundAndStop()
+                    }
+                    onStartCommandPlan(hasIntent = intent != null, hasRehydrator = hook != null, subsetEmpty = false)
+                }
+                StartForegroundAction.KEEP_RUNNING ->
+                    onStartCommandPlan(hasIntent = intent != null, hasRehydrator = hook != null, subsetEmpty = false)
+                StartForegroundAction.ENTER_FRESH -> {
+                    dispatchLifecycle(typesDiagLine(granted = granted, declared = declared, subset = targetTypes))
+                    val entryPlan = onStartCommandPlan(
+                        hasIntent = intent != null,
+                        hasRehydrator = hook != null,
+                        subsetEmpty = targetTypes.isEmpty(),
+                    )
+                    if (!entryPlan.enterForeground) {
+                        failForegroundStart("EmptyCaptureForegroundSubset", ReasonCode.PERMISSION_REVOKED, widgetSourceId, isIntakeStart)
+                        return START_NOT_STICKY
+                    }
+                    if (!enterForeground(targetTypes, entryPlan.initialNeedsAttention, widgetSourceId, isIntakeStart)) {
+                        return START_NOT_STICKY
+                    }
+                    entryPlan
+                }
+            }
+
+            if (screenPromotedThisStart && heldToken != null) {
+                screenRunning = startScreenSession(heldToken)
+                if (!screenRunning) {
+                    if (!carriesOnWithoutScreen(targetTypes, ::narrowRunningMask)) return leaveForegroundAndStop()
+                } else {
+                    onScreenSessionStarted?.invoke()
+                }
+            }
+
+            if (startAction.refreshOngoing) {
+                refreshOngoingNotification(this, needsAttention = plan.initialNeedsAttention)
+            }
+            return finishStartCommand(plan, hook, intent, flags, startId, widgetSourceId, isIntakeStart)
         } finally {
             if (isConsentHandoff) {
                 clearScreenConsent()
@@ -232,81 +186,59 @@ class ObserverForegroundService : Service() {
             // The owner's yes was for this start. If the screen isn't running at its end, no later start may use it.
             if (screenPromotedThisStart && !screenRunning) sessionPromotable.set(false)
         }
+    }
 
-        val liveHeldTypes = heldCaptureForegroundTypes
-        if (liveHeldTypes != null) {
-            val plan = onStartCommandPlan(hasIntent = intent != null, hasRehydrator = hook != null, subsetEmpty = false)
-            refreshOngoingNotification(this, needsAttention = plan.initialNeedsAttention)
-            if (!plan.stopSelf) {
-                cancelAttentionNotification(this)
-            }
-            dispatchLifecycle("fgs phase=start startId=$startId flags=$flags intent=${intent != null}")
-            refreshHeartbeat()
-            if (plan.dispatchRehydrate) {
-                dispatchRehydrate(hook)
-            }
-            dispatchStartAccepted(widgetSourceId, isIntakeStart)
-            if (plan.postAttentionOn102) {
-                postAttentionNotification(this)
-            }
-            if (plan.stopSelf) {
-                removeForegroundNotification()
-                stopSelf()
-            }
-            return if (plan.restartSticky) START_STICKY else START_NOT_STICKY
-        }
-
-        val subset = satisfiableCaptureForegroundTypes(
-            microphoneGranted = permissions.microphoneGranted,
-            cameraGranted = permissions.cameraGranted,
-            locationGranted = permissions.locationGranted,
-            declared = declared,
-            mediaProjectionPromotable = promotable,
-        )
-        dispatchLifecycle(typesDiagLine(granted = granted, declared = declared, subset = subset))
-        val plan = onStartCommandPlan(
-            hasIntent = intent != null,
-            hasRehydrator = hook != null,
-            subsetEmpty = subset.isEmpty(),
-        )
-        if (!plan.enterForeground) {
-            handleStartFailure(this, "EmptyCaptureForegroundSubset")
-            dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        try {
-            ServiceCompat.startForeground(
+    private fun enterForeground(
+        subset: Set<CaptureForegroundType>,
+        initialNeedsAttention: Boolean,
+        widgetSourceId: String?,
+        isIntakeStart: Boolean,
+    ): Boolean = try {
+        ServiceCompat.startForeground(
+            this,
+            ObserverNotification.SERVICE_NOTIFICATION_ID,
+            ObserverNotification.ongoing(
                 this,
-                ObserverNotification.SERVICE_NOTIFICATION_ID,
-                ObserverNotification.ongoing(
-                    this,
-                    needsAttention = plan.initialNeedsAttention,
-                    decorate = true,
-                    requestPromotion = true,
-                    initialForegroundEntry = true,
-                ),
-                captureForegroundTypeMask(subset),
-            )
-            heldCaptureForegroundTypes = subset
-            dispatchForegroundChanged(true)
-        } catch (e: SecurityException) {
-            handleStartFailure(this, e.javaClass.simpleName)
-            dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
-            stopSelf()
-            return START_NOT_STICKY
-        } catch (e: IllegalArgumentException) {
-            handleStartFailure(this, e.javaClass.simpleName)
-            dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
-            stopSelf()
-            return START_NOT_STICKY
-        } catch (e: RuntimeException) {
-            handleStartFailure(this, e.javaClass.simpleName)
-            val reason = widgetRefusalReasonForStartException(e.javaClass.simpleName)
-            dispatchStartRefused(widgetSourceId, isIntakeStart, reason)
-            stopSelf()
-            return START_NOT_STICKY
-        }
+                needsAttention = initialNeedsAttention,
+                decorate = true,
+                requestPromotion = true,
+                initialForegroundEntry = true,
+            ),
+            captureForegroundTypeMask(subset),
+        )
+        heldCaptureForegroundTypes = subset
+        dispatchForegroundChanged(true)
+        true
+    } catch (e: SecurityException) {
+        failForegroundStart(e.javaClass.simpleName, ReasonCode.PERMISSION_REVOKED, widgetSourceId, isIntakeStart)
+    } catch (e: IllegalArgumentException) {
+        failForegroundStart(e.javaClass.simpleName, ReasonCode.PERMISSION_REVOKED, widgetSourceId, isIntakeStart)
+    } catch (e: RuntimeException) {
+        val name = e.javaClass.simpleName
+        failForegroundStart(name, widgetRefusalReasonForStartException(name), widgetSourceId, isIntakeStart)
+    }
+
+    private fun failForegroundStart(
+        exceptionName: String,
+        reason: ReasonCode,
+        widgetSourceId: String?,
+        isIntakeStart: Boolean,
+    ): Boolean {
+        handleStartFailure(this, exceptionName)
+        dispatchStartRefused(widgetSourceId, isIntakeStart, reason)
+        stopSelf()
+        return false
+    }
+
+    private fun finishStartCommand(
+        plan: ObserverStartCommandPlan,
+        hook: ObserverServiceRehydrator?,
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+        widgetSourceId: String?,
+        isIntakeStart: Boolean,
+    ): Int {
         if (!plan.stopSelf) {
             cancelAttentionNotification(this)
         }
@@ -451,14 +383,10 @@ class ObserverForegroundService : Service() {
         }
 
         const val EXTRA_SCREEN_CONSENT = "app.solstone.platform.fgs.extra.SCREEN_CONSENT"
-        const val EXTRA_REFRESH_RUNNING_CAPTURE_TYPES = "app.solstone.platform.fgs.extra.REFRESH_RUNNING_CAPTURE_TYPES"
 
         fun refreshRunningCaptureTypes(context: Context) {
             if (heldCaptureForegroundTypes == null) return
-            val intent = Intent(context, ObserverForegroundService::class.java).apply {
-                putExtra(EXTRA_REFRESH_RUNNING_CAPTURE_TYPES, true)
-            }
-            context.startService(intent)
+            context.startService(Intent(context, ObserverForegroundService::class.java))
         }
 
         fun dispatchRehydrate(hook: ObserverServiceRehydrator?) {
@@ -606,8 +534,6 @@ class ObserverForegroundService : Service() {
         }
 
         fun postAttentionNotification(context: Context) = postInactiveNotification(context, stopped = false)
-
-        fun postStoppedNotification(context: Context) = postInactiveNotification(context, stopped = true)
 
         fun refreshInactiveNotification(context: Context, stopped: Boolean) =
             postInactiveNotification(context, stopped, onlyIfPresent = true, unlessShown = true)

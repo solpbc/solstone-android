@@ -21,7 +21,6 @@ object ObserverNotification {
     val CHANNEL_NAME get() = phoneText("android.push.intake")
     const val SERVICE_NOTIFICATION_ID = 101
     const val BOOT_NOTIFICATION_ID = 102
-    const val TEST_NOTIFICATION_ID = 103
     val TEXT_ON get() = phoneText("android.push.on")
     val TEXT_OFF get() = phoneText("android.push.off")
     val TEXT_SETTING_UP get() = phoneText("android.push.setting.up")
@@ -104,26 +103,6 @@ object ObserverNotification {
         if (Build.VERSION.SDK_INT >= 24 && !manager.areNotificationsEnabled()) return false
         return Build.VERSION.SDK_INT < 26 ||
             manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
-    }
-
-    fun postTest(context: Context): Boolean {
-        ensureChannel(context)
-        if (!notificationsEnabled(context)) return false
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-        return runCatching {
-            manager.notify(
-                TEST_NOTIFICATION_ID,
-                builder(context)
-                    // ⚠ Not `notifications`. A title is what the notification IS, and in the
-                    // shade this one sat under a bare `notifications` that named the settings
-                    // row the owner had just pressed rather than the thing that arrived.
-                    .setContentTitle(phoneText("android.push.test.notification"))
-                    .setContentText(phoneText("android.push.short.heads.up.never.content"))
-                    .setSmallIcon(android.R.drawable.stat_notify_sync)
-                    .setAutoCancel(true)
-                    .build(),
-            )
-        }.isSuccess
     }
 
     fun dispatchDecoration(hook: (() -> Unit)?) {

@@ -29,7 +29,6 @@ dependencies {
     implementation(project(":core:segment"))
     implementation(project(":core:spool"))
     implementation(project(":platform:fgs"))
-    implementation(project(":platform:audio"))
     implementation(project(":platform:power"))
     testImplementation(kotlin("test"))
     testImplementation(project(":testing"))

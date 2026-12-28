@@ -5,15 +5,15 @@ package app.solstone.platform.screen
 
 import app.solstone.core.segment.SealedSegment
 import app.solstone.core.segment.sha256
+import app.solstone.core.spool.AudioCommitStatus
+import app.solstone.core.spool.AudioSpoolFact
+import app.solstone.core.spool.AudioSpoolLookup
 import app.solstone.core.spool.SealResult
 import app.solstone.core.spool.SealedSegmentSink
 import app.solstone.core.spool.GapNoticeStore
 import app.solstone.core.spool.GapRead
 import app.solstone.core.spool.gapLossFactExists
 import app.solstone.core.spool.screenIndexHasRealSample
-import app.solstone.platform.audio.AudioCommitStatus
-import app.solstone.platform.audio.AudioSpoolFact
-import app.solstone.platform.audio.AudioSpoolLookup
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
