@@ -31,7 +31,6 @@ dependencies {
     implementation(project(":platform:fgs"))
     implementation(project(":platform:audio"))
     implementation(project(":platform:power"))
-    implementation(project(":platform:persistence-room"))
     testImplementation(kotlin("test"))
     testImplementation(project(":testing"))
     testImplementation(project(":core:observer"))

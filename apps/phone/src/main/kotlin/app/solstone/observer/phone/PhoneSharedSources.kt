@@ -97,7 +97,9 @@ internal class PhoneSharedSources(
     private val authorized: () -> PairingGeneration?,
     private val open: (PairingGeneration) -> PlHttpClient,
     private val refused: (PairingGeneration) -> Unit,
-    private val worker: java.util.concurrent.Executor = Executors.newSingleThreadExecutor(),
+    private val worker: java.util.concurrent.Executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "solstone-shared-sources").apply { isDaemon = true }
+    },
     private val clock: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = { Log.d("SharedSources", it) },
 ) {

@@ -25,7 +25,6 @@ android {
 dependencies {
     api(project(":core:i18n"))
     implementation(project(":core:model"))
-    implementation(project(":core:diagnostics"))
     implementation("androidx.core:core:1.17.0")
     testImplementation(kotlin("test"))
 }

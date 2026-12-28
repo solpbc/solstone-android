@@ -34,6 +34,7 @@ import java.nio.file.Path
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 const val CALENDAR_WORK_NAME = "solstone-calendar-check"
 
@@ -178,17 +179,27 @@ class CalendarSession(
 
     fun runCheckBlocking(stopped: () -> Boolean = { false }): Boolean {
         val t = runtime.currentTicket()
+        val cancelled = AtomicBoolean(false)
+        val isCancelled = { cancelled.get() || stopped() }
         val future = executor.submit<Boolean> {
-            try { runtime.runCheck(t, interactive = false) } catch (error: Exception) { failure(error, interactive = false); false }
+            try {
+                if (isCancelled()) false
+                else runtime.runCheck(t, interactive = false, cancelled = isCancelled)
+            } catch (error: Exception) {
+                if (!isCancelled() && !Thread.currentThread().isInterrupted) failure(error, interactive = false)
+                false
+            } finally {
+                if (cancelled.get()) Thread.interrupted()
+            }
         }
         while (true) {
             if (stopped() || Thread.currentThread().isInterrupted) {
-                runtime.invalidate(); future.cancel(true); return false
+                cancelled.set(true); future.cancel(true); return false
             }
             try { return future.get(500, TimeUnit.MILLISECONDS) }
             catch (_: java.util.concurrent.TimeoutException) { /* WorkManager owns the actual operation. */ }
             catch (_: java.util.concurrent.ExecutionException) { return false }
-            catch (_: InterruptedException) { runtime.invalidate(); future.cancel(true); Thread.currentThread().interrupt(); return false }
+            catch (_: InterruptedException) { cancelled.set(true); future.cancel(true); Thread.currentThread().interrupt(); return false }
         }
     }
 

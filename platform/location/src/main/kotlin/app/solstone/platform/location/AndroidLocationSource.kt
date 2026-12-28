@@ -59,7 +59,7 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
         }
         val request = LocationRequestCompat.Builder(0L)
             .setMaxUpdates(1)
-            .setDurationMillis(FRESH_FIX_TIMEOUT_MS)
+            .setDurationMillis(LocationContinuousSourceEngine.FRESH_FIX_TIMEOUT_MS)
             .setQuality(LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY)
             .build()
         return try {
@@ -117,6 +117,5 @@ class AndroidLocationSource(private val context: Context) : LocationSource {
 
     private companion object {
         val DIRECT_EXECUTOR = Executor { command -> command.run() }
-        const val FRESH_FIX_TIMEOUT_MS = 60_000L
     }
 }

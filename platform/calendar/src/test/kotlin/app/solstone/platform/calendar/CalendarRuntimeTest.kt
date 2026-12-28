@@ -405,6 +405,316 @@ class CalendarRuntimeTest {
         }
     }
 
+    @Test
+    fun interactiveConfirmSealFailurePersistsSeparatelyFromProviderReadAndClearsOnRestart() {
+        val dir = java.nio.file.Files.createTempDirectory("cal-import-seal-fail")
+        val streakFile = dir.resolve("calendar-read-streak")
+        val sealSidecar = dir.resolve("calendar-read-streak.import-seal-failed")
+        try {
+            val begin = Instant.parse("2026-10-22T15:00:00Z").toEpochMilli()
+            val events = listOf(
+                mapOf<String, Any?>(
+                    CALENDAR_COL_EVENT_ID to 5L,
+                    CALENDAR_COL_CALENDAR_ID to 1L,
+                    CALENDAR_COL_UID to "ev-seal",
+                    CALENDAR_COL_BEGIN to begin,
+                    CALENDAR_COL_END to begin + 1_800_000L,
+                ),
+            )
+            val sharedLedger = MemoryLedger()
+            var failSeal = true
+            var failInstances = false
+            fun newHarness() = Harness(
+                instances = events,
+                sharedLedger = sharedLedger,
+                readFailureStreakFile = streakFile,
+                failInstances = { failInstances },
+                failSealer = { failSeal },
+            )
+
+            val h1 = newHarness()
+            h1.runtime.count()
+            assertFalse(h1.runtime.confirm())
+            assertTrue(h1.runtime.ui.readFailed)
+            assertFalse(sharedLedger.settings().lastReadFailed)
+            assertTrue(java.nio.file.Files.exists(sealSidecar))
+
+            // Restart while sealer still fails: readFailed survives via sidecar without touching Room lastReadFailed.
+            val h2 = newHarness()
+            h2.wish = true
+            h2.runtime.refreshPreview()
+            assertTrue(h2.runtime.ui.readFailed)
+            assertFalse(sharedLedger.settings().lastReadFailed)
+
+            // Restart once sealer recovers: finishImports clears importSealFailed and resets streak.
+            failSeal = false
+            val h3 = newHarness()
+            h3.wish = true
+            assertTrue(h3.runtime.onProcessStart())
+            assertFalse(h3.runtime.ui.readFailed)
+            assertFalse(java.nio.file.Files.exists(sealSidecar))
+            assertFalse(java.nio.file.Files.exists(streakFile))
+
+            // Next single background provider read failure must still be strike 1 (not pre-tripped by old seal failure).
+            failInstances = true
+            assertFalse(h3.runtime.runCheck(interactive = false))
+            assertFalse(h3.runtime.ui.readFailed)
+            assertEquals("1", String(java.nio.file.Files.readAllBytes(streakFile), Charsets.UTF_8).trim())
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun backgroundPublishNotesSealFailureResetsPriorProviderStreakAndUsesTwoStrikes() {
+        val dir = java.nio.file.Files.createTempDirectory("cal-publish-seal-strikes")
+        val streakFile = dir.resolve("calendar-read-streak")
+        val sealSidecar = dir.resolve("calendar-read-streak.import-seal-failed")
+        try {
+            val begin = Instant.parse("2026-10-22T15:00:00Z").toEpochMilli()
+            val events = mutableListOf<Map<String, Any?>>()
+            val sharedLedger = MemoryLedger()
+            var failInstances = false
+            var failSeal = false
+            fun newHarness() = Harness(
+                instances = events,
+                sharedLedger = sharedLedger,
+                readFailureStreakFile = streakFile,
+                failInstances = { failInstances },
+                failSealer = { failSeal },
+            )
+
+            val h1 = newHarness()
+            h1.runtime.count()
+            assertTrue(h1.runtime.confirm())
+
+            // Reach real lastReadFailed=true and streak=2 through provider read failures.
+            failInstances = true
+            assertFalse(h1.runtime.runCheck(interactive = false))
+            assertFalse(h1.runtime.runCheck(interactive = false))
+            assertTrue(sharedLedger.settings().lastReadFailed)
+            assertEquals("2", String(java.nio.file.Files.readAllBytes(streakFile), Charsets.UTF_8).trim())
+
+            // Provider recovers with a new event, but sealing fails during publishNotes -> resets provider streak,
+            // records strike 1 for seal failure, keeps ui.readFailed=false and clears Room lastReadFailed.
+            failInstances = false
+            failSeal = true
+            events += mapOf(
+                CALENDAR_COL_EVENT_ID to 9L,
+                CALENDAR_COL_CALENDAR_ID to 1L,
+                CALENDAR_COL_UID to "ev-routine",
+                CALENDAR_COL_BEGIN to begin,
+                CALENDAR_COL_END to begin + 1_800_000L,
+            )
+            assertFalse(h1.runtime.runCheck(interactive = false))
+            assertFalse(sharedLedger.settings().lastReadFailed)
+            assertFalse(h1.runtime.ui.readFailed)
+            assertFalse(java.nio.file.Files.exists(sealSidecar))
+            assertEquals("1", String(java.nio.file.Files.readAllBytes(streakFile), Charsets.UTF_8).trim())
+
+            // Strike 2 on restart flips importSealFailed / ui.readFailed while keeping Room lastReadFailed=false.
+            val h2 = newHarness()
+            h2.wish = true
+            assertFalse(h2.runtime.onProcessStart())
+            assertTrue(h2.runtime.ui.readFailed)
+            assertFalse(sharedLedger.settings().lastReadFailed)
+            assertTrue(java.nio.file.Files.exists(sealSidecar))
+
+            // Sealing succeeds on next restart -> clears importSealFailed and sidecar.
+            failSeal = false
+            val h3 = newHarness()
+            h3.wish = true
+            assertTrue(h3.runtime.onProcessStart())
+            assertFalse(h3.runtime.ui.readFailed)
+            assertFalse(java.nio.file.Files.exists(sealSidecar))
+            assertFalse(java.nio.file.Files.exists(streakFile))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun finishImportsSuccessPreservesPersistedProviderReadFailureAndSingleReadStrike() {
+        val dir = java.nio.file.Files.createTempDirectory("cal-preserve-read-fail")
+        val streakFile = dir.resolve("calendar-read-streak")
+        try {
+            val sharedLedger = MemoryLedger()
+            var failInstances = false
+            fun newHarness() = Harness(
+                sharedLedger = sharedLedger,
+                readFailureStreakFile = streakFile,
+                failInstances = { failInstances },
+            )
+
+            // Part A: real provider read failure survives restart finishImports (both empty and with pending intent).
+            val h1 = newHarness()
+            h1.runtime.count()
+            assertTrue(h1.runtime.confirm())
+            failInstances = true
+            assertFalse(h1.runtime.runCheck(interactive = true))
+            assertTrue(sharedLedger.settings().lastReadFailed)
+
+            val h2 = newHarness()
+            h2.wish = true
+            assertTrue(h2.runtime.onProcessStart())
+            assertTrue(h2.runtime.ui.readFailed)
+            assertTrue(sharedLedger.settings().lastReadFailed)
+
+            sharedLedger.saveIntents(
+                listOf(
+                    CalendarIntentRecord(
+                        id = "intent-pending",
+                        day = "20261022",
+                        segment = "160000_000",
+                        bytes = "{}".toByteArray(Charsets.UTF_8),
+                        sealed = false,
+                        identityKeys = listOf("e" to ""),
+                    ),
+                ),
+            )
+            assertTrue(h2.runtime.onProcessStart())
+            assertTrue(h2.runtime.ui.readFailed)
+            assertTrue(sharedLedger.settings().lastReadFailed)
+
+            // Real provider check clears it.
+            failInstances = false
+            assertTrue(h2.runtime.runCheck(interactive = false))
+            assertFalse(h2.runtime.ui.readFailed)
+            assertFalse(sharedLedger.settings().lastReadFailed)
+
+            // Part B: 1-strike background provider read failure survives restart no-op onProcessStart.
+            failInstances = true
+            assertFalse(h2.runtime.runCheck(interactive = false))
+            assertFalse(h2.runtime.ui.readFailed)
+            assertEquals("1", String(java.nio.file.Files.readAllBytes(streakFile), Charsets.UTF_8).trim())
+
+            val h3 = newHarness()
+            h3.wish = true
+            assertTrue(h3.runtime.onProcessStart())
+            assertEquals("1", String(java.nio.file.Files.readAllBytes(streakFile), Charsets.UTF_8).trim())
+            assertFalse(h3.runtime.runCheck(interactive = false))
+            assertTrue(h3.runtime.ui.readFailed)
+            assertTrue(sharedLedger.settings().lastReadFailed)
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unwritableSidecarsStillSurfaceInteractiveAndBackgroundSealFailuresInProcess() {
+        val dir = java.nio.file.Files.createTempDirectory("cal-unwritable-sidecar")
+        val streakFile = dir.resolve("calendar-read-streak")
+        val sealSidecar = dir.resolve("calendar-read-streak.import-seal-failed")
+        java.nio.file.Files.createDirectory(streakFile)
+        java.nio.file.Files.write(streakFile.resolve("block"), byteArrayOf(1))
+        java.nio.file.Files.createDirectory(sealSidecar)
+        java.nio.file.Files.write(sealSidecar.resolve("block"), byteArrayOf(1))
+        try {
+            val begin = Instant.parse("2026-10-22T15:00:00Z").toEpochMilli()
+            val events = listOf(
+                mapOf<String, Any?>(
+                    CALENDAR_COL_EVENT_ID to 15L,
+                    CALENDAR_COL_CALENDAR_ID to 1L,
+                    CALENDAR_COL_UID to "ev-enospc",
+                    CALENDAR_COL_BEGIN to begin,
+                    CALENDAR_COL_END to begin + 1_800_000L,
+                ),
+            )
+            var failSeal = true
+            val h = Harness(
+                instances = events,
+                readFailureStreakFile = streakFile,
+                failSealer = { failSeal },
+            )
+            h.runtime.count()
+            assertFalse(h.runtime.confirm())
+            assertTrue(h.runtime.ui.readFailed)
+            assertFalse(h.ledger.settings().lastReadFailed)
+            assertTrue(java.nio.file.Files.isDirectory(streakFile))
+            assertTrue(java.nio.file.Files.isDirectory(sealSidecar))
+
+            failSeal = false
+            assertTrue(h.runtime.onProcessStart())
+            assertFalse(h.runtime.ui.readFailed)
+            assertTrue(java.nio.file.Files.isDirectory(streakFile))
+            assertTrue(java.nio.file.Files.isDirectory(sealSidecar))
+
+            // Two consecutive background seal failures escalate in-process even when both sidecar paths fail to write.
+            h.ledger.saveIntents(
+                listOf(
+                    CalendarIntentRecord(
+                        id = "intent-enospc",
+                        day = "20261022",
+                        segment = "160000_000",
+                        bytes = "{}".toByteArray(Charsets.UTF_8),
+                        sealed = false,
+                        identityKeys = listOf("e" to ""),
+                    ),
+                ),
+            )
+            failSeal = true
+            assertFalse(h.runtime.onProcessStart())
+            assertFalse(h.runtime.ui.readFailed)
+            assertFalse(h.runtime.onProcessStart())
+            assertTrue(h.runtime.ui.readFailed)
+            assertFalse(h.ledger.settings().lastReadFailed)
+            assertTrue(java.nio.file.Files.isDirectory(streakFile))
+            assertTrue(java.nio.file.Files.isDirectory(sealSidecar))
+
+            failSeal = false
+            assertTrue(h.runtime.onProcessStart())
+            assertFalse(h.runtime.ui.readFailed)
+            assertTrue(java.nio.file.Files.isDirectory(streakFile))
+            assertTrue(java.nio.file.Files.isDirectory(sealSidecar))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun turnOffAndRestartFirstSetupClearImportSealFailedSidecar() {
+        val dir = java.nio.file.Files.createTempDirectory("cal-clear-seal-sidecar")
+        val streakFile = dir.resolve("calendar-read-streak")
+        val sealSidecar = dir.resolve("calendar-read-streak.import-seal-failed")
+        try {
+            val begin = Instant.parse("2026-10-22T15:00:00Z").toEpochMilli()
+            val events = listOf(
+                mapOf<String, Any?>(
+                    CALENDAR_COL_EVENT_ID to 21L,
+                    CALENDAR_COL_CALENDAR_ID to 1L,
+                    CALENDAR_COL_UID to "ev-clear",
+                    CALENDAR_COL_BEGIN to begin,
+                    CALENDAR_COL_END to begin + 1_800_000L,
+                ),
+            )
+            val h = Harness(
+                instances = events,
+                readFailureStreakFile = streakFile,
+                failSealer = { true },
+            )
+            h.runtime.count()
+            assertFalse(h.runtime.confirm())
+            assertTrue(h.runtime.ui.readFailed)
+            assertTrue(java.nio.file.Files.exists(sealSidecar))
+
+            h.runtime.turnOff()
+            assertFalse(h.runtime.ui.readFailed)
+            assertFalse(java.nio.file.Files.exists(sealSidecar))
+
+            h.runtime.setHistory(HistoryKind.MONTHS_6)
+            h.runtime.count()
+            assertFalse(h.runtime.confirm())
+            assertTrue(h.runtime.ui.readFailed)
+            assertTrue(java.nio.file.Files.exists(sealSidecar))
+
+            h.runtime.restartFirstSetup()
+            assertFalse(h.runtime.ui.readFailed)
+            assertFalse(java.nio.file.Files.exists(sealSidecar))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
     private class Harness(
         listed: List<Pair<Long, String>> = listOf(1L to "Synthetic"),
         instances: List<Map<String, Any?>> = emptyList(),

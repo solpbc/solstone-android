@@ -21,6 +21,8 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Uses only private synthetic storage and a synthetic provider surface, never device calendars. */
 @RunWith(AndroidJUnit4::class)
@@ -139,6 +141,137 @@ class CalendarDurabilityAndroidTest {
         } finally { release.countDown(); worker.shutdownNow(); session.close() }
     }
 
+    @Test fun stoppingBackgroundCheckDoesNotCancelQueuedInteractiveCount() = Rig().use { rig ->
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val countReady = CountDownLatch(1)
+        val stopped = AtomicBoolean(false)
+        val instanceCalls = AtomicInteger(0)
+        val now = System.currentTimeMillis()
+        val eventBegin = now - 3_600_000L
+        val ledger = rig.ledger()
+        val s = ledger.settings()
+        ledger.saveConfiguration(s.copy(enabled = true, confirmedGeneration = 1,
+            confirmedHistoryKind = HistoryKind.DAYS_30.name, countGeneration = 2),
+            listOf(CalendarCalendarRow(41, "Synthetic", null, null, true, true, false)))
+        ledger.saveCount(CalendarCountRow(1, calendarSelectionFingerprint(setOf(41), HistoryKind.DAYS_30.name),
+            toJson(linkedMapOf("kind" to HistoryKind.DAYS_30.name, "lower" to now - 30L * 86_400_000,
+                "upper" to now + 365L * 86_400_000, "observed_at" to now, "zone" to rig.zone.id)), 0, "confirmed", ""))
+        rig.rows = listOf(mapOf(CALENDAR_COL_EVENT_ID to 11L, CALENDAR_COL_CALENDAR_ID to 41L,
+            CALENDAR_COL_UID to "ev-1", CALENDAR_COL_TITLE to "Standup",
+            CALENDAR_COL_BEGIN to eventBegin, CALENDAR_COL_END to eventBegin + 1_800_000L))
+        rig.wish = true
+        rig.onInstances = {
+            if (instanceCalls.incrementAndGet() == 1) {
+                entered.countDown()
+                while (release.count > 0) {
+                    try { release.await(10, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
+                }
+            }
+        }
+        val session = CalendarSession(rig.context, rig.db, rig.base.resolve("spool"), { true }, { rig.wish },
+            { rig.wish = it; true }, {}, {}, rig.reader())
+        val worker = Executors.newSingleThreadExecutor()
+        try {
+            val bgResult = worker.submit<Boolean> { session.runCheckBlocking { stopped.get() } }
+            assertTrue(entered.await(10, TimeUnit.SECONDS))
+            session.setOnChanged { if (session.ui.countStatus == "ready") countReady.countDown() }
+            session.count()
+            stopped.set(true)
+            assertFalse(bgResult.get(10, TimeUnit.SECONDS))
+            release.countDown()
+            assertTrue(countReady.await(10, TimeUnit.SECONDS))
+            assertEquals("ready", session.ui.countStatus)
+            assertEquals(1, session.ui.countValue)
+        } finally { release.countDown(); worker.shutdownNow(); session.close() }
+    }
+
+    @Test fun stoppingQueuedBackgroundCheckDoesNotCancelInFlightInteractiveCount() = Rig().use { rig ->
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val countReady = CountDownLatch(1)
+        val stopChecks = AtomicInteger(0)
+        val instanceCalls = AtomicInteger(0)
+        val eventBegin = System.currentTimeMillis() - 3_600_000L
+        val ledger = rig.ledger()
+        val s = ledger.settings()
+        ledger.saveConfiguration(s.copy(enabled = false, confirmedGeneration = null, countGeneration = 1),
+            listOf(CalendarCalendarRow(41, "Synthetic", null, null, true, false, false)))
+        rig.rows = listOf(mapOf(CALENDAR_COL_EVENT_ID to 12L, CALENDAR_COL_CALENDAR_ID to 41L,
+            CALENDAR_COL_UID to "ev-2", CALENDAR_COL_TITLE to "Sync",
+            CALENDAR_COL_BEGIN to eventBegin, CALENDAR_COL_END to eventBegin + 1_800_000L))
+        rig.onInstances = {
+            if (instanceCalls.incrementAndGet() == 1) {
+                entered.countDown()
+                while (release.count > 0) {
+                    try { release.await(10, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
+                }
+            }
+        }
+        val session = CalendarSession(rig.context, rig.db, rig.base.resolve("spool"), { true }, { rig.wish },
+            { rig.wish = it; true }, {}, {}, rig.reader())
+        val worker = Executors.newSingleThreadExecutor()
+        try {
+            session.setOnChanged { if (session.ui.countStatus == "ready") countReady.countDown() }
+            session.count()
+            assertTrue(entered.await(10, TimeUnit.SECONDS))
+            val bgResult = worker.submit<Boolean> { session.runCheckBlocking { stopChecks.incrementAndGet() >= 2 } }
+            assertFalse(bgResult.get(10, TimeUnit.SECONDS))
+            release.countDown()
+            assertTrue(countReady.await(10, TimeUnit.SECONDS))
+            assertEquals("ready", session.ui.countStatus)
+            assertEquals(1, session.ui.countValue)
+        } finally { release.countDown(); worker.shutdownNow(); session.close() }
+    }
+
+    @Test fun standaloneBackgroundCancelSuppressesCommitAndSpuriousFailureWhenInterruptCleared() {
+        for (failCursor in listOf(false, true)) {
+            Rig().use { rig ->
+                val entered = CountDownLatch(1)
+                val release = CountDownLatch(1)
+                val drained = CountDownLatch(1)
+                val stopped = AtomicBoolean(false)
+                val now = System.currentTimeMillis()
+                val ledger = rig.ledger()
+                val s = ledger.settings()
+                ledger.saveConfiguration(s.copy(enabled = true, confirmedGeneration = 1,
+                    confirmedHistoryKind = HistoryKind.DAYS_30.name, lastSuccessAt = null, lastReadFailed = false),
+                    listOf(CalendarCalendarRow(41, "Synthetic", null, null, true, true, false)))
+                ledger.saveCount(CalendarCountRow(1, calendarSelectionFingerprint(setOf(41), HistoryKind.DAYS_30.name),
+                    toJson(linkedMapOf("kind" to HistoryKind.DAYS_30.name, "lower" to now - 30L * 86_400_000,
+                        "upper" to now + 365L * 86_400_000, "observed_at" to now, "zone" to rig.zone.id)), 0, "confirmed", ""))
+                rig.wish = true
+                rig.failInstances = failCursor
+                rig.onInstances = {
+                    entered.countDown()
+                    while (release.count > 0) {
+                        try { release.await(10, TimeUnit.SECONDS) } catch (_: InterruptedException) {}
+                    }
+                    // Clear interrupt state so cancellation must flow through the per-run cancelled flag.
+                    Thread.interrupted()
+                }
+                val session = CalendarSession(rig.context, rig.db, rig.base.resolve("spool"), { true }, { rig.wish },
+                    { rig.wish = it; true }, {}, {}, rig.reader())
+                val worker = Executors.newSingleThreadExecutor()
+                try {
+                    val bgResult = worker.submit<Boolean> { session.runCheckBlocking { stopped.get() } }
+                    assertTrue(entered.await(10, TimeUnit.SECONDS))
+                    stopped.set(true)
+                    assertFalse(bgResult.get(10, TimeUnit.SECONDS))
+                    rig.wish = false
+                    release.countDown()
+                    session.setOnChanged { drained.countDown() }
+                    session.onProcessStart()
+                    assertTrue(drained.await(10, TimeUnit.SECONDS))
+                    assertNull(ledger.settings().lastSuccessAt)
+                    assertFalse(ledger.settings().lastReadFailed)
+                    assertFalse(session.ui.readFailed)
+                    assertFalse(Files.exists(rig.base.resolve("calendar-read-streak")))
+                } finally { release.countDown(); worker.shutdownNow(); session.close() }
+            }
+        }
+    }
+
     @Test fun aPartialDraftFromADeadSealIsReplacedByTheNextSeal() = Rig().use { rig ->
         val changedAt = formatChangedAt(Instant.ofEpochMilli(rig.now), rig.zone)
         val line = """{"changed_at":"$changedAt"}"""
@@ -170,18 +303,19 @@ class CalendarDurabilityAndroidTest {
         val base = context.cacheDir.toPath().resolve("calendar-durability-${UUID.randomUUID()}")
         val zone = ZoneId.of("America/Denver")
         var now = Instant.parse("2026-10-22T16:00:00Z").toEpochMilli()
-        var wish = false
+        @Volatile var wish = false
         var refuseSeals = false
+        var failInstances = false
         var rows = emptyList<Map<String, Any?>>()
         var onInstances: () -> Unit = {}
         var db = openSolstonePersistenceDatabase(context, name)
         fun ledger() = RoomCalendarLedger(db.calendarDao(), CalendarPayloads(base.resolve("pending")))
         fun reopen() { db.close(); db = openSolstonePersistenceDatabase(context, name) }
         fun reader() = CalendarReader(object : CalendarQuerySurface {
-            override fun query(query: CalendarQuery): CalendarCursor = when (query.target) {
+            override fun query(query: CalendarQuery): CalendarCursor? = when (query.target) {
                 CalendarQueryTarget.CALENDARS -> Cursor(listOf(mapOf(CALENDAR_COL_ID to 41L,
                     CALENDAR_COL_DISPLAY_NAME to "Synthetic", CALENDAR_COL_VISIBLE to 0)))
-                CalendarQueryTarget.INSTANCES -> { onInstances(); Cursor(rows) }
+                CalendarQueryTarget.INSTANCES -> { onInstances(); if (failInstances) null else Cursor(rows) }
                 else -> Cursor(emptyList())
             }
         })
@@ -193,6 +327,7 @@ class CalendarDurabilityAndroidTest {
             return Files.walk(spool).use { paths -> paths.filter { it.fileName.toString().endsWith(".jsonl") }.toArray().map { it as java.nio.file.Path } }
         }
         override fun close() {
+            runCatching { cancelCalendarWork(context) }
             db.close(); context.deleteDatabase(name)
             if (Files.exists(base)) Files.walk(base).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
         }

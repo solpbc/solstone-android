@@ -133,11 +133,16 @@ class LocationContinuousSourceEngine(
             pendingFreshFix.getAndSet(null)?.let { recordIfNew(it) }
         }
         // One one-shot request per window; cancel before seal so a late callback cannot land here.
+        val requestActive = AtomicBoolean(true)
+        val rawCancel = source.requestFreshFix { fix ->
+            if (fix != null && requestActive.get() && currentToken.get() === token) {
+                pendingFreshFix.set(fix)
+            }
+        }
         inFlightCancel.set(
-            source.requestFreshFix { fix ->
-                if (fix != null && currentToken.get() === token) {
-                    pendingFreshFix.set(fix)
-                }
+            FreshFixCancel {
+                requestActive.set(false)
+                rawCancel.cancel()
             },
         )
         if (!running.get() || currentToken.get() !== token) {
@@ -262,9 +267,9 @@ class LocationContinuousSourceEngine(
         const val MEDIA_TYPE = "application/x-ndjson"
         const val WINDOW_MS = 300_000L
         const val SAMPLE_EVERY_MS = 60_000L
-        const val MAX_CACHED_WINDOWS = 3
+        const val MAX_CACHED_WINDOWS = 12
         const val WORKER_THREAD_NAME = "solstone-location-source"
-        const val FRESH_FIX_TIMEOUT_MS = 30_000L
+        const val FRESH_FIX_TIMEOUT_MS = 60_000L
         private const val SLEEP_SLICE_MS = 1_000L
         private const val JOIN_TIMEOUT_MS = 5_000L
     }

@@ -63,7 +63,7 @@ class DiagnosticEventSink(
         }
     }
 
-    private fun record(line: String): ByteArray = truncateToCap("ts=${nowProvider()} $line".encodeToByteArray())
+    private fun record(line: String): ByteArray = truncateToCap("ts=${nowProvider()} $line")
 
     private fun writeRecord(bytes: ByteArray) {
         val bytesWithNewline = bytes.size + 1L
@@ -78,10 +78,9 @@ class DiagnosticEventSink(
         }
     }
 
-    private fun truncateToCap(bytes: ByteArray): ByteArray {
+    private fun truncateToCap(line: String): ByteArray {
         val maxLineBytes = (capBytes - 1).coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        if (bytes.size <= maxLineBytes) return bytes
-        return bytes.copyOf(maxLineBytes)
+        return encodeUtf8Truncated(line, maxLineBytes)
     }
 
     private fun readFile(path: Path): LogFileRead =
@@ -219,3 +218,18 @@ private fun DiagEvent.CaptureOwnerTransition.key(): String = name.lowercase().re
 private fun DiagEvent.CaptureRefusalSource.key(): String = name.lowercase().replace('_', '-')
 
 private fun DiagEvent.CaptureRefusalReason.key(): String = name.lowercase().replace('_', '-')
+
+/**
+ * Encodes [text] as UTF-8 and truncates to at most [maxBytes] bytes on a valid UTF-8 code-point
+ * boundary so multi-byte sequences are never split mid-character.
+ */
+fun encodeUtf8Truncated(text: String, maxBytes: Int): ByteArray {
+    if (maxBytes <= 0) return ByteArray(0)
+    val bytes = text.toByteArray(Charsets.UTF_8)
+    if (bytes.size <= maxBytes) return bytes
+    var end = maxBytes
+    while (end > 0 && (bytes[end].toInt() and 0xC0) == 0x80) {
+        end -= 1
+    }
+    return bytes.copyOf(end)
+}

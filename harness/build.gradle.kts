@@ -29,7 +29,6 @@ dependencies {
     implementation(project(":core:sources"))
     implementation(project(":core:pl"))
     implementation(project(":core:identity"))
-    implementation(project(":core:queue"))
     implementation(project(":core:segment"))
     implementation(project(":core:spool"))
     implementation(project(":core:observer"))

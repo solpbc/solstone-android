@@ -291,6 +291,122 @@ class LocationContinuousSourceEngineTest {
         assertEquals("location_gap", sink.emissions[1].gaps.single().kind)
     }
 
+    @Test
+    fun freshFixArrivingAt45SecondsIsAcceptedBefore60SecondTimeout() {
+        val fresh = LocationFix("network", BASE_EPOCH_MS + 45_000L, 40.0, -105.0, 12.0, 0L)
+        val source = ScriptedLocationSource(last = { null })
+        var now = BASE_EPOCH_MS
+        var delivered = false
+        var cancelCountAtDelivery = -1
+        val bodies = CopyOnWriteArrayList<String>()
+        lateinit var engine: LocationContinuousSourceEngine
+        val sink = object : EmissionSink {
+            override fun emit(emission: SourceEmission) {
+                if (emission.payloadRefs.isNotEmpty() && bodies.isEmpty()) {
+                    bodies += engine.open(payloadFor(emission)).readBytes().decodeToString()
+                }
+                throw InterruptedException()
+            }
+        }
+        engine = LocationContinuousSourceEngine(
+            source = source,
+            nowProvider = { now },
+            sleeper = { delta ->
+                now += delta
+                if (!delivered && now >= BASE_EPOCH_MS + 45_000L) {
+                    delivered = true
+                    cancelCountAtDelivery = source.cancelCount.get()
+                    source.callbacks.first().invoke(fresh)
+                }
+            },
+        )
+
+        engine.start(sink)
+        waitUntil { bodies.isNotEmpty() }
+        engine.stop()
+
+        assertEquals(0, cancelCountAtDelivery)
+        assertTrue(bodies.isNotEmpty(), "fresh fix at 45s should be recorded before 60s timeout")
+        assertTrue("\"timestamp\":${fresh.timestampEpochMs}" in bodies.first())
+    }
+
+    @Test
+    fun freshFixRequestCancelsAt60SecondsAndIgnoresLateCallbackInSameWindow() {
+        val late = LocationFix("network", BASE_EPOCH_MS + 61_000L, 40.0, -105.0, 12.0, 0L)
+        val source = ScriptedLocationSource(last = { null })
+        var now = BASE_EPOCH_MS
+        var lateFired = false
+        var cancelCountAt61s = -1
+        val emissions = CopyOnWriteArrayList<SourceEmission>()
+        val sink = object : EmissionSink {
+            override fun emit(emission: SourceEmission) {
+                emissions += emission
+                throw InterruptedException()
+            }
+        }
+        val engine = LocationContinuousSourceEngine(
+            source = source,
+            nowProvider = { now },
+            sleeper = { delta ->
+                now += delta
+                if (!lateFired && now >= BASE_EPOCH_MS + 61_000L) {
+                    lateFired = true
+                    cancelCountAt61s = source.cancelCount.get()
+                    source.callbacks.first().invoke(late)
+                }
+            },
+        )
+
+        engine.start(sink)
+        waitUntil { emissions.isNotEmpty() }
+        engine.stop()
+
+        assertEquals(1, cancelCountAt61s)
+        val first = emissions.single()
+        assertEquals(emptyList(), first.payloadRefs)
+        assertEquals("location_gap", first.gaps.single().kind)
+    }
+
+    @Test
+    fun locationPayloadCacheRetainsTwelveWindowsAndEvictsThirteenth() {
+        fun captureUnopenedWindows(count: Int): Pair<LocationContinuousSourceEngine, List<SourceEmission>> {
+            var now = BASE_EPOCH_MS
+            val emissions = CopyOnWriteArrayList<SourceEmission>()
+            val done = CountDownLatch(1)
+            val sink = object : EmissionSink {
+                override fun emit(emission: SourceEmission) {
+                    emissions += emission
+                    if (emissions.size >= count) {
+                        done.countDown()
+                        throw InterruptedException()
+                    }
+                }
+            }
+            val engine = LocationContinuousSourceEngine(
+                source = FixedLocationSource(),
+                nowProvider = { now },
+                sleeper = { now += LocationContinuousSourceEngine.WINDOW_MS },
+            )
+            engine.start(sink)
+            assertTrue(done.await(5, TimeUnit.SECONDS))
+            engine.stop()
+            return engine to emissions.toList()
+        }
+
+        val (engine12, emissions12) = captureUnopenedWindows(12)
+        assertEquals(12, emissions12.size)
+        for (emission in emissions12) {
+            assertTrue(engine12.open(payloadFor(emission)).use { it.readBytes().isNotEmpty() })
+        }
+
+        val (engine13, emissions13) = captureUnopenedWindows(13)
+        assertEquals(13, emissions13.size)
+        assertFailsWith<IllegalArgumentException> { engine13.open(payloadFor(emissions13.first())) }
+        for (emission in emissions13.drop(1)) {
+            assertTrue(engine13.open(payloadFor(emission)).use { it.readBytes().isNotEmpty() })
+        }
+    }
+
     private fun utc(hour: Int, minute: Int, second: Int, millis: Int = 0): Long =
         java.time.LocalDateTime.of(2026, 3, 4, hour, minute, second)
             .atZone(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() + millis

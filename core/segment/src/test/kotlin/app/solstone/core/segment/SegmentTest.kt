@@ -670,6 +670,46 @@ class SegmentTest {
         assertEquals(setOf("camera", "location"), window.payloads.map { it.sourceId }.toSet())
     }
 
+    @Test
+    fun sealRecordingUsesCutEndBoundInsteadOfEarlierFullWindowPeer() {
+        val segmenter = Segmenter(ZoneId.of("UTC"))
+        segmenter.feed(locationEmission(utc(8, 15, 0), utc(8, 20, 0)))
+        val recording = audioEmission(utc(8, 17, 13), utc(8, 18, 0)).copy(endsRecording = true)
+        segmenter.feed(recording)
+
+        val now = segmenter.sealRecording(recording).sealed.single()
+        assertEquals("081713_47", now.key.segment)
+        assertEquals(utc(8, 17, 13), now.wireKeys.startEpochMs)
+        assertEquals(utc(8, 18, 0), now.wireKeys.endEpochMs)
+        assertEquals(listOf("audio"), now.payloads.map { it.sourceId })
+
+        val window = segmenter.sealDue(utc(8, 20, 5)).sealed.single()
+        assertEquals("081500_300", window.key.segment)
+        assertEquals(utc(8, 15, 0), window.wireKeys.startEpochMs)
+        assertEquals(utc(8, 20, 0), window.wireKeys.endEpochMs)
+        assertEquals(listOf("location"), window.payloads.map { it.sourceId })
+
+        // Sub-second mid-window recording stop clamps to 1s len instead of inheriting peer window end.
+        val subSecondSegmenter = Segmenter(ZoneId.of("UTC"))
+        subSecondSegmenter.feed(locationEmission(utc(8, 15, 0), utc(8, 20, 0)))
+        val subSecond = audioEmission(utc(8, 17, 13), utc(8, 17, 13, 400)).copy(endsRecording = true)
+        subSecondSegmenter.feed(subSecond)
+        val sealedSubSecond = subSecondSegmenter.sealRecording(subSecond).sealed.single()
+        assertEquals("081713_1", sealedSubSecond.key.segment)
+        assertEquals(utc(8, 17, 13, 400), sealedSubSecond.wireKeys.endEpochMs)
+
+        // Later peer inside the stopped recording's own cut still bounds that cut's end without taking cut[0]'s end.
+        val withStillSegmenter = Segmenter(ZoneId.of("UTC"))
+        withStillSegmenter.feed(locationEmission(utc(8, 15, 0), utc(8, 20, 0)))
+        val cutRecording = audioEmission(utc(8, 17, 13), utc(8, 18, 0)).copy(endsRecording = true)
+        withStillSegmenter.feed(cutRecording)
+        withStillSegmenter.feed(stillEmission(utc(8, 18, 30)))
+        val sealedWithStill = withStillSegmenter.sealRecording(cutRecording).sealed.single()
+        assertEquals("081713_77", sealedWithStill.key.segment)
+        assertEquals(utc(8, 18, 30), sealedWithStill.wireKeys.endEpochMs)
+        assertEquals(listOf("audio", "camera"), sealedWithStill.payloads.map { it.sourceId })
+    }
+
     private fun segmentLen(segment: String): Long = segment.substringAfter('_').toLong()
 
     private fun audioEmission(startEpochMs: Long, endEpochMs: Long): SourceEmission =

@@ -98,7 +98,9 @@ class CalendarRuntime(
     private val readFailureStreakFile: Path? = null,
 ) {
     private val ticket = AtomicLong(0)
-    private var inMemoryReadFailureStreak = 0
+    private val importSealFailedFile: Path? = readFailureStreakFile?.resolveSibling("${readFailureStreakFile.fileName}.import-seal-failed")
+    private var inMemoryReadFailureStreak: Int = readFailureStreakFromDisk()
+    private var importSealFailed: Boolean = readImportSealFailedFromDisk()
     @Volatile var ui: CalendarUiState = CalendarUiState()
         private set
     @Volatile var onChanged: () -> Unit = {}
@@ -108,26 +110,25 @@ class CalendarRuntime(
         private const val MAX_STREAK_FILE_BYTES = 128L
     }
 
-    private fun readFailureStreak(): Int {
-        val path = readFailureStreakFile ?: return inMemoryReadFailureStreak
+    private fun readSidecarText(path: Path?): String? {
+        if (path == null) return null
         return runCatching {
-            if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return@runCatching 0
-            if (Files.size(path) > MAX_STREAK_FILE_BYTES) return@runCatching 0
-            String(Files.readAllBytes(path), Charsets.UTF_8).trim().toIntOrNull() ?: 0
-        }.getOrDefault(0)
+            if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return@runCatching null
+            if (Files.size(path) > MAX_STREAK_FILE_BYTES) return@runCatching null
+            String(Files.readAllBytes(path), Charsets.UTF_8).trim()
+        }.getOrNull()
     }
 
-    private fun writeReadFailureStreak(count: Int) {
-        inMemoryReadFailureStreak = count
-        val path = readFailureStreakFile ?: return
+    private fun writeSidecar(path: Path?, value: String?) {
+        if (path == null) return
         runCatching {
-            if (count <= 0) {
+            if (value == null) {
                 Files.deleteIfExists(path)
             } else {
                 path.parent?.let { Files.createDirectories(it) }
                 val tmp = path.resolveSibling("${path.fileName}.tmp")
                 try {
-                    Files.write(tmp, count.toString().toByteArray(Charsets.UTF_8))
+                    Files.write(tmp, value.toByteArray(Charsets.UTF_8))
                     try {
                         Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
                     } catch (_: Exception) {
@@ -139,6 +140,20 @@ class CalendarRuntime(
                 }
             }
         }
+    }
+
+    private fun readFailureStreakFromDisk(): Int = readSidecarText(readFailureStreakFile)?.toIntOrNull() ?: 0
+
+    private fun readImportSealFailedFromDisk(): Boolean = readSidecarText(importSealFailedFile) == "1"
+
+    private fun writeReadFailureStreak(count: Int) {
+        inMemoryReadFailureStreak = count
+        writeSidecar(readFailureStreakFile, if (count <= 0) null else count.toString())
+    }
+
+    private fun writeImportSealFailed(failed: Boolean) {
+        importSealFailed = failed
+        writeSidecar(importSealFailedFile, if (failed) "1" else null)
     }
 
     fun invalidate(): Long = ticket.incrementAndGet()
@@ -233,6 +248,7 @@ class CalendarRuntime(
         ledger.confirmImport(count.copy(status = "confirmed", importCursor = 0), next, rows.map { it.copy(confirmed = it.selected) })
         if (!setEnabled(true)) { ledger.confirmImport(count, s, rows); publish(); return false }
         writeReadFailureStreak(0)
+        writeImportSealFailed(false)
         schedule(true)
         publish()
         return finishImports(next.consentToken, expectedTicket, interactive = true)
@@ -269,6 +285,7 @@ class CalendarRuntime(
     fun turnOff() {
         val s = ledger.settings()
         writeReadFailureStreak(0)
+        writeImportSealFailed(false)
         ledger.saveSettings(s.copy(enabled = false, consentToken = s.consentToken + 1, lastReadFailed = false))
         setEnabled(false)
         schedule(ledger.pendingImports().isNotEmpty())
@@ -284,6 +301,7 @@ class CalendarRuntime(
     fun restartFirstSetup() {
         invalidate()
         writeReadFailureStreak(0)
+        writeImportSealFailed(false)
         val s = ledger.settings()
         // Identities first: a restart cut short still leaves nothing that skips the next first setup.
         ledger.saveIdentities(emptyList())
@@ -320,12 +338,16 @@ class CalendarRuntime(
         return ok
     }
 
-    fun runCheck(expectedTicket: Long = ticket.get(), interactive: Boolean = false): Boolean {
+    fun runCheck(
+        expectedTicket: Long = ticket.get(),
+        interactive: Boolean = false,
+        cancelled: () -> Boolean = { false },
+    ): Boolean {
         val s = ledger.settings()
-        if (!still(s.consentToken, expectedTicket)) return false
+        if (!still(s.consentToken, expectedTicket, cancelled)) return false
         val token = s.consentToken
         val t = expectedTicket
-        if (!finishImports(token, t, interactive = interactive)) return false
+        if (!finishImports(token, t, interactive = interactive, cancelled = cancelled)) return false
         if (!shouldScheduleCalendarWork(s.confirmedGeneration != null && s.enabled, wishOn(), permission())) {
             schedule(ledger.pendingImports().isNotEmpty())
             publish()
@@ -343,9 +365,9 @@ class CalendarRuntime(
         var cursor = window.first
         while (cursor < window.second) {
             val slice = nextDeepSlice(cursor, z, window.second) ?: break
-            val read = reader.read(slice.first, slice.second, ids, confirmed.fallbackNamespace) { !still(token, t) }
-            if (read !is CalendarScan.Ok || !still(token, t)) {
-                if (still(token, t)) recordFailure(interactive = interactive)
+            val read = reader.read(slice.first, slice.second, ids, confirmed.fallbackNamespace) { !still(token, t, cancelled) }
+            if (read !is CalendarScan.Ok || !still(token, t, cancelled)) {
+                if (still(token, t, cancelled)) recordFailure(interactive = interactive)
                 return false
             }
             all += read.instances.mapNotNull(::normalizeInstance).map { it.toSeen(ZoneId.of(span.zone)) }
@@ -354,11 +376,11 @@ class CalendarRuntime(
         val result = reconcileScan(ledger.identities(), all, ids, ScanOutcome.COMPLETE, now, z, token,
             ledger.settings().consentToken, if (span.kind == HistoryKind.ALL.name) Long.MIN_VALUE else span.lower,
             detectMissing = { it.lastStartEpochMs?.let { start -> start >= window.first } == true },
-            moveLookup = { reader.lookup(it, ids, confirmed.fallbackNamespace, ZoneId.of(span.zone)) { !still(token, t) } })
-        if (result.discarded || !still(token, t)) { if (still(token, t)) recordFailure(interactive = interactive); return false }
+            moveLookup = { reader.lookup(it, ids, confirmed.fallbackNamespace, ZoneId.of(span.zone)) { !still(token, t, cancelled) } })
+        if (result.discarded || !still(token, t, cancelled)) { if (still(token, t, cancelled)) recordFailure(interactive = interactive); return false }
         val next = ledger.settings().copy(lastReadFailed = false)
-        if (!publishNotes(result.identities, result.notes, token, t, next, interactive = interactive)) return false
-        if (!still(token, t)) return false
+        if (!publishNotes(result.identities, result.notes, token, t, next, interactive = interactive, cancelled = cancelled, resetReadFailureStreak = true)) return false
+        if (!still(token, t, cancelled)) return false
         writeReadFailureStreak(0)
         ledger.saveSettings(ledger.settings().copy(lastSuccessAt = now, lastReadFailed = false))
         ledger.prune()
@@ -366,9 +388,16 @@ class CalendarRuntime(
         return true
     }
 
-    private fun finishImports(token: Long, t: Long, interactive: Boolean = false): Boolean {
-        if (!sealOutstanding(token, t)) {
-            if (still(token, t)) recordFailure(interactive = interactive)
+    private fun finishImports(
+        token: Long,
+        t: Long,
+        interactive: Boolean = false,
+        cancelled: () -> Boolean = { false },
+    ): Boolean {
+        val hadPendingWork = ledger.intents().any { !it.sealed } || ledger.pendingImports().isNotEmpty()
+        val hadImportSealFailure = importSealFailed
+        if (!sealOutstanding(token, t, cancelled)) {
+            if (still(token, t, cancelled)) recordImportSealFailure(interactive = interactive)
             return false
         }
         // These records were already read and explicitly approved. Publishing them needs no
@@ -378,12 +407,16 @@ class CalendarRuntime(
             val span = CountSpan.decode(batch.span) ?: return false
             val ids = span.calendars.ifEmpty { ledger.calendars().filter { it.confirmed }.map { it.providerId }.toSet() }
             while (true) {
-                if (!still(token, t)) return false
+                if (!still(token, t, cancelled)) return false
                 val offset = batch.importCursor ?: break
                 val page = ledger.previewPage(batch.generation, offset)
+                if (!still(token, t, cancelled)) return false
                 val s = ledger.settings()
                 if (page.isEmpty()) {
-                    if (offset != batch.count) { recordFailure(interactive = interactive); return false }
+                    if (offset != batch.count) {
+                        recordImportSealFailure(interactive = interactive)
+                        return false
+                    }
                     val current = batch.generation == s.confirmedGeneration
                     ledger.saveImportProgress(batch.copy(importCursor = null), s.copy(
                         importDone = if (current) true else s.importDone,
@@ -394,40 +427,60 @@ class CalendarRuntime(
                 val result = reconcileScan(ledger.identities(), page, ids, ScanOutcome.COMPLETE,
                     span.observedAt, ZoneId.of(span.zone), token, s.consentToken, Long.MIN_VALUE,
                     detectMissing = { false })
-                if (result.discarded || !still(token, t)) return false
+                if (result.discarded || !still(token, t, cancelled)) return false
                 val processed = page.map { it.event to occurrenceKey(it.occurrence) }.toSet().size
                 val progress = batch.copy(importCursor = offset + processed)
                 val next = s.copy(importCompleted = if (batch.generation == s.confirmedGeneration) offset + processed else s.importCompleted)
-                if (!publishNotes(result.identities, result.notes, token, t, next, progress, interactive = interactive)) return false
+                if (!publishNotes(result.identities, result.notes, token, t, next, progress, interactive = interactive, cancelled = cancelled)) return false
                 batch = progress
                 publish()
             }
+        }
+        if (hadImportSealFailure) writeImportSealFailed(false)
+        if ((hadImportSealFailure || hadPendingWork) && !ledger.settings().lastReadFailed) {
+            writeReadFailureStreak(0)
         }
         ledger.prune()
         publish()
         return true
     }
 
-    private fun publishNotes(identities: List<CalendarIdentityRecord>, notes: List<CalendarNote>,
-        token: Long, t: Long, next: CalendarSettingsRow, count: CalendarCountRow? = null,
-        interactive: Boolean = false): Boolean {
-        if (!still(token, t)) return false
+    private fun publishNotes(
+        identities: List<CalendarIdentityRecord>,
+        notes: List<CalendarNote>,
+        token: Long,
+        t: Long,
+        next: CalendarSettingsRow,
+        count: CalendarCountRow? = null,
+        interactive: Boolean = false,
+        cancelled: () -> Boolean = { false },
+        resetReadFailureStreak: Boolean = false,
+    ): Boolean {
+        if (!still(token, t, cancelled)) return false
         val staged = stageNotes(identities, ledger.intents(), notes)
-        if (!still(token, t)) return false
+        if (!still(token, t, cancelled)) return false
         val addedKeys = notes
             .filter { it.change == CalendarChange.ADDED }
             .map { intakeSeenKey(it.event, it.occurrence) }
             .distinct()
-        if (!ledger.stage(staged.identities, staged.intents, next, count, { still(token, t) }, addedKeys, clock())) return false
-        if (!sealOutstanding(token, t)) { if (still(token, t)) recordFailure(interactive = interactive); return false }
+        if (!ledger.stage(staged.identities, staged.intents, next, count, { still(token, t, cancelled) }, addedKeys, clock())) return false
+        if (resetReadFailureStreak) writeReadFailureStreak(0)
+        if (!sealOutstanding(token, t, cancelled)) {
+            if (still(token, t, cancelled)) recordImportSealFailure(interactive = interactive)
+            return false
+        }
         return true
     }
 
-    private fun sealOutstanding(token: Long, t: Long): Boolean {
+    private fun sealOutstanding(
+        token: Long,
+        t: Long,
+        cancelled: () -> Boolean = { false },
+    ): Boolean {
         var identities = ledger.identities()
         var intents = ledger.intents()
         for (step in reopenSteps(intents, segmentExists)) {
-            if (!still(token, t)) return false
+            if (!still(token, t, cancelled)) return false
             if (step.seal) {
                 val file = CalendarFileBytes("calendar_${step.intent.id}.jsonl", step.intent.bytes,
                     app.solstone.core.calendar.CALENDAR_MEDIA_TYPE, step.intent.day, step.intent.segment,
@@ -437,19 +490,32 @@ class CalendarRuntime(
             val completed = completeSeal(identities, intents, step.intent.id)
             identities = completed.identities
             intents = completed.intents
-            if (!ledger.stage(identities, intents, canCommit = { still(token, t) })) return false
+            if (!ledger.stage(identities, intents, canCommit = { still(token, t, cancelled) })) return false
             if (step.seal) onSealed()
         }
         return true
+    }
+
+    private fun recordImportSealFailure(interactive: Boolean = false) {
+        val nextStreak = if (interactive) {
+            maxOf(inMemoryReadFailureStreak + 1, BACKGROUND_READ_FAILURE_THRESHOLD)
+        } else {
+            inMemoryReadFailureStreak + 1
+        }
+        writeReadFailureStreak(nextStreak)
+        if (interactive || nextStreak >= BACKGROUND_READ_FAILURE_THRESHOLD) {
+            writeImportSealFailed(true)
+        }
+        publish()
     }
 
     fun recordFailure(interactive: Boolean = false) {
         val s = ledger.settings()
         ledger.countFor(s.countGeneration)?.takeIf { it.status == "running" }?.let { ledger.saveCount(it.copy(status = "failed")) }
         val nextStreak = if (interactive) {
-            maxOf(readFailureStreak() + 1, BACKGROUND_READ_FAILURE_THRESHOLD)
+            maxOf(inMemoryReadFailureStreak + 1, BACKGROUND_READ_FAILURE_THRESHOLD)
         } else {
-            readFailureStreak() + 1
+            inMemoryReadFailureStreak + 1
         }
         writeReadFailureStreak(nextStreak)
         if (interactive || nextStreak >= BACKGROUND_READ_FAILURE_THRESHOLD) {
@@ -492,15 +558,15 @@ class CalendarRuntime(
         val resume = resumeUnchanged(s.confirmedGeneration != null, selectionMatches(), spanMatches())
         ui = CalendarUiState(permission(), rows.map { CalendarUiRow(it.providerId, it.displayName, it.selected, per[it.providerId] ?: if (ready) 0 else null) },
             s.historyKind, count?.status, if (ready) count?.count else null, permission() && (ready || resume), resume,
-            s.importCompleted, s.importTotal, s.enabled && !s.importDone, s.lastSuccessAt, s.lastReadFailed,
+            s.importCompleted, s.importTotal, s.enabled && !s.importDone, s.lastSuccessAt, s.lastReadFailed || importSealFailed,
             permission() && rows.isEmpty(), if (ready || resume) span?.label else null, s.enabled && wishOn())
         onChanged()
     }
 
     private fun selectionMatches(): Boolean = ledger.calendars().all { it.selected == it.confirmed }
     private fun spanMatches(): Boolean = ledger.settings().let { it.historyKind == it.confirmedHistoryKind }
-    private fun still(token: Long, t: Long): Boolean = ticket.get() == t &&
-        ledger.settings().consentToken == token && !Thread.currentThread().isInterrupted
+    private fun still(token: Long, t: Long, cancelled: () -> Boolean = { false }): Boolean = ticket.get() == t &&
+        ledger.settings().consentToken == token && !Thread.currentThread().isInterrupted && !cancelled()
 }
 
 private fun NormalizedInstance.toSeen(consentZone: ZoneId): SeenEvent = SeenEvent(event, occurrence,

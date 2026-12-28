@@ -3,11 +3,14 @@
 
 package app.solstone.platform.screen
 
+import android.content.BroadcastReceiver
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlin.test.assertEquals
 
 class ScreenCaptureGateTest {
     @Test fun privateInputCutsThePortionWithoutStoppingTheProjection() {
@@ -58,5 +61,64 @@ class ScreenCaptureGateTest {
         assertTrue(after.allowsFrame())
         gate.stop()
         assertFalse(after.allowsFrame())
+    }
+
+    @Test fun androidGateGuardsDoubleStartAndResetsOnRegistrationOrUnregisterFailure() {
+        val registered = mutableListOf<BroadcastReceiver>()
+        val unregistered = mutableListOf<BroadcastReceiver>()
+        var failRegister = false
+        var failUnregister = false
+
+        val gate = AndroidScreenCaptureGate(
+            registerReceiver = { receiver, _ ->
+                if (failRegister) throw SecurityException("denied")
+                registered += receiver
+            },
+            unregisterReceiver = { receiver ->
+                if (failUnregister) throw IllegalArgumentException("already unregistered")
+                unregistered += receiver
+            },
+            eligible = { true },
+        )
+
+        gate.start()
+        gate.start()
+        assertEquals(1, registered.size)
+
+        gate.stop()
+        gate.stop()
+        assertEquals(1, unregistered.size)
+        assertSame(registered.single(), unregistered.single())
+
+        // Restart cycle registers again cleanly.
+        gate.start()
+        assertEquals(2, registered.size)
+        gate.stop()
+        assertEquals(2, unregistered.size)
+
+        // Failed registration leaves registered=false so stop() does not unregister.
+        failRegister = true
+        assertFailsWith<SecurityException> { gate.start() }
+        gate.stop()
+        assertEquals(2, unregistered.size)
+
+        // Failed unregister resets registered=false and still pauses any open permit.
+        failRegister = false
+        gate.start()
+        assertEquals(3, registered.size)
+        val permit = gate.openPortion()!!
+        assertTrue(permit.allowsFrame())
+        failUnregister = true
+        assertFailsWith<IllegalArgumentException> { gate.stop() }
+        assertFalse(permit.allowsFrame())
+
+        // Subsequent stop does not attempt unregister again, and start re-registers cleanly.
+        failUnregister = false
+        gate.stop()
+        assertEquals(2, unregistered.size)
+        gate.start()
+        assertEquals(4, registered.size)
+        gate.stop()
+        assertEquals(3, unregistered.size)
     }
 }

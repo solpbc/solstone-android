@@ -23,9 +23,5 @@ android {
 
 dependencies {
     implementation(project(":platform:camera-still"))
-    implementation(project(":core:model"))
-    implementation(project(":core:sources"))
-    implementation(project(":core:segment"))
-    implementation(project(":core:spool"))
     testImplementation(kotlin("test"))
 }

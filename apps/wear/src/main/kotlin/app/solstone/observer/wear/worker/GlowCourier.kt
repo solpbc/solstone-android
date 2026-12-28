@@ -57,7 +57,7 @@ internal object GlowCourier {
         if (nonce.isNotEmpty() && !matches(node, nonce)) return
         challenge = null
         cache(context).delete()
-        context.getSharedPreferences("glow", 0).edit().clear().apply()
+        context.getSharedPreferences("glow", Context.MODE_PRIVATE).edit().clear().apply()
         generation++
         onChange?.invoke()
     }
@@ -80,7 +80,7 @@ internal object GlowCourier {
                 challenge = null
                 val previous = cached(context)
                 if (previous != null && !previous.contentEquals(bytes)) {
-                    val preferences = context.getSharedPreferences("glow", 0).edit()
+                    val preferences = context.getSharedPreferences("glow", Context.MODE_PRIVATE).edit()
                     if (!previous.copyOfRange(0, 36).contentEquals(bytes.copyOfRange(0, 36))) preferences.clear()
                     else preferences.remove("recent")
                     check(preferences.commit())

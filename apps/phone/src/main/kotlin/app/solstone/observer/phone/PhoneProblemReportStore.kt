@@ -3,11 +3,10 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.core.diagnostics.encodeUtf8Truncated
+import app.solstone.core.identity.atomicWriteOwnerOnly
 import java.io.File
-import java.nio.charset.StandardCharsets
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.time.Instant
 
 internal data class PhoneProblemReport(
@@ -33,21 +32,9 @@ internal class PhoneProblemReportStore(private val directory: File) {
             }
 
     fun save(body: String, now: Instant = Instant.now()): List<PhoneProblemReport> {
-        Files.createDirectories(directory.toPath())
         val stamp = now.toString().replace(':', '_')
-        val target = directory.resolve("report-$stamp.txt").toPath()
-        val temp = Files.createTempFile(directory.toPath(), "report-", ".tmp")
-        try {
-            val bytes = body.toByteArray(StandardCharsets.UTF_8)
-            Files.write(temp, if (bytes.size <= MAX_REPORT_BYTES) bytes else bytes.copyOf(MAX_REPORT_BYTES))
-            try {
-                Files.move(temp, target, REPLACE_EXISTING, ATOMIC_MOVE)
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                Files.move(temp, target, REPLACE_EXISTING)
-            }
-        } finally {
-            Files.deleteIfExists(temp)
-        }
+        val target = directory.resolve("report-$stamp.txt")
+        atomicWriteOwnerOnly(target, encodeUtf8Truncated(body, MAX_REPORT_BYTES))
         allReports().drop(MAX_REPORTS).forEach { report ->
             runCatching { Files.deleteIfExists(directory.resolve(report.id).toPath()) }
         }

@@ -275,6 +275,36 @@ class DiagnosticEventSinkTest {
         assertEquals(DiagnosticLogRead.Partial(text), partial.readResult())
     }
 
+    @Test
+    fun truncatesMultiByteUtf8OnCharacterBoundarySoLogStaysReadable() {
+        val linePrefix = "kind=test note="
+        val fullPrefix = "ts=1 $linePrefix"
+        val fullPrefixBytes = fullPrefix.toByteArray(Charsets.UTF_8).size
+
+        for ((ch, byteLen) in listOf("\u00e9" to 2, "\u2600" to 3, "\ud83c\udf19" to 4)) {
+            for (splitOffset in 1 until byteLen) {
+                val capBytes = (fullPrefixBytes + splitOffset + 1).toLong()
+                val dir = Files.createTempDirectory("diag-utf8-split-$byteLen-$splitOffset")
+                val sink = DiagnosticEventSink(dir, capBytes = capBytes, nowProvider = { 1L })
+                sink.append("$linePrefix${ch}tail")
+
+                assertTrue(Files.size(dir.resolve("diag.log")) <= capBytes)
+                assertEquals(DiagnosticLogRead.Complete("$fullPrefix\n"), sink.readResult())
+            }
+
+            val exactCap = (fullPrefixBytes + byteLen + 1).toLong()
+            val exactDir = Files.createTempDirectory("diag-utf8-exact-$byteLen")
+            val exactSink = DiagnosticEventSink(exactDir, capBytes = exactCap, nowProvider = { 1L })
+            exactSink.append("$linePrefix${ch}tail")
+
+            assertTrue(Files.size(exactDir.resolve("diag.log")) <= exactCap)
+            assertEquals(DiagnosticLogRead.Complete("$fullPrefix$ch\n"), exactSink.readResult())
+        }
+
+        assertEquals(0, encodeUtf8Truncated("\ud83c\udf19", 2).size)
+        assertEquals(0, encodeUtf8Truncated("abc", 0).size)
+    }
+
     private fun countingClock(start: Long = 1): () -> Long {
         var current = start
         return { current++ }

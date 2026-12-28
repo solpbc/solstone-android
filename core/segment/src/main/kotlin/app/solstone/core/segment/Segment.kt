@@ -269,7 +269,7 @@ class Segmenter(
             ?: return SegmenterResult(emptyList(), emptyList())
         val cuts = bucket.cuts()
         val first = cuts.indexOfLast { it.startEpochMs <= emission.captureStartEpochMs }.coerceAtLeast(0)
-        val sealed = bucket.toSegments(cuts).drop(first)
+        val sealed = bucket.toSegments(cuts, useCutEndForLast = true).drop(first)
         val kept = cuts.take(first)
         bucket.payloads.clear()
         bucket.payloads += kept.flatMap { it.payloads }
@@ -279,15 +279,19 @@ class Segmenter(
         return SegmenterResult(sealed, emptyList())
     }
 
-    private fun WindowBucket.toSegments(cuts: List<Cut> = cuts()): List<SealedSegment> {
+    private fun WindowBucket.toSegments(
+        cuts: List<Cut> = cuts(),
+        useCutEndForLast: Boolean = false,
+    ): List<SealedSegment> {
         if (payloads.isEmpty() && gaps.isEmpty()) return emptyList()
         val coveredMs = (maxCaptureEndEpochMs - windowStartEpochMs).coerceIn(0L, windowMs)
         val endEpochMs = windowStartEpochMs + coveredMs
         return cuts.mapIndexed { index, cut ->
-            val segmentEndEpochMs = if (index == cuts.lastIndex) {
+            val segmentEndEpochMs = if (index == cuts.lastIndex && !useCutEndForLast) {
                 endEpochMs
             } else {
-                (cut.payloads.maxOfOrNull { it.captureEndEpochMs } ?: cut.startEpochMs).coerceIn(cut.startEpochMs, endEpochMs)
+                (cut.payloads.maxOfOrNull { it.captureEndEpochMs } ?: cut.startEpochMs)
+                    .coerceIn(cut.startEpochMs, maxOf(cut.startEpochMs, endEpochMs))
             }
             val keys = wireKeys(cut.startEpochMs, segmentEndEpochMs, zoneId)
             SealedSegment(stream, SegmentKey(keys.day, keys.segment), keys, cut.payloads,
