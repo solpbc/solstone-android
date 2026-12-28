@@ -11,6 +11,9 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.TypedValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +34,7 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.color.ColorProvider as dayNightColorProvider
 import androidx.glance.layout.Alignment
@@ -65,6 +69,8 @@ import app.solstone.observer.formfactor.phone.renderPhoneObserverWidget
 import app.solstone.observer.formfactor.phone.sourceLabel
 import app.solstone.observer.harness.HarnessBacklogStatus
 import app.solstone.observer.harness.HarnessPlStatus
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 internal const val PHONE_WIDGET_AUDIO_SOURCE_ID = "audio"
 
@@ -75,7 +81,22 @@ class PhoneObserverWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val application = LocalContext.current.applicationContext as? PhoneApplication
-            PhoneObserverWidgetContent(application?.widgetModel() ?: emptyWidgetModel())
+            val update by updatesAsked.collectAsState()
+            PhoneObserverWidgetContent(remember(update) { application?.widgetModel() ?: emptyWidgetModel() })
+        }
+    }
+
+    companion object {
+        /**
+         * Glance keeps a drawing alive for about 45 seconds, and an update in that time publishes it again without
+         * reading the model. Counting the updates makes the kept drawing read it.
+         */
+        private val updatesAsked = MutableStateFlow(0)
+
+        /** The model must already hold what the widget should show. */
+        internal suspend fun updateFromModel(context: Context) {
+            updatesAsked.update { it + 1 }
+            PhoneObserverWidget().updateAll(context)
         }
     }
 }

@@ -129,6 +129,24 @@ class PhoneObserverWidgetRuntimeTest {
     }
 
     @Test
+    fun aDrawingGlanceIsKeepingFollowsAudio() {
+        val container = pairedContainerWithAudioOff()
+        withKeptWidgetDrawing(context) { switchReadsOn ->
+            waitUntil("the switch drawn off") { switchReadsOn() == false }
+
+            ObserverForegroundService.dispatchWidgetStartAccepted(PHONE_WIDGET_AUDIO_SOURCE_ID)
+            waitUntil("audio on") { audioStatus(container).state == SourceState.ON }
+            waitUntil("the same drawing reads on") { switchReadsOn() == true }
+
+            assertEquals(
+                SourceToggleResult.Applied,
+                container.sources.setWish(PHONE_WIDGET_AUDIO_SOURCE_ID, SourceWish.Off),
+            )
+            waitUntil("the same drawing reads off") { switchReadsOn() == false }
+        }
+    }
+
+    @Test
     fun resizeRendersRegistryOffStateAfterItChangesUnderneath() {
         val container = pairedContainerWithAudioOff()
         ObserverForegroundService.dispatchWidgetStartAccepted(PHONE_WIDGET_AUDIO_SOURCE_ID)

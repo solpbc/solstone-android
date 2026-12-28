@@ -5,7 +5,6 @@ package app.solstone.observer.phone
 
 import android.content.Context
 import android.util.Log
-import androidx.glance.appwidget.updateAll
 import app.solstone.observer.formfactor.phone.PhoneObserverWidgetModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,8 +24,7 @@ class PhoneWidgetCoordinator internal constructor(
 ) {
     constructor(context: Context) : this(
         updater = {
-            val appContext = context.applicationContext
-            PhoneObserverWidget().updateAll(appContext)
+            PhoneObserverWidget.updateFromModel(context.applicationContext)
         },
     )
 

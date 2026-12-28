@@ -13,12 +13,19 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.glance.ExperimentalGlanceApi
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
+import androidx.glance.appwidget.runComposition
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import app.solstone.observer.formfactor.phone.PhoneObserverWidgetModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Draws the home-screen widget the way a launcher does, taps its switch in front of the owner, and waits for
@@ -47,9 +54,35 @@ internal fun tapWidgetSwitch(
     }
 }
 
+/**
+ * Keeps one drawing of the home-screen widget going, as Glance does between updates, while [whileKept] runs. It is
+ * handed a reader for whether the switch in the latest drawing is on; null until the first one.
+ */
+@OptIn(ExperimentalGlanceApi::class)
+internal fun withKeptWidgetDrawing(context: Context, whileKept: (switchReadsOn: () -> Boolean?) -> Unit) {
+    val latest = AtomicReference<RemoteViews?>()
+    val drawing = CoroutineScope(Dispatchers.Main)
+    drawing.launch { PhoneObserverWidget().runComposition(context, sizes = listOf(WIDGET_SIZE)).collect(latest::set) }
+    try {
+        whileKept {
+            latest.get()?.let { drawn ->
+                val on = AtomicReference<Boolean?>()
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    on.set(requireNotNull(findSwitch(drawn.apply(context, FrameLayout(context)))).isChecked)
+                }
+                on.get()
+            }
+        }
+    } finally {
+        drawing.cancel()
+    }
+}
+
+private val WIDGET_SIZE = DpSize(250.dp, 110.dp)
+
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 private fun drawWidget(context: Context, model: PhoneObserverWidgetModel): RemoteViews = runBlocking {
-    GlanceRemoteViews().compose(context, DpSize(250.dp, 110.dp)) { PhoneObserverWidgetContent(model) }.remoteViews
+    GlanceRemoteViews().compose(context, WIDGET_SIZE) { PhoneObserverWidgetContent(model) }.remoteViews
 }
 
 private fun findSwitch(view: View): CompoundButton? = when (view) {

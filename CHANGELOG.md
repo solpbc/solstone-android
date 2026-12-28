@@ -19,6 +19,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - if the app couldn't read your choices when it started, it could treat Obsidian as on, even if you'd turned it off. now Obsidian stays off until the app can read your choices, or you turn it on again.
 - the widget's audio switch could start audio when it was already on, or turn it off when intake was stopped. now it stops audio that's on, and starts intake again if you'd stopped it.
 - if the app wasn't allowed to use your microphone, tapping the widget's audio switch could start your other sources again after you'd stopped intake. now it opens audio's page in the app instead.
+- after you turned audio on or off, the widget could still show audio as off when it was on, or on when it was off. now the widget changes with audio.
 - turning off audio could also pause Obsidian and your folders. now they keep going.
 - one recording from your watch or one set of changes from Obsidian that your journal wouldn't take, or one damaged glow, could hold back the later ones of the same kind. now the later ones go to your journal.
 - a big import could hold up everything else until it finished, and sometimes an import waited without ever starting. now both go ahead.
