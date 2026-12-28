@@ -59,9 +59,7 @@ class PhoneWatchContactStore(private val rootDir: File) {
         )
     }
 
-    fun hasContact(): Boolean = read() != null
     fun isGarminActivated(): Boolean = read()?.isGarmin == true
-    fun lastContactEpochMs(): Long? = read()?.takeIf { it.at > 0L }?.at
 
     fun recordContact(epochMs: Long, version: Int? = null, sealedWaiting: Int? = null) = synchronized(lock) {
         val previous = read()?.takeIf { it.platform == WatchPlatform.WEAR }
@@ -117,10 +115,6 @@ class PhoneWatchContactStore(private val rootDir: File) {
             ),
             activated = true,
         )
-    }
-
-    fun clearContact() = synchronized(lock) {
-        check(!contactFile.exists() || contactFile.delete())
     }
 
     private fun writeLocked(contact: Contact, activated: Boolean) {

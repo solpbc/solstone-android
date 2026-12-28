@@ -5,8 +5,6 @@ package app.solstone.core.watch.courier
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class WatchSessionReducerTest {
 
@@ -19,7 +17,6 @@ class WatchSessionReducerTest {
         )
         val result = WatchSessionReducer.reduce(facts)
         assertEquals(WatchSessionState.ENDED, result.state)
-        assertFalse(result.stopAvailable)
     }
 
     @Test
@@ -31,7 +28,6 @@ class WatchSessionReducerTest {
         )
         val result = WatchSessionReducer.reduce(facts)
         assertEquals(WatchSessionState.STARTING, result.state)
-        assertTrue(result.stopAvailable)
     }
 
     @Test
@@ -43,7 +39,6 @@ class WatchSessionReducerTest {
         )
         val result = WatchSessionReducer.reduce(facts)
         assertEquals(WatchSessionState.ACTIVE, result.state)
-        assertTrue(result.stopAvailable)
     }
 
     @Test
@@ -56,7 +51,6 @@ class WatchSessionReducerTest {
         )
         val result = WatchSessionReducer.reduce(facts)
         assertEquals(WatchSessionState.INTERRUPTED, result.state)
-        assertTrue(result.stopAvailable)
     }
 
     @Test
@@ -69,7 +63,6 @@ class WatchSessionReducerTest {
         )
         val result = WatchSessionReducer.reduce(facts)
         assertEquals(WatchSessionState.ATTENTION, result.state)
-        assertTrue(result.stopAvailable)
     }
 
     @Test
@@ -116,7 +109,6 @@ class WatchSessionReducerTest {
         )
         val result = WatchSessionReducer.reduce(snapshot, nowEpochMs = 1000L)
         assertEquals(WatchSessionState.STARTING, result.state)
-        assertTrue(result.stopAvailable)
     }
 
     @Test
@@ -147,23 +139,23 @@ class WatchSessionReducerTest {
 
         assertEquals(
             WatchSessionEndReason.OWNER_STOP,
-            WatchSessionReducer.reduce(base.copy(terminalReason = WindowPumpStopReason.OWNER_STOP)).endReason,
+            WatchSessionReducer.reduce(base.copy(terminalReason = WatchSessionEndReason.OWNER_STOP)).endReason,
         )
         assertEquals(
             WatchSessionEndReason.SENSOR_FAILURE,
-            WatchSessionReducer.reduce(base.copy(terminalReason = WindowPumpStopReason.SENSOR_FAILURE)).endReason,
+            WatchSessionReducer.reduce(base.copy(terminalReason = WatchSessionEndReason.SENSOR_FAILURE)).endReason,
         )
         assertEquals(
             WatchSessionEndReason.PERMISSION_FAILURE,
-            WatchSessionReducer.reduce(base.copy(terminalReason = WindowPumpStopReason.PERMISSION_FAILURE)).endReason,
+            WatchSessionReducer.reduce(base.copy(terminalReason = WatchSessionEndReason.PERMISSION_FAILURE)).endReason,
         )
         assertEquals(
             WatchSessionEndReason.STORAGE_FULL,
-            WatchSessionReducer.reduce(base.copy(terminalReason = WindowPumpStopReason.STORAGE_FULL)).endReason,
+            WatchSessionReducer.reduce(base.copy(terminalReason = WatchSessionEndReason.STORAGE_FULL)).endReason,
         )
         assertEquals(
             WatchSessionEndReason.PROCESS_LOSS,
-            WatchSessionReducer.reduce(base.copy(terminalReason = WindowPumpStopReason.PROCESS_LOSS)).endReason,
+            WatchSessionReducer.reduce(base.copy(terminalReason = WatchSessionEndReason.PROCESS_LOSS)).endReason,
         )
     }
 }

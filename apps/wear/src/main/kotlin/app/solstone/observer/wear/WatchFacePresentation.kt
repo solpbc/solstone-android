@@ -10,7 +10,6 @@ internal enum class WatchControlStyle { START, STOP, DETAILS }
 internal data class WatchFaceModel(
     val controlLabel: String,
     val controlStyle: WatchControlStyle,
-    val controlHint: String,
     /** The first screen's attention pill. Null whenever nothing needs the owner. */
     val pill: String?,
     /** The panel's lead: the time running, or the state in a few words. */
@@ -101,12 +100,12 @@ internal object WatchFacePresenter {
             add(copy.text(WatchMessage.RELAY_NOTICE_SHORT))
         }
 
-        val (label, style, hint) = when {
-            f.engaged -> Triple(copy.text(WatchMessage.STOP), WatchControlStyle.STOP, copy.text(WatchMessage.STOPS_THE_SESSION))
-            failure -> Triple(copy.text(WatchMessage.DETAILS), WatchControlStyle.DETAILS, copy.text(WatchMessage.SHOWS_WHAT_HAPPENED))
-            else -> Triple(copy.text(WatchMessage.START), WatchControlStyle.START, copy.text(WatchMessage.STARTS_A_SESSION))
+        val (label, style) = when {
+            f.engaged -> copy.text(WatchMessage.STOP) to WatchControlStyle.STOP
+            failure -> copy.text(WatchMessage.DETAILS) to WatchControlStyle.DETAILS
+            else -> copy.text(WatchMessage.START) to WatchControlStyle.START
         }
-        return WatchFaceModel(label, style, hint, pill, header, headerSub, headerSpoken, rows, nextStep, notes)
+        return WatchFaceModel(label, style, pill, header, headerSub, headerSpoken, rows, nextStep, notes)
     }
 
     fun elapsedDisplay(seconds: Long, copy: WatchCopy): String {

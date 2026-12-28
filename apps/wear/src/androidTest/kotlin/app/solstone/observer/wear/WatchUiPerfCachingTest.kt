@@ -125,7 +125,6 @@ class WatchUiPerfCachingTest {
         val model = WatchFaceModel(
             controlLabel = EnglishWatchCopy.text(WatchMessage.START),
             controlStyle = WatchControlStyle.START,
-            controlHint = "",
             pill = "Attention",
             header = "12s",
             headerSub = "recording",

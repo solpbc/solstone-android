@@ -35,7 +35,6 @@ data class WatchSessionFacts(
 data class WatchSessionReduction(
     val state: WatchSessionState,
     val endReason: WatchSessionEndReason? = null,
-    val stopAvailable: Boolean = true,
 )
 
 object WatchSessionReducer {
@@ -65,11 +64,11 @@ object WatchSessionReducer {
             bytesAdvanced = hasAcceptedAudio,
             clientSilenced = isSilenced,
             silenceDurationMs = silenceDuration,
-            ownerStopped = terminalReason == WindowPumpStopReason.OWNER_STOP,
-            sensorFailure = terminalReason == WindowPumpStopReason.SENSOR_FAILURE,
-            permissionFailure = terminalReason == WindowPumpStopReason.PERMISSION_FAILURE,
-            storageFull = terminalReason == WindowPumpStopReason.STORAGE_FULL,
-            processLossDetected = terminalReason == WindowPumpStopReason.PROCESS_LOSS,
+            ownerStopped = terminalReason == WatchSessionEndReason.OWNER_STOP,
+            sensorFailure = terminalReason == WatchSessionEndReason.SENSOR_FAILURE,
+            permissionFailure = terminalReason == WatchSessionEndReason.PERMISSION_FAILURE,
+            storageFull = terminalReason == WatchSessionEndReason.STORAGE_FULL,
+            processLossDetected = terminalReason == WatchSessionEndReason.PROCESS_LOSS,
             freeSpaceBytes = freeSpaceBytes,
         )
         return reduce(facts)
@@ -78,37 +77,37 @@ object WatchSessionReducer {
     fun reduce(facts: WatchSessionFacts): WatchSessionReduction {
         // Terminal end conditions first
         if (facts.ownerStopped) {
-            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.OWNER_STOP, stopAvailable = false)
+            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.OWNER_STOP)
         }
         if (facts.permissionFailure) {
-            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.PERMISSION_FAILURE, stopAvailable = false)
+            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.PERMISSION_FAILURE)
         }
         if (facts.sensorFailure) {
-            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.SENSOR_FAILURE, stopAvailable = false)
+            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.SENSOR_FAILURE)
         }
         if (facts.storageFull || facts.freeSpaceBytes < WatchCourierProtocol.STORAGE_FLOOR_BYTES) {
-            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.STORAGE_FULL, stopAvailable = false)
+            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.STORAGE_FULL)
         }
         if (facts.processLossDetected) {
-            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.PROCESS_LOSS, stopAvailable = false)
+            return WatchSessionReduction(WatchSessionState.ENDED, WatchSessionEndReason.PROCESS_LOSS)
         }
 
         if (!facts.sessionStarted) {
-            return WatchSessionReduction(WatchSessionState.ENDED, null, stopAvailable = false)
+            return WatchSessionReduction(WatchSessionState.ENDED, null)
         }
 
         // When bytes have advanced, check for silence / non-progression
         if (facts.clientSilenced) {
             return if (facts.silenceDurationMs >= ATTENTION_THRESHOLD_MS) {
-                WatchSessionReduction(WatchSessionState.ATTENTION, stopAvailable = true)
+                WatchSessionReduction(WatchSessionState.ATTENTION)
             } else {
-                WatchSessionReduction(WatchSessionState.INTERRUPTED, stopAvailable = true)
+                WatchSessionReduction(WatchSessionState.INTERRUPTED)
             }
         }
 
         if (!facts.bytesAdvanced) {
-            return WatchSessionReduction(WatchSessionState.STARTING, stopAvailable = true)
+            return WatchSessionReduction(WatchSessionState.STARTING)
         }
-        return WatchSessionReduction(WatchSessionState.ACTIVE, stopAvailable = true)
+        return WatchSessionReduction(WatchSessionState.ACTIVE)
     }
 }

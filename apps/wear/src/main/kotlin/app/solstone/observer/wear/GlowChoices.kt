@@ -9,7 +9,7 @@ import android.content.Context
  * Kept apart from the glow words, which are cleared when the phone's journal changes.
  */
 internal class GlowChoices(context: Context) {
-    private val prefs = context.getSharedPreferences("glow-choices", 0)
+    private val prefs = context.getSharedPreferences("glow-choices", Context.MODE_PRIVATE)
 
     val garden: Boolean get() = prefs.getString("scene", null) == "garden"
 

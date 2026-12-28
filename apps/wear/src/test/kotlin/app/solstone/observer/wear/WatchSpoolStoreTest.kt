@@ -11,21 +11,28 @@ import app.solstone.core.watch.courier.WatchBundleReceipt
 import app.solstone.core.watch.courier.WatchCourierCodec
 import app.solstone.core.watch.courier.WatchCourierProtocol
 import app.solstone.observer.wear.spool.WatchSpoolStore
+import app.solstone.observer.wear.spool.scanAdtsFrames
 import app.solstone.platform.audio.AacAdtsRemuxer
 import app.solstone.platform.audio.AacRemux
+import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
 import java.time.ZoneId
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -703,16 +710,43 @@ class WatchSpoolStoreTest {
     @Test
     fun aBundleThatCannotBeSentHoldsBackNothingElseAndLosesNothing() {
         val dir = Files.createTempDirectory("watch-outgoing").toFile()
-        val store = WatchSpoolStore(dir)
+        val failUnread = AtomicBoolean(true)
+        val store = WatchSpoolStore(
+            spoolDir = dir,
+            openBundleStream = { file ->
+                val base = BufferedInputStream(FileInputStream(file), 8192)
+                if (file.name == "bundle_unread.bin" && failUnread.get()) {
+                    object : InputStream() {
+                        private var served = 0
+                        override fun read(): Int {
+                            if (served >= 4096) throw IOException("transient read failure")
+                            val b = base.read()
+                            if (b != -1) served++
+                            return b
+                        }
+
+                        override fun read(b: ByteArray, off: Int, len: Int): Int {
+                            if (served >= 4096) throw IOException("transient read failure")
+                            val n = base.read(b, off, minOf(len, 4096 - served))
+                            if (n > 0) served += n
+                            return n
+                        }
+
+                        override fun close() = base.close()
+                    }
+                } else {
+                    base
+                }
+            },
+        )
         val good = encodedBundle("good")
         val otherVersion = good.copyOf().also { it[7] = 2 }
         val damaged = good.copyOf(good.size - 1)
+        val unreadBytes = encodedBundle("unread", ByteArray(10_000) { (it and 0xFF).toByte() })
         store.storeBundle("good", good)
         store.storeBundle("later", otherVersion)
         store.storeBundle("hurt", damaged)
-        // Too big to read into memory, which says nothing about whether it is damaged.
-        val unread = File(dir, "bundle_unread.bin")
-        java.io.RandomAccessFile(unread, "rw").use { it.setLength(3L shl 30) }
+        val unread = store.storeBundle("unread", unreadBytes)
 
         val outgoing = store.outgoing()
 
@@ -721,13 +755,242 @@ class WatchSpoolStoreTest {
         assertEquals(listOf("loss_hurt.marker"), store.listLostMarkers().map { it.name })
         assertTrue(File(dir, "damaged_hurt.bin").readBytes().contentEquals(damaged))
         assertFalse(File(dir, "bundle_hurt.bin").exists())
+        assertFalse(File(dir, "damaged_unread.bin").exists())
         assertTrue(File(dir, "bundle_later.bin").readBytes().contentEquals(otherVersion))
-        assertEquals(3L shl 30, unread.length())
+        assertTrue(unread.readBytes().contentEquals(unreadBytes))
         assertEquals(3, store.heldSummary().bundles)
+
+        // Once the transient I/O error clears, the untouched bundle is ready immediately (never negatively cached).
+        failUnread.set(false)
+        val recovered = store.outgoing()
+        assertEquals(setOf("good", "unread"), recovered.ready.map { it.second.bundleId }.toSet())
+        assertFalse(recovered.retry)
 
         assertTrue(unread.delete())
         assertTrue(File(dir, "bundle_good.bin").delete())
         assertEquals(WatchSpoolStore.Outgoing(emptyList(), retry = false), store.outgoing(), "Another version's bundle must not keep the watch retrying")
+    }
+
+    @Test
+    fun scanAdtsFramesHandlesMultiBufferBoundariesMaxFrameAndTrailingJunk() {
+        val dir = Files.createTempDirectory("watch-adts-scan").toFile()
+        try {
+            val frames = mutableListOf<ByteArray>()
+            var totalBytes = 0
+            // Fill up to offset 16_381 so the next 7-byte ADTS header straddles the 16 KiB buffer boundary.
+            repeat(255) {
+                val frame = createValidAdtsFrame(payloadSize = 57) // 64 bytes each -> 255 * 64 = 16_320
+                frames += frame
+                totalBytes += frame.size
+            }
+            val alignFrame = createValidAdtsFrame(payloadSize = 16_381 - totalBytes - 7) // ends at 16_381
+            frames += alignFrame
+            totalBytes += alignFrame.size
+            assertEquals(16_381, totalBytes)
+
+            // Header straddles byte 16_384 (bytes 16_381..16_387).
+            val headerStraddle = createValidAdtsFrame(payloadSize = 93) // 100 bytes -> ends at 16_481
+            frames += headerStraddle
+            totalBytes += headerStraddle.size
+
+            // Add an exact max-length 13-bit (8191-byte) ADTS frame.
+            val maxFrame = createValidAdtsFrame(payloadSize = 8191 - 7)
+            assertEquals(8191, maxFrame.size)
+            frames += maxFrame
+            totalBytes += maxFrame.size
+
+            // Fill close to 32 KiB so a frame body straddles byte 32_768.
+            while (totalBytes + 100 < 32_758) {
+                val frame = createValidAdtsFrame(payloadSize = 93)
+                frames += frame
+                totalBytes += frame.size
+            }
+            val align2 = createValidAdtsFrame(payloadSize = 32_758 - totalBytes - 7) // ends at 32_758
+            frames += align2
+            totalBytes += align2.size
+            val bodyStraddle = createValidAdtsFrame(payloadSize = 193) // header fits before 32_768, body straddles 32_768
+            frames += bodyStraddle
+            totalBytes += bodyStraddle.size
+            assertTrue(totalBytes > 32_768)
+
+            val expectedClean = ByteArrayOutputStream().also { out -> frames.forEach(out::write) }.toByteArray()
+            val cleanFile = File(dir, "clean.adts").apply { writeBytes(expectedClean) }
+
+            val cleanScan = scanAdtsFrames(cleanFile)
+            assertEquals(frames.size, cleanScan.validFrameCount)
+            assertEquals(expectedClean.size.toLong(), cleanScan.validByteCount)
+            assertTrue(cleanScan.exactFileMatch)
+
+            // Appending 3 non-ADTS trailing bytes must be flagged as non-exact and dropped when trimming.
+            val trailingJunk = File(dir, "trailing_junk.adts").apply {
+                writeBytes(expectedClean + byteArrayOf(0x01, 0x02, 0x03))
+            }
+            val junkScan = scanAdtsFrames(trailingJunk)
+            assertEquals(frames.size, junkScan.validFrameCount)
+            assertEquals(expectedClean.size.toLong(), junkScan.validByteCount)
+            assertFalse(junkScan.exactFileMatch)
+
+            val trimmedOut = ByteArrayOutputStream()
+            val trimmedScan = scanAdtsFrames(trailingJunk, trimmedOut)
+            assertEquals(frames.size, trimmedScan.validFrameCount)
+            assertFalse(trimmedScan.exactFileMatch)
+            assertTrue(expectedClean.contentEquals(trimmedOut.toByteArray()))
+
+            // Sync-like < 7 trailing bytes must also be flagged and trimmed cleanly.
+            val syncTrailing = File(dir, "sync_trailing.adts").apply {
+                writeBytes(expectedClean + byteArrayOf(0xFF.toByte(), 0xF1.toByte(), 0x60.toByte()))
+            }
+            val syncTrimmed = ByteArrayOutputStream()
+            val syncScan = scanAdtsFrames(syncTrailing, syncTrimmed)
+            assertEquals(frames.size, syncScan.validFrameCount)
+            assertFalse(syncScan.exactFileMatch)
+            assertTrue(expectedClean.contentEquals(syncTrimmed.toByteArray()))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun remuxAndSealSessionPassesRawFileDirectlyWhenCleanAndTrimsIntoStagingWhenDirty() {
+        val dir = Files.createTempDirectory("watch-direct-vs-trim-remux").toFile()
+        val stagingDir = File(dir, "staging")
+        try {
+            val store = WatchSpoolStore(dir, processGeneration = "p-direct")
+            val startEpoch = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
+
+            // 1. Clean session (> 16 KiB) remuxes directly from raw_frames.adts without creating a trimmed copy.
+            val cleanId = store.startOpenSession(ZoneId.of("UTC"))
+            val expectedCleanBytes = ByteArrayOutputStream()
+            repeat(300) { i ->
+                val frame = createValidAdtsFrame(payloadSize = 63) // 70 B * 300 = 21_000 B
+                expectedCleanBytes.write(frame)
+                store.appendOpenFrame(TimestampedAudioFrame(startEpoch + i * 64L, frame, 64L), ZoneId.of("UTC"))
+            }
+            store.closeLiveSession()
+            val cleanRaw = store.rawFramesFile(cleanId)
+            val cleanCaptured = AtomicReference<File?>()
+            val cleanHeader = CourierBundleHeader(1, cleanId, "20261109", "100000_19", startEpoch, startEpoch + 300 * 64L, "UTC", 0, 1L)
+            val cleanResult = store.remuxAndSealSession(
+                sessionId = cleanId,
+                rawFramesFile = cleanRaw,
+                header = cleanHeader,
+                remuxer = AacAdtsRemuxer { adts, m4a ->
+                    cleanCaptured.set(adts.canonicalFile)
+                    m4a.writeBytes(adts.readBytes())
+                    AacRemux(300 * 64L, m4a.length())
+                },
+                stagingDir = stagingDir,
+            )
+            assertTrue(cleanResult is WatchSpoolStore.SealFromRawResult.Sealed)
+            assertEquals(cleanRaw.canonicalFile, cleanCaptured.get(), "Clean closed session must remux directly from raw_frames.adts")
+            val decodedClean = WatchCourierCodec.decodeBundle(
+                (cleanResult as WatchSpoolStore.SealFromRawResult.Sealed).bundleFile.inputStream(),
+            )
+            assertTrue(decodedClean is CodecResult.Success)
+            assertTrue(expectedCleanBytes.toByteArray().contentEquals(decodedClean.value.files.single().bytes))
+            assertFalse(cleanRaw.exists(), "Raw session must be retired after seal")
+            assertTrue(stagingDir.listFiles().orEmpty().isEmpty(), "Staging directory must have no leftover workdirs")
+
+            // 2. Dirty session (valid frames + 3 trailing junk bytes) remuxes from trimmed staging file and leaves raw untouched until retire.
+            val dirtyId = store.startOpenSession(ZoneId.of("UTC"))
+            repeat(300) { i ->
+                val frame = createValidAdtsFrame(payloadSize = 63)
+                store.appendOpenFrame(TimestampedAudioFrame(startEpoch + i * 64L, frame, 64L), ZoneId.of("UTC"))
+            }
+            store.closeLiveSession()
+            val dirtyRaw = store.rawFramesFile(dirtyId)
+            FileOutputStream(dirtyRaw, true).use { it.write(byteArrayOf(0x01, 0x02, 0x03)); it.fd.sync() }
+            val dirtyRawLenBefore = dirtyRaw.length()
+            val dirtyCaptured = AtomicReference<File?>()
+            val rawLenDuringRemux = AtomicInteger(-1)
+            val dirtyHeader = CourierBundleHeader(1, dirtyId, "20261109", "100000_19", startEpoch, startEpoch + 300 * 64L, "UTC", 0, 1L)
+            val dirtyResult = store.remuxAndSealSession(
+                sessionId = dirtyId,
+                rawFramesFile = dirtyRaw,
+                header = dirtyHeader,
+                remuxer = AacAdtsRemuxer { adts, m4a ->
+                    dirtyCaptured.set(adts.canonicalFile)
+                    rawLenDuringRemux.set(dirtyRaw.length().toInt())
+                    m4a.writeBytes(adts.readBytes())
+                    AacRemux(300 * 64L, m4a.length())
+                },
+                stagingDir = stagingDir,
+            )
+            assertTrue(dirtyResult is WatchSpoolStore.SealFromRawResult.Sealed)
+            val capturedTrimmed = dirtyCaptured.get()!!
+            assertFalse(capturedTrimmed == dirtyRaw.canonicalFile, "Dirty session must remux from a trimmed staging copy")
+            assertEquals(stagingDir.canonicalFile, capturedTrimmed.parentFile?.parentFile?.canonicalFile)
+            assertEquals(dirtyRawLenBefore.toInt(), rawLenDuringRemux.get(), "raw_frames.adts must remain untouched until seal succeeds")
+            val decodedDirty = WatchCourierCodec.decodeBundle(
+                (dirtyResult as WatchSpoolStore.SealFromRawResult.Sealed).bundleFile.inputStream(),
+            )
+            assertTrue(decodedDirty is CodecResult.Success)
+            assertTrue(expectedCleanBytes.toByteArray().contentEquals(decodedDirty.value.files.single().bytes))
+            assertTrue(stagingDir.listFiles().orEmpty().isEmpty(), "Staging directory must have no leftover workdirs")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun streamingSealRunsUnlockedDuringWriteWhileCommitAndReadbackRemainAtomic() {
+        val dir = Files.createTempDirectory("watch-streaming-seal-lock").toFile()
+        try {
+            val store = WatchSpoolStore(dir, processGeneration = "p-lock")
+            val startEpoch = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
+            val firstId = store.startOpenSession(ZoneId.of("UTC"))
+            store.appendOpenFrame(TimestampedAudioFrame(startEpoch, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+            val closedId = store.rotateOpenSession(ZoneId.of("UTC"))
+            assertEquals(firstId, closedId)
+            val liveId = store.readLiveSessionId()!!
+
+            val validBytes = encodedBundle(closedId)
+            val enteredWrite = CountDownLatch(1)
+            val releaseWrite = CountDownLatch(1)
+            val sealError = AtomicReference<Throwable?>(null)
+            val sealThread = Thread {
+                try {
+                    store.sealSessionBundle(closedId) { out ->
+                        enteredWrite.countDown()
+                        check(releaseWrite.await(5, TimeUnit.SECONDS))
+                        out.write(validBytes)
+                    }
+                } catch (t: Throwable) {
+                    sealError.set(t)
+                }
+            }.apply { isDaemon = true; start() }
+
+            try {
+                assertTrue(enteredWrite.await(5, TimeUnit.SECONDS))
+                // appendOpenFrame must proceed without blocking while sealSessionBundle is streaming its temp file.
+                val liveFrame = createValidAdtsFrame(48)
+                store.appendOpenFrame(TimestampedAudioFrame(startEpoch + 64L, liveFrame, 64L), ZoneId.of("UTC"))
+                assertTrue(store.listPendingFiles().isEmpty(), "Hidden staging temp file must never appear as a pending bundle")
+
+                releaseWrite.countDown()
+                sealThread.join(5000)
+                assertFalse(sealThread.isAlive)
+                assertEquals(null, sealError.get())
+                assertEquals(listOf(closedId), store.listStagedBundles().map { it.second.bundleId })
+                assertFalse(File(dir, "sessions/$closedId").exists())
+                assertTrue(File(dir, "sessions/$liveId/raw_frames.adts").readBytes().contentEquals(liveFrame))
+            } finally {
+                releaseWrite.countDown()
+                sealThread.join(5000)
+            }
+
+            // Streaming an unreadable bundle must throw UnreadableSealException, delete target, and keep raw session.
+            val badSessionId = store.rotateOpenSession(ZoneId.of("UTC"))
+            assertFailsWith<WatchSpoolStore.UnreadableSealException> {
+                store.sealSessionBundle(badSessionId) { it.write(byteArrayOf(1, 2, 3, 4)) }
+            }
+            assertFalse(File(dir, "bundle_$badSessionId.bin").exists())
+            assertTrue(File(dir, "sessions/$badSessionId/raw_frames.adts").exists())
+            assertTrue(dir.listFiles { _, name -> name.endsWith(".tmp") }.orEmpty().isEmpty())
+            store.closeLiveSession()
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test
@@ -750,13 +1013,80 @@ class WatchSpoolStoreTest {
         assertTrue(store.hasLostMarker())
     }
 
-    private fun encodedBundle(id: String): ByteArray {
+    @Test
+    fun recoverAbandonedSessionsSweepsOrphanedRecoveryStagingWithoutTouchingActiveRecovery() {
+        val dir = Files.createTempDirectory("watch-recovery-staging-sweep").toFile()
+        try {
+            // Seed a crash-orphaned staging directory whose session was already retired.
+            val orphanDir = File(dir, "recovery_staging/crashed-session_11111111-1111-1111-1111-111111111111")
+            assertTrue(orphanDir.mkdirs())
+            File(orphanDir, "remux.m4a").writeBytes(byteArrayOf(1, 2, 3, 4))
+
+            // Start an abandoned session whose recovery will pause mid-remux inside recovery_staging/<oldId>_<uuid>/.
+            val before = WatchSpoolStore(dir, processGeneration = "before")
+            val oldId = before.startOpenSession(ZoneId.of("UTC"))
+            val epoch = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
+            before.appendOpenFrame(TimestampedAudioFrame(epoch, createValidAdtsFrame(50), 64), ZoneId.of("UTC"))
+
+            val entered = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val activeWorkDir = AtomicReference<File?>()
+            val failure = AtomicReference<Throwable?>()
+            val remuxer = AacAdtsRemuxer { input, output ->
+                activeWorkDir.set(output.parentFile)
+                entered.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                output.writeBytes(input.readBytes())
+                AacRemux(64, output.length())
+            }
+            val recovering = WatchSpoolStore(dir, remuxer, "after")
+            val thread = Thread {
+                try {
+                    recovering.recoverAbandonedSessions()
+                } catch (t: Throwable) {
+                    failure.set(t)
+                }
+            }.apply { isDaemon = true; start() }
+
+            try {
+                assertTrue(entered.await(5, TimeUnit.SECONDS))
+                // Concurrent recovery sweeps the crashed orphan without deleting the active recovery's staging dir.
+                val concurrent = WatchSpoolStore(dir, remuxer, "after")
+                concurrent.recoverAbandonedSessions()
+
+                assertFalse(orphanDir.exists(), "Crash-orphaned recovery_staging directory must be swept")
+                val inFlightDir = activeWorkDir.get()!!
+                assertTrue(inFlightDir.isDirectory, "Active recovery staging directory must not be swept")
+
+                release.countDown()
+                thread.join(5000)
+                assertFalse(thread.isAlive)
+                assertEquals(null, failure.get())
+                assertEquals(oldId, concurrent.listStagedBundles().single().second.bundleId)
+                assertFalse(inFlightDir.exists(), "Completed recovery staging directory must be removed in finally")
+            } finally {
+                release.countDown()
+                thread.join(5000)
+            }
+
+            // Even with sessions/ removed, a stray crash orphan in recovery_staging is still swept.
+            assertTrue(File(dir, "sessions").deleteRecursively())
+            val lateOrphan = File(dir, "recovery_staging/retired-session_22222222-2222-2222-2222-222222222222")
+            assertTrue(lateOrphan.mkdirs())
+            File(lateOrphan, "remux.m4a").writeBytes(byteArrayOf(5, 6, 7, 8))
+            WatchSpoolStore(dir, processGeneration = "after-2").recoverAbandonedSessions()
+            assertFalse(lateOrphan.exists(), "Orphan in recovery_staging must be swept even when sessions/ is absent")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun encodedBundle(id: String, audio: ByteArray = byteArrayOf(1, 2, 3, 4)): ByteArray {
         val start = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
-        val audio = byteArrayOf(1, 2, 3, 4)
         return ByteArrayOutputStream().also {
             WatchCourierCodec.encodeBundle(
                 CourierBundleHeader(1, id, "20261109", "100000_300", start, start + 300_000L, "UTC", 0, 1L),
-                listOf(CourierFilePayload("audio.m4a", "audio/mp4", WatchCourierCodec.sha256Hex(audio), 4, audio)),
+                listOf(CourierFilePayload("audio.m4a", "audio/mp4", WatchCourierCodec.sha256Hex(audio), audio.size.toLong(), audio)),
                 it,
             )
         }.toByteArray()

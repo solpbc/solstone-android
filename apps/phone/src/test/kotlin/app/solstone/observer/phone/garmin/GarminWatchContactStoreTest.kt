@@ -20,9 +20,7 @@ class GarminWatchContactStoreTest {
         try {
             val store = PhoneWatchContactStore(dir)
             assertFalse(store.isGarminActivated())
-            assertFalse(store.hasContact())
             assertNull(store.read())
-            assertNull(store.lastContactEpochMs())
         } finally {
             dir.deleteRecursively()
         }
@@ -35,11 +33,10 @@ class GarminWatchContactStoreTest {
             val store = PhoneWatchContactStore(dir)
             store.recordGarminActivated()
             assertTrue(store.isGarminActivated())
-            assertTrue(store.hasContact())
             val activated = PhoneWatchContactStore(dir).read()
             assertEquals(WatchPlatform.GARMIN, activated?.platform)
             assertEquals(false, activated?.hasWatchContact)
-            assertNull(store.lastContactEpochMs())
+            assertEquals(0L, activated?.at)
 
             store.recordGarminContact(
                 epochMs = 1795850000_000L,
@@ -76,10 +73,6 @@ class GarminWatchContactStoreTest {
             assertEquals(false, drained?.storageFull)
             assertEquals(4, drained?.lastEndReason)
             assertEquals("Forerunner 970", drained?.deviceName)
-
-            store.clearContact()
-            assertFalse(PhoneWatchContactStore(dir).isGarminActivated())
-            assertNull(PhoneWatchContactStore(dir).read())
         } finally {
             dir.deleteRecursively()
         }

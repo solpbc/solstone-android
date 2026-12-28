@@ -5,6 +5,7 @@ package app.solstone.observer.wear
 import android.Manifest
 import android.animation.ValueAnimator
 import android.app.KeyguardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Handler
@@ -35,7 +36,7 @@ internal class GlowCurtain(
     private val available: () -> Boolean,
 ) : FrameLayout(host) {
     private val copy = AndroidWatchCopy.from(host)
-    private val prefs = host.getSharedPreferences("glow", 0)
+    private val prefs = host.getSharedPreferences("glow", Context.MODE_PRIVATE)
     private val choices = GlowChoices(host)
     private val root = WatchGlow.root(host.noBackupFilesDir)
     private var scene: GlowScene? = null

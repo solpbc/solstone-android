@@ -13,7 +13,7 @@ import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.push.PushRenderCall
 import app.solstone.core.push.parsePushCatalog
-import app.solstone.core.watch.courier.WatchSourcePageModel
+import app.solstone.observer.formfactor.phone.WatchSourcePageModel
 import app.solstone.observer.formfactor.shared.AndroidPhoneText
 import org.junit.Assert.*
 import org.junit.Test

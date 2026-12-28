@@ -16,7 +16,7 @@ import app.solstone.observer.formfactor.phone.PhoneCalendarBinding
 import app.solstone.observer.formfactor.phone.PhoneCalendarPaneState
 import app.solstone.observer.formfactor.phone.PhoneCalendarRow
 import app.solstone.observer.formfactor.phone.LocalPhoneWatchSource
-import app.solstone.core.watch.courier.WatchSourcePageModel
+import app.solstone.observer.formfactor.phone.WatchSourcePageModel
 import app.solstone.core.watch.courier.WatchCourierProtocol
 import app.solstone.observer.formfactor.phone.LocalPhoneCalendar
 import app.solstone.observer.formfactor.phone.LocalPhoneObsidian

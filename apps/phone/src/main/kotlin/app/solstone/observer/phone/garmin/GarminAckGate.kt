@@ -104,10 +104,6 @@ internal class GarminAckGate<Doorbell : Any, Cold : Any> {
     fun putDoorbell(deviceId: Long, ackSeq: Long, entry: Doorbell): Doorbell? =
         pendingDoorbells.put(deviceId, Tracked(ackSeq, entry))?.payload
 
-    fun currentDoorbell(deviceId: Long): Tracked<Doorbell>? = pendingDoorbells[deviceId]
-
-    fun currentColdAck(deviceId: Long): Tracked<Cold>? = pendingColdAcks[deviceId]
-
     companion object {
         private val MALFORMED_FRAME_REASONS = setOf(
             "not_slv3",

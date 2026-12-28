@@ -8,7 +8,6 @@ import app.solstone.core.model.SourceState
 import app.solstone.core.pl.CatalogStagedReview
 import app.solstone.core.pl.isValidCatalogImportId
 import app.solstone.core.watch.courier.WatchCourierStrings
-import app.solstone.core.watch.courier.WatchSourcePageModel
 import app.solstone.observer.harness.SourceStatus
 
 /**

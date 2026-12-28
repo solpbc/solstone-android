@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 sol pbc
-package app.solstone.core.watch.courier
+package app.solstone.observer.formfactor.phone
 
 import app.solstone.core.i18n.PhoneText
 import java.util.Locale

@@ -10,7 +10,6 @@ import app.solstone.core.pl.CatalogDeviceSource
 import app.solstone.core.pl.CatalogStagedReview
 import app.solstone.core.pl.SourcesCatalog
 import app.solstone.core.watch.courier.WatchCourierStrings
-import app.solstone.core.watch.courier.WatchSourcePageModel
 import app.solstone.observer.harness.SourceStatus
 import app.solstone.observer.harness.SourceWish
 import kotlin.test.Test

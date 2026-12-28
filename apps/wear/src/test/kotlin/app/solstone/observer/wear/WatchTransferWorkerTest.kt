@@ -21,21 +21,17 @@ class WatchTransferWorkerTest {
         val bundle2 = StagedWatchBundle("b2", "sha2", 1L)
         val bundles = listOf(bundle1, bundle2)
 
-        // Cached node is dead / unreachable, active peer is peerA
         val reachableCapNodes = setOf("peerA")
         val connectedNodes = setOf("peerB")
-        val deadCachedNode = "deadNode"
 
         val plan = WatchTransferPlanner.plan(
             stagedBundles = bundles,
             reachableCapabilityNodes = reachableCapNodes,
             connectedNodes = connectedNodes,
-            cachedNodeId = deadCachedNode,
             batchCap = 1,
         )
 
         assertEquals(TransferPlanReason.READY, plan.reason)
-        // Must select from active union (peerA or peerB), NOT deadCachedNode
         assertTrue(plan.destinationNodeId in setOf("peerA", "peerB"))
         assertEquals(1, plan.bundlesToSend.size)
         assertEquals("b1", plan.bundlesToSend.first().bundleId)
@@ -49,7 +45,6 @@ class WatchTransferWorkerTest {
             stagedBundles = listOf(bundle1),
             reachableCapabilityNodes = emptySet(),
             connectedNodes = emptySet(),
-            cachedNodeId = "cachedOnly",
         )
 
         assertEquals(TransferPlanReason.UNREACHABLE, plan.reason)

@@ -14,8 +14,6 @@ class WatchBundleReceiptRuleTest {
         bundleId = "bundle-123",
         sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         sealGeneration = 1L,
-        sendSucceeded = false,
-        channelClosed = false,
     )
 
     private val matchingReceipt = WatchBundleReceipt(
@@ -26,18 +24,6 @@ class WatchBundleReceiptRuleTest {
         segmentId = "20261109/watch/100000_300",
         committedAt = 1000L,
     )
-
-    @Test
-    fun sendSuccessDoesNotDelete() {
-        val bundle = baseBundle.copy(sendSucceeded = true)
-        assertFalse(WatchBundleReceiptRule.mayDelete(bundle, null))
-    }
-
-    @Test
-    fun channelCloseDoesNotDelete() {
-        val bundle = baseBundle.copy(channelClosed = true)
-        assertFalse(WatchBundleReceiptRule.mayDelete(bundle, null))
-    }
 
     @Test
     fun missingReceiptKeepsBundle() {
@@ -75,13 +61,12 @@ class WatchBundleReceiptRuleTest {
 
     @Test
     fun redeliversWhenAcknowledgementIsLost() {
-        val bundle = baseBundle.copy(sendSucceeded = true)
-        assertTrue(WatchBundleReceiptRule.shouldRetainForRedelivery(bundle, null))
+        assertFalse(WatchBundleReceiptRule.mayDelete(baseBundle, null))
         val plan = WatchTransferPlanner.plan(
-            stagedBundles = listOf(bundle),
+            stagedBundles = listOf(baseBundle),
             reachableCapabilityNodes = setOf("node-1"),
             connectedNodes = setOf("node-1"),
         )
-        assertEquals(listOf(bundle), plan.bundlesToSend)
+        assertEquals(listOf(baseBundle), plan.bundlesToSend)
     }
 }

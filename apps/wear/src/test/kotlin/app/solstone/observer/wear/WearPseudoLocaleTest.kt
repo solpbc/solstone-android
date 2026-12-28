@@ -194,7 +194,6 @@ class WearPseudoLocaleTest {
         for ((i, f) in faceStates.withIndex()) {
             val m = WatchFacePresenter.present(f, copy) { "FixtureClock" }
             checkText("wear.face_presenter:$i:label", m.controlLabel)
-            checkText("wear.face_presenter:$i:hint", m.controlHint)
             checkText("wear.face_presenter:$i:pill", m.pill)
             checkText("wear.face_presenter:$i:header", m.header)
             checkText("wear.face_presenter:$i:headerSub", m.headerSub)

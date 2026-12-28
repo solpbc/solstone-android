@@ -13,7 +13,7 @@ import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
 import app.solstone.core.watch.courier.WatchCourierProtocol
-import app.solstone.core.watch.courier.WatchSourcePageModel
+import app.solstone.observer.formfactor.phone.WatchSourcePageModel
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
 import app.solstone.observer.phone.garmin.GarminDeviceStatus
 import app.solstone.observer.phone.garmin.GarminEnvironmentProbe

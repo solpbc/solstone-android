@@ -52,33 +52,23 @@ object WatchTransferPlanner {
         stagedBundles: List<StagedWatchBundle>,
         reachableCapabilityNodes: Set<String>,
         connectedNodes: Set<String>,
-        cachedNodeId: String? = null,
         batchCap: Int = WatchCourierProtocol.DEFAULT_BUNDLE_BATCH_CAP,
         nearbyNodeIds: Set<String> = emptySet(),
     ): WatchTransferPlan {
-        val eligibleBundles = stagedBundles.filter { WatchBundleReceiptRule.shouldRetainForRedelivery(it, null) }
-        if (eligibleBundles.isEmpty()) {
+        if (stagedBundles.isEmpty()) {
             return WatchTransferPlan(null, emptyList(), reschedule = false, reason = TransferPlanReason.NO_WORK)
         }
 
         // Peer set is the union of reachable capability nodes and connected nodes
         val activePeers = reachableCapabilityNodes union connectedNodes
-        if (activePeers.isEmpty()) {
-            return WatchTransferPlan(null, emptyList(), reschedule = false, reason = TransferPlanReason.UNREACHABLE)
-        }
+        val destination = peer(
+            connected = activePeers.map { DiscoveredCourierPeer(it, isNearby = it in nearbyNodeIds) },
+            capable = activePeers,
+        ) ?: return WatchTransferPlan(null, emptyList(), reschedule = false, reason = TransferPlanReason.UNREACHABLE)
 
-        // A cached node id absent from the peer set is not a destination; choose a reachable node
-        val destination = if (activePeers.any { it in nearbyNodeIds }) {
-            activePeers.filter { it in nearbyNodeIds }.sorted().first()
-        } else if (cachedNodeId != null && cachedNodeId in activePeers) {
-            cachedNodeId
-        } else {
-            activePeers.sorted().first()
-        }
-
-        val takeCount = minOf(eligibleBundles.size, batchCap)
-        val selected = eligibleBundles.take(takeCount)
-        val remaining = eligibleBundles.size > takeCount
+        val takeCount = minOf(stagedBundles.size, batchCap)
+        val selected = stagedBundles.take(takeCount)
+        val remaining = stagedBundles.size > takeCount
 
         return WatchTransferPlan(
             destinationNodeId = destination,

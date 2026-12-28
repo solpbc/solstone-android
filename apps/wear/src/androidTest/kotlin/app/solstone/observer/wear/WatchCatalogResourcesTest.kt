@@ -34,6 +34,13 @@ class WatchCatalogResourcesTest {
         }
     }
 
+    @Test fun sunZonePointsClasspathResourceLoadsOnAndroidRuntime() {
+        val denver = app.solstone.core.watch.courier.SunZonePointLookup.lookupLatLon("America/Denver")
+        assertNotNull("sun-zone-points.json must load from packaged APK classpath", denver)
+        assertEquals(39.74, denver!![0], 0.001)
+        assertEquals(-104.98, denver[1], 0.001)
+    }
+
     @Test fun traditionalChineseWithBareZhFallbackResolvesEnglishAndExplicitHansResolvesChinese() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         for (tagList in listOf(

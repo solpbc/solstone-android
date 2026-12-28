@@ -83,21 +83,9 @@ class WatchTransferPlannerTest {
             stagedBundles = listOf(sampleBundle),
             reachableCapabilityNodes = setOf("oldPhone", "newPhone"),
             connectedNodes = setOf("oldPhone", "newPhone"),
-            cachedNodeId = "oldPhone",
             nearbyNodeIds = setOf("newPhone"),
         )
         assertEquals("newPhone", plan.destinationNodeId)
-    }
-
-    @Test
-    fun invalidCachedNodeFallsBackToActivePeer() {
-        val plan = WatchTransferPlanner.plan(
-            stagedBundles = listOf(sampleBundle),
-            reachableCapabilityNodes = setOf("nodeReal"),
-            connectedNodes = emptySet(),
-            cachedNodeId = "nodeStaleGone",
-        )
-        assertEquals("nodeReal", plan.destinationNodeId)
     }
 
     @Test

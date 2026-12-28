@@ -8,35 +8,42 @@ import kotlin.math.roundToInt
 
 /**
  * Pure-JVM lookup mapping an IANA timezone ID to its static tzdb representative coordinate
- * `[lat100, lon100]` (hundredths of a degree) for the watch sun arc.
+ * for the watch sun arc (either decimal degrees `[lat, lon]` or hundredths of a degree
+ * `[lat100, lon100]`).
  *
  * Uses zero location APIs and zero permissions; consults only the bundled `sun-zone-points.json`
- * resource shared with the Wear OS watch app.
+ * classpath resource shared across watch and phone modules.
  */
 object SunZonePointLookup {
     private val entryPattern = Regex(""""([^"]+)"\s*:\s*\[\s*(-?[0-9]+(?:\.[0-9]+)?)\s*,\s*(-?[0-9]+(?:\.[0-9]+)?)\s*]""")
 
-    private val table: Map<String, IntArray> by lazy {
+    private val table: Map<String, DoubleArray> by lazy {
         val stream = SunZonePointLookup::class.java.getResourceAsStream("/sun-zone-points.json")
             ?: return@lazy emptyMap()
         val text = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val map = HashMap<String, IntArray>(512)
+        val map = HashMap<String, DoubleArray>(512)
         for (match in entryPattern.findAll(text)) {
             val zone = match.groupValues[1]
             val lat = match.groupValues[2].toDoubleOrNull() ?: continue
             val lon = match.groupValues[3].toDoubleOrNull() ?: continue
-            val lat100 = (lat * 100.0).roundToInt()
-            val lon100 = (lon * 100.0).roundToInt()
-            if (lat100 in -9000..9000 && lon100 in -18000..18000) {
-                map[zone] = intArrayOf(lat100, lon100)
+            if (lat in -90.0..90.0 && lon in -180.0..180.0) {
+                map[zone] = doubleArrayOf(lat, lon)
             }
         }
         map
     }
 
-    fun lookupLatLon100(zoneId: String?): IntArray? {
+    fun lookupLatLon(zoneId: String?): DoubleArray? {
         if (zoneId.isNullOrBlank()) return null
         return table[zoneId]?.copyOf()
+    }
+
+    fun lookupLatLon100(zoneId: String?): IntArray? {
+        val point = lookupLatLon(zoneId) ?: return null
+        val lat100 = (point[0] * 100.0).roundToInt()
+        val lon100 = (point[1] * 100.0).roundToInt()
+        if (lat100 !in -9000..9000 || lon100 !in -18000..18000) return null
+        return intArrayOf(lat100, lon100)
     }
 
     fun systemDefaultLatLon100(): IntArray? =

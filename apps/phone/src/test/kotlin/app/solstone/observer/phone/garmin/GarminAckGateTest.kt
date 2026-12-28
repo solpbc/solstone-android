@@ -96,8 +96,8 @@ class GarminAckGateTest {
         cancelled.coldAck?.completed = true
         assertTrue(db7.cancelled)
         assertTrue(cold7.completed)
-        assertNull(gate.currentDoorbell(dev))
-        assertNull(gate.currentColdAck(dev))
+        assertNull(gate.removeDoorbell(dev))
+        assertTrue(gate.takeAllColdAcks().isEmpty())
 
         // Lower doorbell 0 stays intact; a stale flushed cold ACK 7 is rejected without displacing it.
         val db0 = FakeDoorbell("db0")
@@ -109,10 +109,9 @@ class GarminAckGateTest {
 
         val staleCold = FakeCold("stale7")
         assertEquals(staleCold, gate.putColdAck(dev, 7L, staleCold))
-        assertNull(gate.currentColdAck(dev))
-        assertEquals(db0, gate.currentDoorbell(dev)?.payload)
+        assertTrue(gate.takeAllColdAcks().isEmpty())
 
-        // Ceiling -1 cancels doorbell 0 too.
+        // Ceiling -1 cancels doorbell 0 too (proving db0 stayed intact above).
         val cancelledZero = gate.applyAckCeiling(dev, -1L)
         assertEquals(db0, cancelledZero.doorbell)
         assertFalse(gate.shouldSendAck(dev, 0L))

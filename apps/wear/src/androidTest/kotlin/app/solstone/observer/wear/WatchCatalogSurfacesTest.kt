@@ -103,7 +103,6 @@ class WatchCatalogSurfacesTest {
             WatchFaceModel(
                 controlLabel = EnglishWatchCopy.text(WatchMessage.START),
                 controlStyle = WatchControlStyle.START,
-                controlHint = "",
                 pill = null,
                 header = EnglishWatchCopy.text(WatchMessage.READY),
                 headerSub = null,

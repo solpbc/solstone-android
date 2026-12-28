@@ -7,7 +7,7 @@ import android.content.Context
 import app.solstone.core.segment.wireKeys
 import app.solstone.core.watch.courier.CodecResult
 import app.solstone.core.watch.courier.CourierBundleHeader
-import app.solstone.core.watch.courier.CourierFilePayload
+import app.solstone.core.watch.courier.CourierFileSource
 import app.solstone.core.watch.courier.StagedWatchBundle
 import app.solstone.core.watch.courier.TimestampedAudioFrame
 import app.solstone.core.watch.courier.WatchBundleReceipt
@@ -16,20 +16,108 @@ import app.solstone.core.watch.courier.WatchCourierCodec
 import app.solstone.core.watch.courier.WatchCourierProtocol
 import app.solstone.platform.audio.AacAdtsRemuxer
 import app.solstone.platform.audio.AndroidAacAdtsRemuxer
-import java.io.ByteArrayOutputStream
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
-import java.util.concurrent.ConcurrentHashMap
-import java.time.ZoneOffset
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+internal data class AdtsScanResult(
+    val validFrameCount: Int,
+    val validByteCount: Long,
+    val exactFileMatch: Boolean,
+)
+
+/**
+ * Streams [file] through a fixed 16 KiB sliding buffer to count valid ADTS frames and, when
+ * [output] is supplied, writes only the valid frames to [output].
+ */
+internal fun scanAdtsFrames(file: File, output: OutputStream? = null): AdtsScanResult {
+    val fileLength = file.length()
+    if (!file.isFile || fileLength < 7L) {
+        return AdtsScanResult(validFrameCount = 0, validByteCount = 0L, exactFileMatch = false)
+    }
+    val buffer = ByteArray(16 * 1024)
+    var pos = 0
+    var len = 0
+    var eof = false
+    var validFrames = 0
+    var validBytes = 0L
+    var totalBytesRead = 0L
+    var skippedAny = false
+
+    FileInputStream(file).use { fis ->
+        fun ensure(needed: Int): Boolean {
+            if (len - pos >= needed) return true
+            if (eof) return false
+            val remaining = len - pos
+            if (pos > 0) {
+                if (remaining > 0) System.arraycopy(buffer, pos, buffer, 0, remaining)
+                pos = 0
+                len = remaining
+            }
+            while (len < needed) {
+                val read = fis.read(buffer, len, buffer.size - len)
+                if (read == -1) {
+                    eof = true
+                    break
+                }
+                len += read
+                totalBytesRead += read
+            }
+            return (len - pos) >= needed
+        }
+
+        while (ensure(7)) {
+            val b0 = buffer[pos].toInt() and 0xFF
+            val b1 = buffer[pos + 1].toInt() and 0xFF
+            if (b0 != 0xFF || (b1 and 0xF0) != 0xF0) {
+                pos++
+                skippedAny = true
+                continue
+            }
+            val b3 = buffer[pos + 3].toInt() and 0xFF
+            val b4 = buffer[pos + 4].toInt() and 0xFF
+            val b5 = buffer[pos + 5].toInt() and 0xFF
+            val frameLength = ((b3 and 0x03) shl 11) or (b4 shl 3) or ((b5 and 0xE0) ushr 5)
+            if (frameLength < 7 || frameLength > 8192) {
+                pos++
+                skippedAny = true
+                continue
+            }
+            if (!ensure(frameLength)) {
+                // Truncated trailing bytes: stop and discard the incomplete frame.
+                skippedAny = true
+                break
+            }
+            output?.write(buffer, pos, frameLength)
+            pos += frameLength
+            validFrames++
+            validBytes += frameLength
+        }
+        if (len - pos > 0 || (!eof && ensure(1))) {
+            skippedAny = true
+        }
+    }
+    return AdtsScanResult(
+        validFrameCount = validFrames,
+        validByteCount = validBytes,
+        exactFileMatch = validFrames > 0 && !skippedAny && validBytes == totalBytesRead && validBytes == fileLength,
+    )
+}
 
 class WatchSpoolStore internal constructor(
     private val spoolDir: File,
@@ -37,7 +125,8 @@ class WatchSpoolStore internal constructor(
     val processGeneration: String = PROCESS_GENERATION,
     private val openFrameStream: (File) -> FileOutputStream = { FileOutputStream(it, true) },
     private val syncOpenFrameStream: (FileOutputStream) -> Unit = { it.fd.sync() },
-    private val decodeStagedBundle: (File) -> StagedWatchBundle? = ::decodeStagedBundleFromDisk,
+    private val openBundleStream: (File) -> InputStream = ::defaultOpenBundleStream,
+    decodeStagedBundle: ((File) -> StagedWatchBundle?)? = null,
 ) {
     constructor(
         spoolDir: File,
@@ -49,11 +138,16 @@ class WatchSpoolStore internal constructor(
         processGeneration = processGeneration,
         openFrameStream = { FileOutputStream(it, true) },
         syncOpenFrameStream = { it.fd.sync() },
-        decodeStagedBundle = ::decodeStagedBundleFromDisk,
+        openBundleStream = ::defaultOpenBundleStream,
+        decodeStagedBundle = null,
     )
+
+    private val decodeStagedBundleFn: (File) -> StagedWatchBundle? =
+        decodeStagedBundle ?: { file -> (readSavedBundle(file) as? SavedBundle.Ready)?.staged }
 
     companion object {
         val PROCESS_GENERATION: String = UUID.randomUUID().toString()
+        private const val STREAM_BUFFER_SIZE = 8192
         private val BUNDLE_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
         private val META_SESSION_ID = Regex(""""sessionId":\s*"([^"]+)"""")
         private val META_OWNER_GEN = Regex(""""ownerGeneration":\s*"([^"]+)"""")
@@ -61,6 +155,9 @@ class WatchSpoolStore internal constructor(
         private val META_FIRST_EPOCH = Regex(""""firstFrameEpochMs":\s*(\d+)""")
         private val META_ZONE_ID = Regex(""""zoneId":\s*"([^"]+)"""")
         private val META_UTC_OFFSET = Regex(""""utcOffsetSeconds":\s*(-?\d+)""")
+
+        private fun defaultOpenBundleStream(file: File): InputStream =
+            BufferedInputStream(FileInputStream(file), STREAM_BUFFER_SIZE)
 
         private data class BundleFileStamp(
             val size: Long,
@@ -95,26 +192,32 @@ class WatchSpoolStore internal constructor(
 
         internal fun decodeStagedBundleFromDisk(bundleFile: File): StagedWatchBundle? {
             if (!bundleFile.exists()) return null
-            return (readSavedBundle(bundleFile) as? SavedBundle.Ready)?.staged
+            return (readSavedBundle(bundleFile, ::defaultOpenBundleStream) as? SavedBundle.Ready)?.staged
         }
 
-        private fun readSavedBundle(bundleFile: File): SavedBundle = try {
-            when (val decoded = WatchCourierCodec.decodeBundle(bundleFile.readBytes().inputStream())) {
-                is CodecResult.Success -> {
-                    val header = decoded.value.header
-                    SavedBundle.Ready(
-                        StagedWatchBundle(
-                            bundleId = header.bundleId,
-                            sha256 = decoded.value.bundleSha256,
-                            sealGeneration = header.sealGeneration,
-                        ),
-                    )
+        private fun readSavedBundle(
+            bundleFile: File,
+            openStream: (File) -> InputStream,
+        ): SavedBundle = try {
+            openStream(bundleFile).use { stream ->
+                when (val verified = WatchCourierCodec.verifyBundle(stream)) {
+                    is CodecResult.Success -> {
+                        val header = verified.value.header
+                        SavedBundle.Ready(
+                            StagedWatchBundle(
+                                bundleId = header.bundleId,
+                                sha256 = verified.value.bundleSha256,
+                                sealGeneration = header.sealGeneration,
+                            ),
+                        )
+                    }
+                    is CodecResult.VersionMismatch -> SavedBundle.OtherVersion
+                    is CodecResult.Malformed -> SavedBundle.Damaged
                 }
-                is CodecResult.VersionMismatch -> SavedBundle.OtherVersion
-                // Running out of memory says nothing about the file.
-                is CodecResult.Malformed -> if (decoded.cause is Error) SavedBundle.Unread else SavedBundle.Damaged
             }
-        } catch (_: Exception) {
+        } catch (_: IOException) {
+            SavedBundle.Unread
+        } catch (_: SecurityException) {
             SavedBundle.Unread
         } catch (_: OutOfMemoryError) {
             SavedBundle.Unread
@@ -126,6 +229,12 @@ class WatchSpoolStore internal constructor(
         data object Damaged : SavedBundle
         data object OtherVersion : SavedBundle
         data object Unread : SavedBundle
+    }
+
+    internal sealed interface SealFromRawResult {
+        data class Sealed(val bundleFile: File) : SealFromRawResult
+        data object NoValidAudio : SealFromRawResult
+        data object RemuxFailed : SealFromRawResult
     }
 
     /** A sealed bundle that did not read back. The session's raw audio is still on the watch. */
@@ -149,6 +258,9 @@ class WatchSpoolStore internal constructor(
         spoolDir.mkdirs()
     }
 
+    private fun readSavedBundle(bundleFile: File): SavedBundle =
+        Companion.readSavedBundle(bundleFile, openBundleStream)
+
     data class SessionMeta(
         val sessionId: String,
         val ownerGeneration: String,
@@ -157,6 +269,9 @@ class WatchSpoolStore internal constructor(
         val zoneId: String,
         val utcOffsetSeconds: Int?,
     )
+
+    internal fun rawFramesFile(sessionId: String): File =
+        File(File(sessionsDir, sessionId), "raw_frames.adts")
 
     fun readLiveSessionId(): String? {
         return synchronized(shared.lock) {
@@ -314,7 +429,95 @@ class WatchSpoolStore internal constructor(
         }
     }
 
+    /**
+     * Remuxes a closed session's [rawFramesFile] directly (or via a streamed trimmed copy if
+     * trailing/corrupt bytes exist) and streams the resulting `SOLW` v1 bundle into durable spool
+     * storage without buffering the full recording in memory.
+     */
+    internal fun remuxAndSealSession(
+        sessionId: String,
+        rawFramesFile: File,
+        header: CourierBundleHeader,
+        remuxer: AacAdtsRemuxer,
+        stagingDir: File,
+        extraFiles: List<CourierFileSource> = emptyList(),
+        precomputedScan: AdtsScanResult? = null,
+    ): SealFromRawResult {
+        val scan = precomputedScan ?: scanAdtsFrames(rawFramesFile)
+        if (scan.validFrameCount == 0) {
+            return SealFromRawResult.NoValidAudio
+        }
+
+        val workDir = File(stagingDir, "${sessionId}_${UUID.randomUUID()}")
+        if (!workDir.mkdirs() && !workDir.isDirectory) {
+            throw IOException("Could not create staging directory: $workDir")
+        }
+        try {
+            val adtsInput = if (scan.exactFileMatch) {
+                rawFramesFile
+            } else {
+                val trimmed = File(workDir, "trimmed.adts")
+                FileOutputStream(trimmed).use { fos ->
+                    val bos = BufferedOutputStream(fos, STREAM_BUFFER_SIZE)
+                    val copied = scanAdtsFrames(rawFramesFile, bos)
+                    bos.flush()
+                    fos.fd.sync()
+                    if (copied.validFrameCount == 0) {
+                        return SealFromRawResult.NoValidAudio
+                    }
+                }
+                trimmed
+            }
+
+            val tempM4a = File(workDir, "remux.m4a")
+            val remuxSuccess = try {
+                remuxer.remux(adtsInput, tempM4a)
+                tempM4a.isFile && tempM4a.length() > 0L
+            } catch (_: Exception) {
+                false
+            }
+            if (!remuxSuccess) {
+                return SealFromRawResult.RemuxFailed
+            }
+
+            val audioDigest = WatchCourierCodec.sha256File(tempM4a)
+            val sources = buildList {
+                add(
+                    CourierFileSource(
+                        name = WatchCourierProtocol.FILE_NAME_AUDIO,
+                        mediaType = WatchCourierProtocol.MEDIA_TYPE_AUDIO,
+                        sha256 = audioDigest.sha256,
+                        byteSize = audioDigest.byteSize,
+                        openInput = { BufferedInputStream(FileInputStream(tempM4a), STREAM_BUFFER_SIZE) },
+                    ),
+                )
+                addAll(extraFiles)
+            }
+
+            val sealed = sealSessionBundle(sessionId) { output ->
+                WatchCourierCodec.encodeBundleStreaming(header, sources, output)
+            }
+            return SealFromRawResult.Sealed(sealed)
+        } finally {
+            workDir.deleteRecursively()
+        }
+    }
+
+    private fun sweepOrphanedRecoveryStaging() {
+        val recoveryStaging = File(spoolDir, "recovery_staging")
+        if (!recoveryStaging.isDirectory) return
+        val orphans = synchronized(shared.lock) {
+            recoveryStaging.listFiles().orEmpty().filter { entry ->
+                entry.name.substringBeforeLast('_', missingDelimiterValue = "") !in shared.recovering
+            }
+        }
+        for (orphan in orphans) {
+            orphan.deleteRecursively()
+        }
+    }
+
     fun recoverAbandonedSessions() {
+        sweepOrphanedRecoveryStaging()
         if (!sessionsDir.exists()) return
 
         val candidateDirs = synchronized(shared.lock) { sessionsDir.listFiles { f -> f.isDirectory && !f.name.startsWith(".") } } ?: return
@@ -348,10 +551,10 @@ class WatchSpoolStore internal constructor(
 
                 val meta = readSessionMeta(recoveringDir)
                 val framesFile = File(recoveringDir, "raw_frames.adts")
-                val validFrames = parseValidAdtsFrames(framesFile)
+                val scan = scanAdtsFrames(framesFile)
 
                 processLossDetected = true
-                if (validFrames.isEmpty()) {
+                if (scan.validFrameCount == 0) {
                     recordFailure(sessionId, "process_loss")
                     continue
                 }
@@ -359,13 +562,12 @@ class WatchSpoolStore internal constructor(
                 val offset = meta.utcOffsetSeconds ?: throw IOException("Missing recording offset")
                 val originalZone = meta.zoneId
                 ZoneId.of(originalZone)
-                val endEpoch = firstEpoch + validFrames.size * 64L
+                val endEpoch = firstEpoch + scan.validFrameCount * 64L
                 val keys = wireKeys(firstEpoch, endEpoch, ZoneOffset.ofTotalSeconds(offset))
 
-                val bundleId = sessionId
                 val header = CourierBundleHeader(
                     protocolVersion = WatchCourierProtocol.PROTOCOL_VERSION,
-                    bundleId = bundleId,
+                    bundleId = sessionId,
                     day = keys.day,
                     segment = keys.segment,
                     startEpochMs = firstEpoch,
@@ -375,52 +577,25 @@ class WatchSpoolStore internal constructor(
                     sealGeneration = 1L,
                 )
 
-                val rawAudioBytes = ByteArrayOutputStream().apply {
-                    for (f in validFrames) {
-                        write(f)
-                    }
-                }.toByteArray()
-
-                var remuxSuccess = false
-                var audioBytes = rawAudioBytes
-                if (remuxer != null) {
-                    val stagingDir = File(spoolDir, "recovery_staging").apply { mkdirs() }
-                    val tempAdts = File(stagingDir, "recovery_$bundleId.adts")
-                    val tempM4a = File(stagingDir, "recovery_$bundleId.m4a")
-                    try {
-                        FileOutputStream(tempAdts).use { fos ->
-                            fos.write(rawAudioBytes)
-                            fos.fd.sync()
-                        }
-                        remuxer.remux(tempAdts, tempM4a)
-                        if (tempM4a.exists() && tempM4a.length() > 0) {
-                            audioBytes = tempM4a.readBytes()
-                            remuxSuccess = true
-                        }
-                    } catch (_: Exception) {
-                        remuxSuccess = false
-                    } finally {
-                        tempAdts.delete()
-                        tempM4a.delete()
-                        stagingDir.delete()
-                    }
+                val activeRemuxer = remuxer
+                if (activeRemuxer == null) {
+                    recordFailure(sessionId, "remux_failed")
+                    continue
                 }
 
-                if (remuxSuccess) {
-                    val files = listOf(
-                        CourierFilePayload(
-                            name = WatchCourierProtocol.FILE_NAME_AUDIO,
-                            mediaType = WatchCourierProtocol.MEDIA_TYPE_AUDIO,
-                            sha256 = WatchCourierCodec.sha256Hex(audioBytes),
-                            byteSize = audioBytes.size.toLong(),
-                            bytes = audioBytes,
-                        ),
+                when (
+                    remuxAndSealSession(
+                        sessionId = sessionId,
+                        rawFramesFile = framesFile,
+                        header = header,
+                        remuxer = activeRemuxer,
+                        stagingDir = File(spoolDir, "recovery_staging"),
+                        precomputedScan = scan,
                     )
-                    val baos = ByteArrayOutputStream()
-                    WatchCourierCodec.encodeBundle(header, files, baos)
-                    sealSessionBundle(bundleId, baos.toByteArray())
-                } else {
-                    recordFailure(sessionId, "remux_failed")
+                ) {
+                    is SealFromRawResult.Sealed -> Unit
+                    SealFromRawResult.NoValidAudio -> recordFailure(sessionId, "process_loss")
+                    SealFromRawResult.RemuxFailed -> recordFailure(sessionId, "remux_failed")
                 }
             } catch (_: Exception) {
                 processLossDetected = true
@@ -431,13 +606,33 @@ class WatchSpoolStore internal constructor(
         }
     }
 
-    private fun atomicWrite(target: File, bytes: ByteArray) {
+    private fun stageTempFile(target: File, write: (OutputStream) -> Unit): File {
         target.parentFile?.mkdirs()
         val temp = File(target.parentFile, ".${target.name}.${UUID.randomUUID()}.tmp")
+        var staged = false
         try {
-            FileOutputStream(temp).use { output -> output.write(bytes); output.fd.sync() }
-            if (!temp.renameTo(target)) throw IOException("Atomic publication failed")
-            syncDirectory(target.parentFile!!)
+            FileOutputStream(temp).use { fos ->
+                val bos = BufferedOutputStream(fos, STREAM_BUFFER_SIZE)
+                write(bos)
+                bos.flush()
+                fos.fd.sync()
+            }
+            staged = true
+            return temp
+        } finally {
+            if (!staged) temp.delete()
+        }
+    }
+
+    private fun commitStagedFileLocked(temp: File, target: File) {
+        if (!temp.renameTo(target)) throw IOException("Atomic publication failed")
+        syncDirectory(target.parentFile!!)
+    }
+
+    private fun atomicWrite(target: File, bytes: ByteArray) {
+        val temp = stageTempFile(target) { it.write(bytes) }
+        try {
+            commitStagedFileLocked(temp, target)
         } finally {
             temp.delete()
         }
@@ -477,36 +672,6 @@ class WatchSpoolStore internal constructor(
         }
     }
 
-    private fun parseValidAdtsFrames(file: File): List<ByteArray> {
-        if (!file.exists() || file.length() < 7) return emptyList()
-        val bytes = file.readBytes()
-        val frames = mutableListOf<ByteArray>()
-        var offset = 0
-        while (offset + 7 <= bytes.size) {
-            val b0 = bytes[offset].toInt() and 0xFF
-            val b1 = bytes[offset + 1].toInt() and 0xFF
-            if (b0 != 0xFF || (b1 and 0xF0) != 0xF0) {
-                offset++
-                continue
-            }
-            val b3 = bytes[offset + 3].toInt() and 0xFF
-            val b4 = bytes[offset + 4].toInt() and 0xFF
-            val b5 = bytes[offset + 5].toInt() and 0xFF
-            val frameLength = ((b3 and 0x03) shl 11) or (b4 shl 3) or ((b5 and 0xE0) ushr 5)
-            if (frameLength < 7 || frameLength > 8192) {
-                offset++
-                continue
-            }
-            if (offset + frameLength > bytes.size) {
-                // Truncated trailing bytes: stop and discard truncated frame
-                break
-            }
-            frames.add(bytes.copyOfRange(offset, offset + frameLength))
-            offset += frameLength
-        }
-        return frames
-    }
-
     fun listLostMarkers(): List<File> =
         spoolDir.listFiles { f -> f.isFile && f.name.startsWith("loss_") && f.name.endsWith(".marker") }
             ?.sortedBy { it.lastModified() }
@@ -531,25 +696,49 @@ class WatchSpoolStore internal constructor(
 
     data class HeldSummary(val bundles: Int, val lostMarker: Boolean)
 
-    fun storeBundle(bundleId: String, bundleBytes: ByteArray): File = synchronized(shared.lock) {
+    fun storeBundle(bundleId: String, write: (OutputStream) -> Unit): File {
         require(bundleId.matches(BUNDLE_ID_PATTERN))
         val target = File(spoolDir, "bundle_$bundleId.bin")
-        atomicWrite(target, bundleBytes)
-        shared.stagedBundleCache.remove(canonicalCacheKey(target))
-        target
+        val temp = stageTempFile(target, write)
+        return try {
+            synchronized(shared.lock) {
+                commitStagedFileLocked(temp, target)
+                shared.stagedBundleCache.remove(canonicalCacheKey(target))
+                target
+            }
+        } finally {
+            temp.delete()
+        }
     }
 
+    fun storeBundle(bundleId: String, bundleBytes: ByteArray): File =
+        storeBundle(bundleId) { it.write(bundleBytes) }
+
     /** Reads the bundle back before letting go of the raw audio it was made from. */
-    fun sealSessionBundle(sessionId: String, bundleBytes: ByteArray): File = synchronized(shared.lock) {
-        val target = storeBundle(sessionId, bundleBytes)
-        if (getStagedBundle(target)?.bundleId != sessionId) {
-            target.delete()
-            syncDirectory(spoolDir)
-            throw UnreadableSealException()
+    fun sealSessionBundle(sessionId: String, write: (OutputStream) -> Unit): File {
+        require(sessionId.matches(BUNDLE_ID_PATTERN))
+        val target = File(spoolDir, "bundle_$sessionId.bin")
+        val temp = stageTempFile(target, write)
+        return try {
+            synchronized(shared.lock) {
+                commitStagedFileLocked(temp, target)
+                shared.stagedBundleCache.remove(canonicalCacheKey(target))
+                if (getStagedBundle(target)?.bundleId != sessionId) {
+                    target.delete()
+                    shared.stagedBundleCache.remove(canonicalCacheKey(target))
+                    syncDirectory(spoolDir)
+                    throw UnreadableSealException()
+                }
+                if (!retireSession(sessionId)) throw IOException("Captured session is still active")
+                target
+            }
+        } finally {
+            temp.delete()
         }
-        if (!retireSession(sessionId)) throw IOException("Captured session is still active")
-        target
     }
+
+    fun sealSessionBundle(sessionId: String, bundleBytes: ByteArray): File =
+        sealSessionBundle(sessionId) { it.write(bundleBytes) }
 
     fun recordFailure(sessionId: String, reason: String) = synchronized(shared.lock) {
         atomicWrite(File(spoolDir, "loss_$sessionId.marker"), (reason + "\n").toByteArray())
@@ -606,7 +795,7 @@ class WatchSpoolStore internal constructor(
                 }
             }
         }
-        val decoded = decodeStagedBundle(bundleFile)
+        val decoded = decodeStagedBundleFn(bundleFile)
         if (decoded == null) {
             synchronized(shared.lock) { shared.stagedBundleCache.remove(cacheKey) }
             return null
@@ -679,7 +868,7 @@ class WatchSpoolStore internal constructor(
                     }
                     staged
                 } else {
-                    decodeStagedBundle(bundleFile) ?: return@synchronized -1
+                    decodeStagedBundleFn(bundleFile) ?: return@synchronized -1
                 }
                 if (verified.bundleId in shared.recovering) return@synchronized -1
                 if (WatchBundleReceiptRule.mayDelete(verified, receipt) && retireSession(verified.bundleId)) {

@@ -76,7 +76,7 @@ class WearMainActivity : ComponentActivity() {
         statusStore = WatchCaptureStatusStore(noBackupFilesDir)
         val prior = runCatching { statusStore.read() }.getOrNull()
         if (!WearCaptureForegroundService.isRunning && prior != null && prior.state != WatchSessionState.ENDED) {
-            val reason = if (has(Manifest.permission.RECORD_AUDIO)) WindowPumpStopReason.PROCESS_LOSS else WindowPumpStopReason.PERMISSION_FAILURE
+            val reason = if (has(Manifest.permission.RECORD_AUDIO)) WatchSessionEndReason.PROCESS_LOSS else WatchSessionEndReason.PERMISSION_FAILURE
             runCatching { statusStore.write(WatchSessionState.ENDED, reason, prior.startedAt) }
         }
         face = WatchFaceLayout(this) { primaryAction() }
@@ -152,7 +152,7 @@ class WearMainActivity : ComponentActivity() {
         when (requestCode) {
             GlowCurtain.PERMISSION -> curtain.permissionResult()
             101 -> if (has(Manifest.permission.RECORD_AUDIO)) requestOptionalLocation() else {
-                runCatching { statusStore.write(WatchSessionState.ENDED, WindowPumpStopReason.PERMISSION_FAILURE, null) }
+                runCatching { statusStore.write(WatchSessionState.ENDED, WatchSessionEndReason.PERMISSION_FAILURE, null) }
                 render()
             }
             102 -> requestOptionalNotification()
@@ -166,10 +166,10 @@ class WearMainActivity : ComponentActivity() {
             startForegroundService(Intent(this, WearCaptureForegroundService::class.java).setAction(WearCaptureForegroundService.ACTION_START))
         } catch (_: SecurityException) {
             pendingStartUntil = 0L
-            runCatching { statusStore.write(WatchSessionState.ENDED, WindowPumpStopReason.PERMISSION_FAILURE, null) }
+            runCatching { statusStore.write(WatchSessionState.ENDED, WatchSessionEndReason.PERMISSION_FAILURE, null) }
         } catch (_: Exception) {
             pendingStartUntil = 0L
-            runCatching { statusStore.write(WatchSessionState.ENDED, WindowPumpStopReason.SENSOR_FAILURE, null) }
+            runCatching { statusStore.write(WatchSessionState.ENDED, WatchSessionEndReason.SENSOR_FAILURE, null) }
         }
         if (!ambient) {
             handler.removeCallbacks(tick)
@@ -186,7 +186,7 @@ class WearMainActivity : ComponentActivity() {
         }
         if (pendingStartUntil > SystemClock.elapsedRealtime()) return WatchSessionReduction(WatchSessionState.STARTING)
         val saved = runCatching { statusStore.read() }.getOrNull()
-        val reason = saved?.reason ?: if (saved != null && saved.state != WatchSessionState.ENDED) WindowPumpStopReason.PROCESS_LOSS else null
+        val reason = saved?.reason ?: if (saved != null && saved.state != WatchSessionState.ENDED) WatchSessionEndReason.PROCESS_LOSS else null
         return WatchSessionReducer.reduce(WatchRecorderSnapshot(terminalReason = reason))
     }
 

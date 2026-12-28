@@ -40,7 +40,6 @@ import app.solstone.core.spool.GapConversionState
 import app.solstone.core.spool.GapNoticeRow
 import app.solstone.core.spool.formatGapTechnicalDetails
 import app.solstone.core.spool.formatGapTechnicalRow
-import app.solstone.core.watch.courier.WatchSourcePageModel
 import app.solstone.observer.formfactor.shared.pairLinkDispatchText
 import app.solstone.observer.formfactor.shared.pairStatusText
 import app.solstone.observer.harness.ConnectivityFailure

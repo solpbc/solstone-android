@@ -5,7 +5,7 @@ package app.solstone.observer.wear
 import android.content.Context
 import android.graphics.*
 import android.view.View
-import org.json.JSONObject
+import app.solstone.core.watch.courier.SunZonePointLookup
 import java.time.*
 import kotlin.math.*
 
@@ -16,7 +16,6 @@ class SunArcView(context: Context) : View(context) {
     var lowBitAmbient = false
     var burnInProtection = false
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val zones by lazy { JSONObject(context.assets.open("sun-zone-points.json").bufferedReader().use { it.readText() }) }
     private var scene: SkyScene? = null
     private val minuteTick = object : Runnable {
         override fun run() { invalidate(); scheduleMinuteTick() }
@@ -56,8 +55,8 @@ class SunArcView(context: Context) : View(context) {
         } else {
             val current = scene?.takeIf { it.w == w && it.h == h } ?: SkyScene(w, h).also { scene = it }
             val now = ZonedDateTime.now()
-            val coordinates = zones.optJSONArray(now.zone.id)
-            val pair = if (coordinates != null) SunMath.solarPair(now, coordinates.getDouble(0), coordinates.getDouble(1)) else Pair(390.0,1170.0)
+            val coordinates = SunZonePointLookup.lookupLatLon(now.zone.id)
+            val pair = if (coordinates != null) SunMath.solarPair(now, coordinates[0], coordinates[1]) else Pair(390.0,1170.0)
             val frame = SunMath.frame(now.hour * 60.0 + now.minute, pair.first, pair.second)
             val p = current.point(frame.t.coerceIn(0.0,1.0))
             if (frame.night < 1 && frame.t > -.02 && frame.t < 1.02) glow(canvas,p,current.radius * PHI,.22 * frame.envelope * (1-frame.night),0xffffcc33.toInt())

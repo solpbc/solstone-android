@@ -1,3 +1,5 @@
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -119,3 +121,36 @@ val buildSmile = tasks.register<Exec>("buildSmile") {
 android.sourceSets.getByName("main").jniLibs.srcDir(files(smileJni).builtBy(buildSmile))
 // A source directory alone does not order the native build before the merge on a clean tree.
 tasks.named("preBuild") { dependsOn(buildSmile) }
+
+tasks.register("checkSunZonePointsPackaging") {
+    group = "verification"
+    description = "Verifies sun-zone-points.json is packaged from :core:watch-courier classpath resources " +
+        "and not duplicated in assets in both debug and release Wear APKs."
+    dependsOn("assembleDebug", "assembleRelease")
+    doLast {
+        val sourceBytes = rootProject.file("core/watch-courier/src/main/resources/sun-zone-points.json").readBytes()
+        val debugApk = layout.buildDirectory.file("outputs/apk/debug/wear-debug.apk").get().asFile
+        if (!debugApk.isFile) {
+            throw GradleException("wear-debug.apk not found at ${debugApk.absolutePath}")
+        }
+        val releaseApks = layout.buildDirectory.dir("outputs/apk/release").get().asFile
+            .listFiles { file -> file.isFile && file.extension == "apk" }
+            .orEmpty()
+        if (releaseApks.isEmpty()) {
+            throw GradleException("release APK missing from sun-zone-points.json packaging check")
+        }
+        (listOf(debugApk) + releaseApks).forEach { apk ->
+            ZipFile(apk).use { zip ->
+                val resourceEntry = zip.getEntry("sun-zone-points.json")
+                    ?: throw GradleException("sun-zone-points.json classpath resource missing from ${apk.name}")
+                val actualBytes = zip.getInputStream(resourceEntry).use { it.readBytes() }
+                if (!actualBytes.contentEquals(sourceBytes)) {
+                    throw GradleException("sun-zone-points.json bytes differ from canonical resource in ${apk.name}")
+                }
+                if (zip.getEntry("assets/sun-zone-points.json") != null) {
+                    throw GradleException("duplicate assets/sun-zone-points.json found in ${apk.name}")
+                }
+            }
+        }
+    }
+}

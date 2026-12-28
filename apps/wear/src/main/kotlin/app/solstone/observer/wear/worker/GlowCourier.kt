@@ -98,7 +98,6 @@ internal object GlowCourier {
                 generation++
                 onChange?.invoke()
             }
-            WearTaskPolicy.await { Wearable.getMessageClient(context).sendMessage(channel.nodeId, WatchGlow.ACK, digest) }
         }
     }
 

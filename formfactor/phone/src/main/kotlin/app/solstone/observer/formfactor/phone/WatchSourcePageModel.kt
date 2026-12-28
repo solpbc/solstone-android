@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 sol pbc
-package app.solstone.core.watch.courier
+package app.solstone.observer.formfactor.phone
 
 import app.solstone.core.i18n.PhoneText
 import app.solstone.core.i18n.phoneText
@@ -14,7 +14,6 @@ import java.time.format.FormatStyle
 data class WatchSourcePageModel(
     val startOnWatchInstruction: String = phoneText("android.phone.watch.start"),
     val firstReceiptEpochMs: Long? = null,
-    val journalConfirmedEpochMs: Long? = null,
     val lastContactDisplayText: String = phoneText("android.wear.not.yet"),
     /** The tile's short form of the same time, or null when the watch has never checked in. */
     val lastContactShortText: String? = null,

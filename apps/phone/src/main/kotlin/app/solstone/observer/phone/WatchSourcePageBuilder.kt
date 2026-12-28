@@ -5,7 +5,7 @@ package app.solstone.observer.phone
 
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.watch.courier.WatchCourierProtocol
-import app.solstone.core.watch.courier.WatchSourcePageModel
+import app.solstone.observer.formfactor.phone.WatchSourcePageModel
 import app.solstone.observer.phone.wear.PhoneWatchContactStore
 
 internal fun pollWatchSourcePage(

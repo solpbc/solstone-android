@@ -59,7 +59,7 @@ class WearCaptureForegroundService : Service() {
                     try {
                         it.beginRecorder()
                     } catch (_: Exception) {
-                        it.finish(WindowPumpStopReason.SENSOR_FAILURE)
+                        it.finish(WatchSessionEndReason.SENSOR_FAILURE)
                     }
                 }
             }
@@ -80,7 +80,7 @@ class WearCaptureForegroundService : Service() {
         override fun run() {
             if (!isRunning || ending) return
             if (ContextCompat.checkSelfPermission(this@WearCaptureForegroundService, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                finish(WindowPumpStopReason.PERMISSION_FAILURE)
+                finish(WatchSessionEndReason.PERMISSION_FAILURE)
                 return
             }
             publish()
@@ -116,7 +116,7 @@ class WearCaptureForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> finish(WindowPumpStopReason.OWNER_STOP)
+            ACTION_STOP -> finish(WatchSessionEndReason.OWNER_STOP)
             ACTION_START -> if (!isRunning) { if (!inGlow) startCapture() else stopSelf() }
             else -> if (!isRunning) stopSelf()
         }
@@ -147,9 +147,9 @@ class WearCaptureForegroundService : Service() {
             notifyStateChanged()
             beginRecorder()
         } catch (_: SecurityException) {
-            finish(WindowPumpStopReason.PERMISSION_FAILURE)
+            finish(WatchSessionEndReason.PERMISSION_FAILURE)
         } catch (_: Exception) {
-            finish(if (filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES) WindowPumpStopReason.STORAGE_FULL else WindowPumpStopReason.SENSOR_FAILURE)
+            finish(if (filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES) WatchSessionEndReason.STORAGE_FULL else WatchSessionEndReason.SENSOR_FAILURE)
         }
     }
 
@@ -166,14 +166,14 @@ class WearCaptureForegroundService : Service() {
         recorderSnapshot = recorder?.snapshot() ?: recorderSnapshot
         val reduction = WatchSessionReducer.reduce(recorderSnapshot, freeSpaceBytes = filesDir.usableSpace, nowElapsedMs = SystemClock.elapsedRealtime())
         if (reduction.state == WatchSessionState.ENDED) {
-            finish(recorderSnapshot.terminalReason ?: WindowPumpStopReason.STORAGE_FULL)
+            finish(recorderSnapshot.terminalReason ?: WatchSessionEndReason.STORAGE_FULL)
             return
         }
         if (previousState != reduction.state) {
             try {
                 statusStore.write(reduction.state, null, recorderSnapshot.startedAtEpochMs)
             } catch (_: Exception) {
-                finish(WindowPumpStopReason.STORAGE_FULL)
+                finish(WatchSessionEndReason.STORAGE_FULL)
                 return
             }
             previousState = reduction.state
@@ -182,7 +182,7 @@ class WearCaptureForegroundService : Service() {
         }
     }
 
-    private fun finish(reason: WindowPumpStopReason) {
+    private fun finish(reason: WatchSessionEndReason) {
         if (ending) return
         ending = true
         if (active === this) active = null
@@ -202,7 +202,7 @@ class WearCaptureForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        if (!ending && isRunning) finish(WindowPumpStopReason.PROCESS_LOSS)
+        if (!ending && isRunning) finish(WatchSessionEndReason.PROCESS_LOSS)
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }

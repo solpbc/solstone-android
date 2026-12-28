@@ -6,9 +6,8 @@ package app.solstone.observer.phone.wear
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class PhoneWatchContactStoreTest {
     @Test
@@ -29,17 +28,13 @@ class PhoneWatchContactStoreTest {
         val dir = Files.createTempDirectory("watch-contact-test").toFile()
         val store = PhoneWatchContactStore(dir)
 
-        assertFalse(store.hasContact())
-        assertNull(store.lastContactEpochMs())
+        assertNull(store.read())
 
         val now = 1762682400000L
         store.recordContact(now)
 
-        assertTrue(store.hasContact())
-        assertEquals(now, store.lastContactEpochMs())
-
-        store.clearContact()
-        assertFalse(store.hasContact())
-        assertNull(store.lastContactEpochMs())
+        val contact = store.read()
+        assertNotNull(contact)
+        assertEquals(now, contact.at)
     }
 }

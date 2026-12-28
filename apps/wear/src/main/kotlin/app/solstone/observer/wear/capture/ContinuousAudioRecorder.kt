@@ -17,23 +17,22 @@ import androidx.core.location.LocationRequestCompat
 import app.solstone.core.segment.wireKeys
 import app.solstone.core.watch.courier.CompletedWatchWindow
 import app.solstone.core.watch.courier.CourierBundleHeader
-import app.solstone.core.watch.courier.CourierFilePayload
+import app.solstone.core.watch.courier.CourierFileSource
 import app.solstone.core.watch.courier.TimestampedAudioFrame
 import app.solstone.core.watch.courier.WatchCourierCodec
 import app.solstone.core.watch.courier.WatchCourierProtocol
 import app.solstone.core.watch.courier.WatchLocationFix
 import app.solstone.core.watch.courier.WatchLocationRecord
 import app.solstone.core.watch.courier.WatchRecorderSnapshot
+import app.solstone.core.watch.courier.WatchSessionEndReason
 import app.solstone.core.watch.courier.WatchWindowPump
-import app.solstone.core.watch.courier.WindowPumpStopReason
 import app.solstone.observer.wear.spool.WatchSpoolStore
 import app.solstone.observer.wear.worker.WatchTransferWorker
 import app.solstone.platform.audio.AacAdtsRemuxer
 import app.solstone.platform.audio.AndroidAacAdtsRemuxer
 import java.io.BufferedInputStream
-import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.InputStream
 import java.time.ZoneId
 import java.util.concurrent.Executors
@@ -52,9 +51,8 @@ class ContinuousAudioRecorder(
     @Volatile private var startSucceeded = false
     @Volatile private var lastInputTimestampEpochMs: Long? = null
     @Volatile private var clientSilenced = false
-    @Volatile private var terminalReason: WindowPumpStopReason? = null
+    @Volatile private var terminalReason: WatchSessionEndReason? = null
     @Volatile private var startedAtEpochMs: Long? = null
-    @Volatile private var firstInputTimestampEpochMs: Long? = null
     @Volatile private var startedAtElapsedMs: Long? = null
     @Volatile private var lastInputElapsedMs: Long? = null
 
@@ -85,7 +83,6 @@ class ContinuousAudioRecorder(
         clientSilenced = clientSilenced,
         terminalReason = terminalReason,
         startedAtEpochMs = startedAtEpochMs,
-        firstInputTimestampEpochMs = firstInputTimestampEpochMs,
         startedAtElapsedMs = startedAtElapsedMs,
         lastInputElapsedMs = lastInputElapsedMs,
     )
@@ -97,7 +94,7 @@ class ContinuousAudioRecorder(
         val currentFreeSpace = context.filesDir.usableSpace
         if (currentFreeSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES) {
             startSucceeded = false
-            terminalReason = WindowPumpStopReason.STORAGE_FULL
+            terminalReason = WatchSessionEndReason.STORAGE_FULL
             onSessionStatusChanged()
             return
         }
@@ -107,7 +104,7 @@ class ContinuousAudioRecorder(
 
         try {
             device.prepare(onError = {
-                stop(WindowPumpStopReason.SENSOR_FAILURE)
+                stop(WatchSessionEndReason.SENSOR_FAILURE)
             })
             // Register before start so the initial native configuration cannot be missed.
             clientSilenced = device.registerSilenceCallback { silenced ->
@@ -118,7 +115,6 @@ class ContinuousAudioRecorder(
             val audioStream = device.start()
             startedAtEpochMs = wallClock()
             startedAtElapsedMs = elapsedClock()
-            firstInputTimestampEpochMs = null
             lastInputElapsedMs = null
             isRecording = true
             startSucceeded = true
@@ -126,7 +122,7 @@ class ContinuousAudioRecorder(
             lastInputTimestampEpochMs = null
 
             spoolStore.startOpenSession(ZoneId.systemDefault())
-            windowPump.start(wallClock())
+            windowPump.start()
             startLocationSession()
             onSessionStatusChanged()
 
@@ -137,13 +133,13 @@ class ContinuousAudioRecorder(
                 start()
             }
         } catch (_: SecurityException) {
-            handlePreStartFailure(WindowPumpStopReason.PERMISSION_FAILURE)
+            handlePreStartFailure(WatchSessionEndReason.PERMISSION_FAILURE)
         } catch (_: Exception) {
-            handlePreStartFailure(WindowPumpStopReason.SENSOR_FAILURE)
+            handlePreStartFailure(WatchSessionEndReason.SENSOR_FAILURE)
         }
     }
 
-    private fun handlePreStartFailure(reason: WindowPumpStopReason) {
+    private fun handlePreStartFailure(reason: WatchSessionEndReason) {
         isRecording = false
         startSucceeded = false
         terminalReason = reason
@@ -243,7 +239,7 @@ class ContinuousAudioRecorder(
                     framesSinceSpaceCheck = 0
                     val freeSpace = context.filesDir.usableSpace
                     if (freeSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES) {
-                        stop(WindowPumpStopReason.STORAGE_FULL)
+                        stop(WatchSessionEndReason.STORAGE_FULL)
                         break
                     }
                 }
@@ -252,7 +248,7 @@ class ContinuousAudioRecorder(
                 val byte1 = input.read()
                 if (byte1 == -1) {
                     if (isRecording) {
-                        stop(WindowPumpStopReason.SENSOR_FAILURE)
+                        stop(WatchSessionEndReason.SENSOR_FAILURE)
                     }
                     break
                 }
@@ -261,7 +257,7 @@ class ContinuousAudioRecorder(
                 val byte2 = input.read()
                 if (byte2 == -1) {
                     if (isRecording) {
-                        stop(WindowPumpStopReason.SENSOR_FAILURE)
+                        stop(WatchSessionEndReason.SENSOR_FAILURE)
                     }
                     break
                 }
@@ -279,7 +275,7 @@ class ContinuousAudioRecorder(
                 }
                 if (headerRead < 7) {
                     if (isRecording) {
-                        stop(WindowPumpStopReason.SENSOR_FAILURE)
+                        stop(WatchSessionEndReason.SENSOR_FAILURE)
                     }
                     break
                 }
@@ -301,7 +297,7 @@ class ContinuousAudioRecorder(
                 }
                 if (bodyRead < frameLength) {
                     if (isRecording) {
-                        stop(WindowPumpStopReason.SENSOR_FAILURE)
+                        stop(WatchSessionEndReason.SENSOR_FAILURE)
                     }
                     break
                 }
@@ -326,18 +322,17 @@ class ContinuousAudioRecorder(
                     // Fsync frame into durable open session
                     spoolStore.appendOpenFrame(frame, ZoneId.systemDefault())
 
-                    accepted = windowPump.feed(frame)
+                    accepted = windowPump.feed(nowMs, frameDurationMs)
                 }
 
                 if (accepted) {
-                    if (firstInputTimestampEpochMs == null) firstInputTimestampEpochMs = nowMs
                     lastInputElapsedMs = inputElapsedMs
                     lastInputTimestampEpochMs = nowMs
                 }
             }
         } catch (_: Exception) {
             if (isRecording) {
-                stop(WindowPumpStopReason.SENSOR_FAILURE)
+                stop(WatchSessionEndReason.SENSOR_FAILURE)
             }
         }
     }
@@ -347,110 +342,85 @@ class ContinuousAudioRecorder(
         // 100 m filter a still owner gets few new fixes. The fix keeps its true time and age.
         val locationAtCompletion = carriedLocationFix(latestLocationFix, window.endEpochMs)
         remuxExecutor.execute {
-            val stagingDir = File(context.cacheDir, "wear_staging").apply { mkdirs() }
-            val tempAdts = File(stagingDir, "window_${window.startEpochMs}.adts")
-            val tempM4a = File(stagingDir, "window_${window.startEpochMs}.m4a")
-
             try {
-                FileOutputStream(tempAdts).use { fos ->
-                    for (frame in window.frames) {
-                        fos.write(frame.data)
-                    }
-                }
-
-                var remuxSuccess = false
-                try {
-                    remuxer.remux(tempAdts, tempM4a)
-                    if (tempM4a.exists() && tempM4a.length() > 0) {
-                        remuxSuccess = true
-                    }
-                } catch (_: Exception) {
-                    remuxSuccess = false
-                }
-
                 val zone = try {
                     ZoneId.of(window.zoneId)
                 } catch (_: Exception) {
                     ZoneId.systemDefault()
                 }
                 val keys = wireKeys(window.startEpochMs, window.endEpochMs, zone)
-                val bundleId = sessionId
-
-                if (remuxSuccess) {
-                    val audioBytes = tempM4a.readBytes()
-                    val files = mutableListOf<CourierFilePayload>()
-                    files += CourierFilePayload(
-                        name = WatchCourierProtocol.FILE_NAME_AUDIO,
-                        mediaType = WatchCourierProtocol.MEDIA_TYPE_AUDIO,
-                        sha256 = WatchCourierCodec.sha256Hex(audioBytes),
-                        byteSize = audioBytes.size.toLong(),
-                        bytes = audioBytes,
-                    )
-
-                    // Optional location fix (only if real fix arrived)
-                    val locationFix = locationAtCompletion
-                    if (locationFix != null) {
-                        val locationJson = WatchLocationRecord.buildLocationRecord(locationFix)
+                val extraFiles = buildList {
+                    if (locationAtCompletion != null) {
+                        val locationJson = WatchLocationRecord.buildLocationRecord(locationAtCompletion)
                         if (locationJson.isNotEmpty()) {
                             val locBytes = locationJson.toByteArray(Charsets.UTF_8)
-                            files += CourierFilePayload(
-                                name = WatchCourierProtocol.FILE_NAME_LOCATION,
-                                mediaType = WatchCourierProtocol.MEDIA_TYPE_LOCATION,
-                                sha256 = WatchCourierCodec.sha256Hex(locBytes),
-                                byteSize = locBytes.size.toLong(),
-                                bytes = locBytes,
+                            add(
+                                CourierFileSource(
+                                    name = WatchCourierProtocol.FILE_NAME_LOCATION,
+                                    mediaType = WatchCourierProtocol.MEDIA_TYPE_LOCATION,
+                                    sha256 = WatchCourierCodec.sha256Hex(locBytes),
+                                    byteSize = locBytes.size.toLong(),
+                                    openInput = { ByteArrayInputStream(locBytes) },
+                                ),
                             )
                         }
                     }
-
-                    val header = CourierBundleHeader(
-                        protocolVersion = WatchCourierProtocol.PROTOCOL_VERSION,
-                        bundleId = bundleId,
-                        day = keys.day,
-                        segment = keys.segment,
-                        startEpochMs = window.startEpochMs,
-                        endEpochMs = window.endEpochMs,
-                        zoneId = keys.zoneId,
-                        utcOffsetSeconds = keys.utcOffsetSeconds,
-                        sealGeneration = 1L,
-                    )
-
-                    val baos = ByteArrayOutputStream()
-                    WatchCourierCodec.encodeBundle(header, files, baos)
-                    try {
-                        spoolStore.sealSessionBundle(bundleId, baos.toByteArray())
-                    } catch (_: WatchSpoolStore.UnreadableSealException) {
-                        // The raw audio is kept, so the next transfer run builds this window again.
-                        spoolStore.recordFailure(sessionId, "seal_unreadable")
-                    }
-
-                    startSending()
-                } else {
-                    spoolStore.recordFailure(sessionId, "remux_failed")
-                    stop(saveFailureReason())
-                    startSending()
                 }
+                val header = CourierBundleHeader(
+                    protocolVersion = WatchCourierProtocol.PROTOCOL_VERSION,
+                    bundleId = sessionId,
+                    day = keys.day,
+                    segment = keys.segment,
+                    startEpochMs = window.startEpochMs,
+                    endEpochMs = window.endEpochMs,
+                    zoneId = keys.zoneId,
+                    utcOffsetSeconds = keys.utcOffsetSeconds,
+                    sealGeneration = 1L,
+                )
+
+                when (
+                    spoolStore.remuxAndSealSession(
+                        sessionId = sessionId,
+                        rawFramesFile = spoolStore.rawFramesFile(sessionId),
+                        header = header,
+                        remuxer = remuxer,
+                        stagingDir = File(context.cacheDir, "wear_staging"),
+                        extraFiles = extraFiles,
+                    )
+                ) {
+                    is WatchSpoolStore.SealFromRawResult.Sealed -> startSending()
+                    WatchSpoolStore.SealFromRawResult.NoValidAudio -> {
+                        spoolStore.recordFailure(sessionId, "no_valid_audio")
+                        stop(saveFailureReason())
+                        startSending()
+                    }
+                    WatchSpoolStore.SealFromRawResult.RemuxFailed -> {
+                        spoolStore.recordFailure(sessionId, "remux_failed")
+                        stop(saveFailureReason())
+                        startSending()
+                    }
+                }
+            } catch (_: WatchSpoolStore.UnreadableSealException) {
+                // The raw audio is kept, so the next transfer run builds this window again.
+                spoolStore.recordFailure(sessionId, "seal_unreadable")
+                startSending()
             } catch (_: Exception) {
                 runCatching { spoolStore.recordFailure(sessionId, "seal_failure") }
                 stop(saveFailureReason())
                 runCatching { startSending() }
-            } finally {
-                tempAdts.delete()
-                tempM4a.delete()
-                stagingDir.delete()
             }
         }
     }
 
-    private fun saveFailureReason(): WindowPumpStopReason =
+    private fun saveFailureReason(): WatchSessionEndReason =
         if (context.filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES) {
-            WindowPumpStopReason.STORAGE_FULL
+            WatchSessionEndReason.STORAGE_FULL
         } else {
-            WindowPumpStopReason.SENSOR_FAILURE
+            WatchSessionEndReason.SENSOR_FAILURE
         }
 
     @Synchronized
-    fun stop(reason: WindowPumpStopReason = WindowPumpStopReason.OWNER_STOP) {
+    fun stop(reason: WatchSessionEndReason = WatchSessionEndReason.OWNER_STOP) {
         if (!isRecording && !startSucceeded) return
         isRecording = false
         startSucceeded = false
@@ -479,7 +449,7 @@ class ContinuousAudioRecorder(
             val windowSessionId = pendingCompletedSessionId ?: liveSessionId
             pendingCompletedSessionId = windowSessionId
 
-            windowPump.stop(terminalReason ?: reason)
+            windowPump.stop()
 
             if (pendingCompletedSessionId != null && windowSessionId != null) {
                 spoolStore.retireSession(windowSessionId)

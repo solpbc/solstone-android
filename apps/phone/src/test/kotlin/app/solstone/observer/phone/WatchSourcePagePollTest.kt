@@ -4,7 +4,7 @@
 package app.solstone.observer.phone
 
 import app.solstone.core.watch.courier.WatchCourierProtocol
-import app.solstone.core.watch.courier.WatchSourcePageModel
+import app.solstone.observer.formfactor.phone.WatchSourcePageModel
 import app.solstone.observer.phone.wear.PhoneWatchContactStore
 import app.solstone.observer.phone.wear.WatchPlatform
 import kotlin.test.Test

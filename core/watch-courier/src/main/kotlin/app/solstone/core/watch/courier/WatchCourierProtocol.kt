@@ -23,7 +23,6 @@ object WatchCourierProtocol {
     const val MAX_BUNDLE_BYTES = 32L * 1024L * 1024L // 32 MiB
     const val DEFAULT_BUNDLE_BATCH_CAP = 8
 
-    const val KIND_BUNDLE_CONTROL = 1
     const val KIND_RECEIPT = 2
     const val KIND_HEARTBEAT = 3
     const val KIND_STATUS = 4

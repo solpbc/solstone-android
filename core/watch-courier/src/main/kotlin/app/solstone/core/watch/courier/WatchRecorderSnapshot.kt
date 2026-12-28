@@ -7,9 +7,8 @@ data class WatchRecorderSnapshot(
     val startSucceeded: Boolean = false,
     val lastInputTimestampEpochMs: Long? = null,
     val clientSilenced: Boolean = false,
-    val terminalReason: WindowPumpStopReason? = null,
+    val terminalReason: WatchSessionEndReason? = null,
     val startedAtEpochMs: Long? = null,
-    val firstInputTimestampEpochMs: Long? = null,
     val startedAtElapsedMs: Long? = null,
     val lastInputElapsedMs: Long? = null,
 )

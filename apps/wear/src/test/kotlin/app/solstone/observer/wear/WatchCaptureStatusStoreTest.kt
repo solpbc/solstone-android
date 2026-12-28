@@ -2,8 +2,8 @@
 // Copyright (c) 2026 sol pbc
 package app.solstone.observer.wear
 
+import app.solstone.core.watch.courier.WatchSessionEndReason
 import app.solstone.core.watch.courier.WatchSessionState
-import app.solstone.core.watch.courier.WindowPumpStopReason
 import app.solstone.observer.wear.service.WatchCaptureStatusStore
 import java.nio.file.Files
 import kotlin.test.*
@@ -20,8 +20,7 @@ class WatchCaptureStatusStoreTest {
         assertEquals(1234L, afterLoss.startedAt)
         root.resolve("capture.properties.tmp").writeText("incomplete write")
         assertEquals(afterLoss, WatchCaptureStatusStore(root).read())
-        first.write(WatchSessionState.ENDED, WindowPumpStopReason.PERMISSION_FAILURE, 1234L)
-        assertEquals(WindowPumpStopReason.PERMISSION_FAILURE, WatchCaptureStatusStore(root).read()!!.reason)
-        assertEquals(2, root.resolve("capture-transitions.tsv").readLines().size)
+        first.write(WatchSessionState.ENDED, WatchSessionEndReason.PERMISSION_FAILURE, 1234L)
+        assertEquals(WatchSessionEndReason.PERMISSION_FAILURE, WatchCaptureStatusStore(root).read()!!.reason)
     }
 }

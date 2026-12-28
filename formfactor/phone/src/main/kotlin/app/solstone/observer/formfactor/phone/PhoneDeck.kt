@@ -69,7 +69,6 @@ import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.core.pl.CatalogStagedReview
 import app.solstone.core.watch.courier.WatchCourierStrings
-import app.solstone.core.watch.courier.WatchSourcePageModel
 import app.solstone.observer.harness.LoadState
 import app.solstone.observer.harness.SourceStatus
 import app.solstone.observer.harness.SourceWish

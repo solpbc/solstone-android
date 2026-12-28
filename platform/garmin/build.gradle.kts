@@ -23,6 +23,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:watch-courier"))
     testImplementation(kotlin("test"))
     api("com.garmin.connectiq:ciq-companion-app-sdk:2.4.0") {
         version { strictly("2.4.0") }

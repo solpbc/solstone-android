@@ -9,20 +9,16 @@ import java.util.Properties
 
 internal class WatchPeerStatusStore(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "courier-peer.properties"))
-    data class Peer(val contactAt: Long?, val version: Int?, val lastAttempt: Long?)
+    data class Peer(val contactAt: Long?, val version: Int?)
     fun read(): Peer = synchronized(lock) {
         val p = Properties()
         if (file.baseFile.exists()) file.openRead().use(p::load)
-        Peer(p.getProperty("contact")?.toLongOrNull(), p.getProperty("version")?.toIntOrNull(), p.getProperty("attempt")?.toLongOrNull())
+        Peer(p.getProperty("contact")?.toLongOrNull(), p.getProperty("version")?.toIntOrNull())
     }
-    fun attempted() = update(null)
-    fun heard(version: Int) = update(version)
-    private fun update(version: Int?) = synchronized(lock) {
-        val old = read()
+    fun heard(version: Int) = synchronized(lock) {
         val p = Properties().apply {
-            setProperty("attempt", (if (version == null) System.currentTimeMillis() else old.lastAttempt)?.toString().orEmpty())
-            setProperty("contact", (if (version != null) System.currentTimeMillis() else old.contactAt)?.toString().orEmpty())
-            setProperty("version", (version ?: old.version)?.toString().orEmpty())
+            setProperty("contact", System.currentTimeMillis().toString())
+            setProperty("version", version.toString())
         }
         val out = file.startWrite()
         try { p.store(out, null); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }

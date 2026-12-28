@@ -27,28 +27,13 @@ data class TimestampedAudioFrame(
     }
 }
 
-data class WindowGapNotice(
-    val kind: String,
-    val atEpochMs: Long,
-    val detail: String?,
-)
-
 data class CompletedWatchWindow(
     val startEpochMs: Long,
     val endEpochMs: Long,
-    val frames: List<TimestampedAudioFrame>,
-    val gaps: List<WindowGapNotice>,
+    val frameCount: Int,
     val zoneId: String = ZoneId.systemDefault().id,
     val utcOffsetSeconds: Int = ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(startEpochMs)).totalSeconds,
 )
-
-enum class WindowPumpStopReason {
-    OWNER_STOP,
-    SENSOR_FAILURE,
-    PERMISSION_FAILURE,
-    STORAGE_FULL,
-    PROCESS_LOSS,
-}
 
 class WatchWindowPump(
     private val windowMs: Long = WatchCourierProtocol.WINDOW_MS,
@@ -59,18 +44,18 @@ class WatchWindowPump(
 
     private var currentWindowStartEpochMs: Long? = null
     private var currentZoneId: ZoneId? = null
-    private val currentFrames = mutableListOf<TimestampedAudioFrame>()
-    private val currentGaps = mutableListOf<WindowGapNotice>()
+    private var currentFrameCount: Int = 0
+    private var currentDurationMs: Long = 0L
     private var lastFrameStartEpochMs: Long? = null
     private var lastFrameEndEpochMs: Long? = null
 
     @Synchronized
-    fun start(nowEpochMs: Long = 0L) {
+    fun start() {
         receiving = true
         currentWindowStartEpochMs = null
         currentZoneId = null
-        currentFrames.clear()
-        currentGaps.clear()
+        currentFrameCount = 0
+        currentDurationMs = 0L
         lastFrameStartEpochMs = null
         lastFrameEndEpochMs = null
     }
@@ -89,32 +74,26 @@ class WatchWindowPump(
     }
 
     @Synchronized
-    fun feed(frame: TimestampedAudioFrame): Boolean {
+    fun feed(frameStartEpochMs: Long, durationMs: Long): Boolean {
         if (!receiving) return false
 
-        val frameStart = frame.timestampEpochMs
         if (currentWindowStartEpochMs == null) {
-            currentWindowStartEpochMs = frameStart
+            currentWindowStartEpochMs = frameStartEpochMs
             currentZoneId = ZoneId.systemDefault()
         }
-        if (startsNewWindow(frameStart)) {
-            rotate(frameStart)
+        if (startsNewWindow(frameStartEpochMs)) {
+            rotate(frameStartEpochMs)
         }
 
-        currentFrames.add(frame)
-        lastFrameStartEpochMs = frameStart
-        lastFrameEndEpochMs = frameStart + frame.durationMs
+        currentFrameCount++
+        currentDurationMs += durationMs
+        lastFrameStartEpochMs = frameStartEpochMs
+        lastFrameEndEpochMs = frameStartEpochMs + durationMs
         return true
     }
 
     @Synchronized
-    fun recordGap(kind: String, atEpochMs: Long, detail: String? = null) {
-        if (!receiving) return
-        currentGaps.add(WindowGapNotice(kind, atEpochMs, detail))
-    }
-
-    @Synchronized
-    fun stop(reason: WindowPumpStopReason) {
+    fun stop() {
         if (!receiving) return
         receiving = false
         val completed = makeCompletedWindow()
@@ -134,24 +113,23 @@ class WatchWindowPump(
 
     private fun makeCompletedWindow(): CompletedWatchWindow? {
         val start = currentWindowStartEpochMs ?: return null
-        if (currentFrames.isEmpty() && currentGaps.isEmpty()) {
+        if (currentFrameCount == 0) {
             return null
         }
         // A small step back can leave the last frame ending before the window began.
-        val end = lastFrameEndEpochMs?.let { if (it > start) it else start + currentFrames.sumOf { frame -> frame.durationMs } }
+        val end = lastFrameEndEpochMs?.let { if (it > start) it else start + currentDurationMs }
             ?: (start + windowMs)
         val zone = currentZoneId ?: ZoneId.systemDefault()
         val offset = zone.rules.getOffset(Instant.ofEpochMilli(start)).totalSeconds
         val completed = CompletedWatchWindow(
             startEpochMs = start,
             endEpochMs = end,
-            frames = currentFrames.toList(),
-            gaps = currentGaps.toList(),
+            frameCount = currentFrameCount,
             zoneId = zone.id,
             utcOffsetSeconds = offset,
         )
-        currentFrames.clear()
-        currentGaps.clear()
+        currentFrameCount = 0
+        currentDurationMs = 0L
         lastFrameStartEpochMs = null
         lastFrameEndEpochMs = null
         currentWindowStartEpochMs = null

@@ -7,10 +7,16 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
+import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.security.MessageDigest
+import java.io.UTFDataFormatException
 import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -42,6 +48,19 @@ data class CourierFilePayload(
     }
 }
 
+data class CourierFileSource(
+    val name: String,
+    val mediaType: String,
+    val sha256: String,
+    val byteSize: Long,
+    val openInput: () -> InputStream,
+)
+
+data class FileDigest(
+    val sha256: String,
+    val byteSize: Long,
+)
+
 data class CourierBundleHeader(
     val protocolVersion: Int,
     val bundleId: String,
@@ -58,6 +77,11 @@ data class DecodedBundle(
     val header: CourierBundleHeader,
     val bundleSha256: String,
     val files: List<CourierFilePayload>,
+)
+
+data class VerifiedBundle(
+    val header: CourierBundleHeader,
+    val bundleSha256: String,
 )
 
 data class WatchBundleReceipt(
@@ -79,6 +103,7 @@ object WatchCourierCodec {
     private const val BUNDLE_MAGIC = 0x534F4C57 // "SOLW"
     private const val MAX_FILE_SIZE_BYTES = 16L * 1024L * 1024L // 16 MiB
     private const val MAX_FILE_COUNT = 2
+    private const val STREAM_BUFFER_SIZE = 8192
 
     fun encodeBundle(
         header: CourierBundleHeader,
@@ -114,6 +139,150 @@ object WatchCourierCodec {
             dos.write(file.bytes)
         }
         dos.flush()
+    }
+
+    /**
+     * Streams a `SOLW` v1 bundle directly to [output] using a fixed 8 KiB buffer without retaining
+     * payload bytes in memory. Produces output byte-for-byte identical to [encodeBundle].
+     */
+    fun encodeBundleStreaming(
+        header: CourierBundleHeader,
+        files: List<CourierFileSource>,
+        output: OutputStream,
+    ) {
+        require(files.isNotEmpty() && files.size <= MAX_FILE_COUNT) {
+            "Files count must be between 1 and $MAX_FILE_COUNT"
+        }
+        val dos = DataOutputStream(output)
+        dos.writeInt(BUNDLE_MAGIC)
+        dos.writeInt(header.protocolVersion)
+        dos.writeUTF(header.bundleId)
+        dos.writeUTF(header.day)
+        dos.writeUTF(header.segment)
+        dos.writeLong(header.startEpochMs)
+        dos.writeLong(header.endEpochMs)
+        dos.writeUTF(header.zoneId)
+        dos.writeInt(header.utcOffsetSeconds)
+        dos.writeLong(header.sealGeneration)
+        dos.writeInt(files.size)
+
+        val buffer = ByteArray(STREAM_BUFFER_SIZE)
+        for (file in files) {
+            require(file.name == WatchCourierProtocol.FILE_NAME_AUDIO || file.name == WatchCourierProtocol.FILE_NAME_LOCATION) {
+                "Disallowed file name: ${file.name}"
+            }
+            require(file.byteSize in 1L..MAX_FILE_SIZE_BYTES) { "File size out of bounds: ${file.byteSize}" }
+            dos.writeUTF(file.name)
+            dos.writeUTF(file.mediaType)
+            dos.writeUTF(file.sha256)
+            dos.writeLong(file.byteSize)
+
+            val fileDigest = MessageDigest.getInstance("SHA-256")
+            var written = 0L
+            file.openInput().use { input ->
+                while (written < file.byteSize) {
+                    val toRead = minOf(buffer.size.toLong(), file.byteSize - written).toInt()
+                    val read = input.read(buffer, 0, toRead)
+                    if (read == -1) {
+                        throw IOException("Streamed size mismatch for ${file.name}: expected ${file.byteSize}, wrote $written")
+                    }
+                    fileDigest.update(buffer, 0, read)
+                    dos.write(buffer, 0, read)
+                    written += read
+                }
+                if (input.read() != -1) {
+                    throw IOException("Streamed size mismatch for ${file.name}: input exceeded ${file.byteSize} bytes")
+                }
+            }
+            val actualSha = fileDigest.digest().toHex()
+            if (!actualSha.equals(file.sha256, ignoreCase = true)) {
+                throw IOException("Streamed hash mismatch for ${file.name}")
+            }
+        }
+        dos.flush()
+    }
+
+    /**
+     * Verifies a `SOLW` v1 bundle stream's header, per-file SHA-256 digests, and whole-bundle
+     * SHA-256 using a fixed 8 KiB buffer without allocating payload byte arrays.
+     *
+     * Truncation (`EOFException`), invalid UTF-8 (`UTFDataFormatException`), and header/hash/size
+     * violations return [CodecResult.Malformed]. Non-EOF [IOException]s and JVM [Error]s propagate
+     * so callers never quarantine a valid bundle on a transient I/O or memory error.
+     */
+    fun verifyBundle(input: InputStream): CodecResult<VerifiedBundle> {
+        return try {
+            val bundleDigest = MessageDigest.getInstance("SHA-256")
+            val dis = DataInputStream(DigestInputStream(input, bundleDigest))
+            val header = when (val decoded = readHeader(dis)) {
+                is CodecResult.Success -> decoded.value
+                is CodecResult.VersionMismatch -> return decoded
+                is CodecResult.Malformed -> return decoded
+            }
+
+            val fileCount = dis.readInt()
+            if (fileCount <= 0 || fileCount > MAX_FILE_COUNT) {
+                return CodecResult.Malformed("Invalid file count: $fileCount")
+            }
+
+            val fileNames = mutableSetOf<String>()
+            val buffer = ByteArray(STREAM_BUFFER_SIZE)
+            for (i in 0 until fileCount) {
+                val name = readBoundedUtf(dis, 32)
+                if (name != WatchCourierProtocol.FILE_NAME_AUDIO && name != WatchCourierProtocol.FILE_NAME_LOCATION) {
+                    return CodecResult.Malformed("Disallowed file name: $name")
+                }
+                if (!fileNames.add(name)) {
+                    return CodecResult.Malformed("Duplicate file name: $name")
+                }
+                val mediaType = readBoundedUtf(dis, 128)
+                val declaredSha = readBoundedUtf(dis, 64)
+                val expectedMediaType = if (name == WatchCourierProtocol.FILE_NAME_AUDIO) {
+                    WatchCourierProtocol.MEDIA_TYPE_AUDIO
+                } else {
+                    WatchCourierProtocol.MEDIA_TYPE_LOCATION
+                }
+                if (mediaType != expectedMediaType) {
+                    return CodecResult.Malformed("Unexpected media type")
+                }
+                val size = dis.readLong()
+                if (size <= 0 || size > MAX_FILE_SIZE_BYTES) {
+                    return CodecResult.Malformed("File size out of bounds: $size")
+                }
+                val fileDigest = MessageDigest.getInstance("SHA-256")
+                var remaining = size
+                while (remaining > 0) {
+                    val toRead = minOf(buffer.size.toLong(), remaining).toInt()
+                    val read = dis.read(buffer, 0, toRead)
+                    if (read == -1) {
+                        return CodecResult.Malformed("Unexpected end of bundle in $name")
+                    }
+                    fileDigest.update(buffer, 0, read)
+                    remaining -= read
+                }
+                val actualSha = fileDigest.digest().toHex()
+                if (!actualSha.equals(declaredSha, ignoreCase = true)) {
+                    return CodecResult.Malformed("File hash mismatch for $name")
+                }
+            }
+
+            if (WatchCourierProtocol.FILE_NAME_AUDIO !in fileNames) {
+                return CodecResult.Malformed("Audio file missing")
+            }
+            if (dis.read() != -1) {
+                return CodecResult.Malformed("Trailing bundle bytes")
+            }
+            val bundleSha = bundleDigest.digest().toHex()
+            CodecResult.Success(VerifiedBundle(header, bundleSha))
+        } catch (e: EOFException) {
+            CodecResult.Malformed("Unexpected end of bundle: ${e.message}", e)
+        } catch (e: UTFDataFormatException) {
+            CodecResult.Malformed("Malformed UTF-8 in bundle: ${e.message}", e)
+        } catch (e: IllegalArgumentException) {
+            CodecResult.Malformed("Failed to parse bundle: ${e.message}", e)
+        } catch (e: DateTimeException) {
+            CodecResult.Malformed("Invalid recording clock in bundle: ${e.message}", e)
+        }
     }
 
     fun decodeBundle(input: InputStream): CodecResult<DecodedBundle> = runCatching {
@@ -170,7 +339,7 @@ object WatchCourierCodec {
 
         require(WatchCourierProtocol.FILE_NAME_AUDIO in fileNames) { "Audio file missing" }
         require(dis.read() == -1) { "Trailing bundle bytes" }
-        val bundleSha = digest.digest().joinToString("") { "%02x".format(it) }
+        val bundleSha = digest.digest().toHex()
         CodecResult.Success(DecodedBundle(header, bundleSha, files))
     }.getOrElse { e ->
         CodecResult.Malformed("Failed to parse bundle: ${e.message}", e)
@@ -298,6 +467,23 @@ object WatchCourierCodec {
 
     fun sha256Hex(bytes: ByteArray): String {
         val md = MessageDigest.getInstance("SHA-256")
-        return md.digest(bytes).joinToString("") { "%02x".format(it) }
+        return md.digest(bytes).toHex()
     }
+
+    fun sha256File(file: File): FileDigest {
+        val md = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(STREAM_BUFFER_SIZE)
+        var total = 0L
+        FileInputStream(file).use { fis ->
+            while (true) {
+                val read = fis.read(buffer)
+                if (read == -1) break
+                md.update(buffer, 0, read)
+                total += read
+            }
+        }
+        return FileDigest(md.digest().toHex(), total)
+    }
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 }

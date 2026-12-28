@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.core.watch.courier.WatchCourierStrings
-import app.solstone.core.watch.courier.WatchSourcePageModel
 import app.solstone.observer.harness.LoadState
 import app.solstone.observer.harness.ObserverStatus
 import app.solstone.observer.harness.reasonDiagnosis
@@ -319,10 +318,6 @@ private fun WatchSourceDetailTemplate(
         if (pageModel.firstReceiptEpochMs != null) {
             PaneRowDivider()
             PaneFactRow(label = phoneText("android.source.firstreceived"), value = WatchSourcePageModel.formatTime(requireNotNull(pageModel.firstReceiptEpochMs)))
-        }
-        if (pageModel.journalConfirmedEpochMs != null) {
-            PaneRowDivider()
-            PaneFactRow(label = phoneText("android.source.journalconfirmed"), value = WatchSourcePageModel.formatTime(requireNotNull(pageModel.journalConfirmedEpochMs)))
         }
         PaneRowDivider()
         PaneFactRow(label = phoneText("android.source.heldphone"), value = pageModel.waitingCount?.toString() ?: phoneText("android.gap.unknown"))

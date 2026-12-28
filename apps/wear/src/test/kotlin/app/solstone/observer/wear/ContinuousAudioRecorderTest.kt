@@ -8,7 +8,7 @@ import app.solstone.core.watch.courier.CodecResult
 import app.solstone.core.watch.courier.DecodedBundle
 import app.solstone.core.watch.courier.WatchCourierCodec
 import app.solstone.core.watch.courier.WatchCourierProtocol
-import app.solstone.core.watch.courier.WindowPumpStopReason
+import app.solstone.core.watch.courier.WatchSessionEndReason
 import app.solstone.observer.wear.capture.AudioCaptureDevice
 import app.solstone.observer.wear.capture.ContinuousAudioRecorder
 import app.solstone.observer.wear.spool.WatchSpoolStore
@@ -232,7 +232,7 @@ class ContinuousAudioRecorderTest {
         recorder.start()
         val snap = recorder.snapshot()
         assertFalse(snap.startSucceeded)
-        assertEquals(WindowPumpStopReason.PERMISSION_FAILURE, snap.terminalReason)
+        assertEquals(WatchSessionEndReason.PERMISSION_FAILURE, snap.terminalReason)
         assertTrue(fakeDevice.released)
         assertTrue(fakeDevice.silenceCallbackUnregistered)
     }
@@ -257,7 +257,7 @@ class ContinuousAudioRecorderTest {
         recorder.start()
         val snap = recorder.snapshot()
         assertFalse(snap.startSucceeded)
-        assertEquals(WindowPumpStopReason.SENSOR_FAILURE, snap.terminalReason)
+        assertEquals(WatchSessionEndReason.SENSOR_FAILURE, snap.terminalReason)
         assertTrue(fakeDevice.released)
         assertTrue(fakeDevice.silenceCallbackUnregistered)
     }
@@ -292,7 +292,7 @@ class ContinuousAudioRecorderTest {
         var stoppedAsSensorFailure = false
         for (i in 0 until 50) {
             Thread.sleep(20)
-            if (recorder.snapshot().terminalReason == WindowPumpStopReason.SENSOR_FAILURE) {
+            if (recorder.snapshot().terminalReason == WatchSessionEndReason.SENSOR_FAILURE) {
                 stoppedAsSensorFailure = true
                 break
             }
@@ -324,15 +324,15 @@ class ContinuousAudioRecorderTest {
         assertTrue(recorder.snapshot().startSucceeded)
 
         // Owner stops first
-        recorder.stop(WindowPumpStopReason.OWNER_STOP)
-        assertEquals(WindowPumpStopReason.OWNER_STOP, recorder.snapshot().terminalReason)
+        recorder.stop(WatchSessionEndReason.OWNER_STOP)
+        assertEquals(WatchSessionEndReason.OWNER_STOP, recorder.snapshot().terminalReason)
 
         // Then stream hits EOF
         pos.close()
         Thread.sleep(50)
 
         // Must still be OWNER_STOP
-        assertEquals(WindowPumpStopReason.OWNER_STOP, recorder.snapshot().terminalReason)
+        assertEquals(WatchSessionEndReason.OWNER_STOP, recorder.snapshot().terminalReason)
     }
 
     @Test
@@ -361,7 +361,7 @@ class ContinuousAudioRecorderTest {
         fakeDevice.triggerError()
         val snap = recorder.snapshot()
         assertFalse(snap.startSucceeded)
-        assertEquals(WindowPumpStopReason.SENSOR_FAILURE, snap.terminalReason)
+        assertEquals(WatchSessionEndReason.SENSOR_FAILURE, snap.terminalReason)
 
         pos.close()
     }
@@ -422,7 +422,7 @@ class ContinuousAudioRecorderTest {
             Thread.sleep(20)
         }
 
-        assertEquals(WindowPumpStopReason.SENSOR_FAILURE, recorder.snapshot().terminalReason, "EOF must end with SENSOR_FAILURE")
+        assertEquals(WatchSessionEndReason.SENSOR_FAILURE, recorder.snapshot().terminalReason, "EOF must end with SENSOR_FAILURE")
         assertTrue(framesFile.isFile, "raw_frames.adts must exist")
         assertTrue(framesFile.readBytes().contentEquals(expected), "Buffered reader must emit byte-exact concatenated ADTS frames")
         assertTrue(
@@ -445,8 +445,8 @@ class ContinuousAudioRecorderTest {
         clock: List<Long>,
         settled: (ContinuousAudioRecorder) -> Boolean,
     ): ContinuousAudioRecorder {
-        // The recorder reads the clock twice while it starts, before the first frame.
-        val readings = java.util.concurrent.ConcurrentLinkedQueue(listOf(clock.first(), clock.first()) + clock)
+        // The recorder reads the clock once while it starts, before the first frame.
+        val readings = java.util.concurrent.ConcurrentLinkedQueue(listOf(clock.first()) + clock)
         val output = PipedOutputStream()
         val recorder = ContinuousAudioRecorder(
             context = createTestContext(dir),
@@ -546,7 +546,7 @@ class ContinuousAudioRecorderTest {
         val recorder = recordFrames(dir, store, listOf(ten, ten + 64, ten + 300_000)) {
             it.snapshot().terminalReason != null && store.listPendingFiles().isNotEmpty()
         }
-        assertEquals(WindowPumpStopReason.SENSOR_FAILURE, recorder.snapshot().terminalReason)
+        assertEquals(WatchSessionEndReason.SENSOR_FAILURE, recorder.snapshot().terminalReason)
         waitFor("the raw audio to be let go") { File(dir, "sessions").listFiles().orEmpty().isEmpty() }
 
         // What a restarted app would find to send.
@@ -554,5 +554,56 @@ class ContinuousAudioRecorderTest {
 
         assertEquals(listOf<Byte>(0, 1), audioIn(store.listPendingFiles().single()))
         assertFalse(store.hasLostMarker())
+    }
+
+    @Test
+    fun completedWindowWithNoValidAudioRecordsFailureStopsAndTriggersSending() {
+        val dir = Files.createTempDirectory("recorder-no-valid-audio").toFile()
+        val store = WatchSpoolStore(dir)
+        val sendCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val remuxedSessions = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val clock = listOf(ten, ten + 300_000L)
+        val readings = java.util.concurrent.ConcurrentLinkedQueue(listOf(clock.first()) + clock)
+        val output = PipedOutputStream()
+        val recorder = ContinuousAudioRecorder(
+            context = createTestContext(dir),
+            spoolStore = store,
+            captureDeviceFactory = { FakeAudioCaptureDevice(customInputStream = PipedInputStream(output, 1 shl 16)) },
+            elapsedClock = { System.nanoTime() / 1_000_000L },
+            wallClock = { readings.poll() ?: clock.last() },
+            remuxer = AacAdtsRemuxer { input, out ->
+                remuxedSessions += (input.parentFile?.name ?: "")
+                out.writeBytes(input.readBytes())
+                AacRemux(64, out.length())
+            },
+            startSending = { sendCalls.incrementAndGet() },
+        )
+        try {
+            recorder.start()
+            val firstSessionId = store.readLiveSessionId()!!
+            output.write(buildAdtsFrame(byteArrayOf(0)))
+            output.flush()
+            waitFor("first frame recorded") { recorder.snapshot().lastInputTimestampEpochMs == ten }
+
+            // Corrupt the closed-to-be window's raw_frames.adts before window rollover.
+            File(dir, "sessions/$firstSessionId/raw_frames.adts").writeBytes(byteArrayOf(1, 2, 3, 4))
+
+            output.write(buildAdtsFrame(byteArrayOf(1)))
+            output.flush()
+            waitFor("NoValidAudio failure recorded and recorder stopped") {
+                store.hasLostMarker() && recorder.snapshot().terminalReason != null && sendCalls.get() > 0
+            }
+
+            assertEquals(WatchSessionEndReason.SENSOR_FAILURE, recorder.snapshot().terminalReason)
+            assertFalse(recorder.receiving)
+            val marker = File(dir, "loss_$firstSessionId.marker")
+            assertTrue(marker.isFile, "Expected loss marker for corrupted session")
+            assertEquals("no_valid_audio", marker.readText().trim())
+            assertFalse(firstSessionId in remuxedSessions, "Remuxer must not run when raw session has no valid ADTS")
+            assertTrue(sendCalls.get() >= 1)
+        } finally {
+            recorder.stop()
+            runCatching { output.close() }
+        }
     }
 }

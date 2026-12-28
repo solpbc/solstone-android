@@ -9,7 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.watch.courier.GarminSlv3Protocol
-import app.solstone.core.watch.courier.WatchSourcePageModel
+import app.solstone.observer.formfactor.phone.WatchSourcePageModel
 import app.solstone.observer.phone.wear.PhoneWatchContactStore
 
 /**
