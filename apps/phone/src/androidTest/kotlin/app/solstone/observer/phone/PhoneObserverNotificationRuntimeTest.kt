@@ -308,6 +308,25 @@ class PhoneObserverNotificationRuntimeTest {
     }
 
     @Test
+    fun aRefusedStartIsForgottenOnceTheObserverRuns() {
+        ActivityScenario.launch(app.solstone.observer.scaffold.ObserverActivity::class.java).use {
+            val container = obtainObserverContainer()
+            assertTrue(waitForRecovery(container))
+            // Not audio, whose own start forgets it too.
+            container.sources.setWish("audio", SourceWish.Off)
+            container.sources.setWish("location", SourceWish.On)
+            val outcomes = PhoneWidgetStartOutcomeStore(context)
+            outcomes.recordRefusal(app.solstone.core.model.ReasonCode.PERMISSION_REVOKED)
+
+            assertTrue(container.controller.start())
+            waitUntil("the refusal forgotten") {
+                outcomes.read() == app.solstone.observer.formfactor.phone.PhoneWidgetStartOutcome.None
+            }
+            assertEquals(setOf(app.solstone.platform.fgs.CaptureForegroundType.LOCATION), ObserverForegroundService.heldCaptureForegroundTypes)
+        }
+    }
+
+    @Test
     fun aRefusedNotificationStartSaysWhyBeforeAnythingElseHasOpened() {
         FileSourceWishStore(context.filesDir.resolve("source-wishes")).saveAll(mapOf("audio" to SourceWish.On))
         assertNull(application.runtime.containerIfInitialized)

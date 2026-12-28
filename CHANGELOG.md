@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - if you'd stopped intake and then tapped "start intake" on the notification, the app could add to your journal while home and the widget still said it was paused. now they match.
+- if the app didn't have permission to use your microphone, location or camera, tapping "start intake" on the notification, or the widget's audio switch, could close the app. now it stays open.
 - if you'd stopped intake and turned on a source that still needed a permission, your other sources could start again before you'd answered. now the app waits for your answer, and intake stays stopped if you say no.
 - if the app couldn't read your choices when it started, it could treat Obsidian as on, even if you'd turned it off. now Obsidian stays off until the app can read your choices, or you turn it on again.
 - the widget's audio switch could start audio when it was already on, or turn it off when intake was stopped. now it stops audio that's on, and starts intake again if you'd stopped it.

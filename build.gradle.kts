@@ -2362,6 +2362,7 @@ fun Project.registerMicrophoneManifestCheck(
     coarseLocationOnly: Boolean = false,
     declaredTypesSource: File,
     declaredTypesToken: String,
+    otherTypes: Set<String> = emptySet(),
 ) {
     tasks.register("checkRealDebugMicrophoneManifest") {
         group = "verification"
@@ -2379,7 +2380,7 @@ fun Project.registerMicrophoneManifestCheck(
             if (!declaredTypesSource.exists()) {
                 throw GradleException("Declared types source not found: ${declaredTypesSource.relativeTo(rootProject.projectDir)}")
             }
-            val expectedTypes = parseDeclaredCaptureForegroundTypes(declaredTypesSource.readText(), declaredTypesToken)
+            val expectedTypes = parseDeclaredCaptureForegroundTypes(declaredTypesSource.readText(), declaredTypesToken) + otherTypes
             val text = manifest.readText()
             val failures = mutableListOf<String>()
             if (!text.contains("android.permission.FOREGROUND_SERVICE_MICROPHONE")) {
@@ -3327,6 +3328,8 @@ project(":apps:phone") {
         coarseLocationOnly = true,
         declaredTypesSource = file("src/main/kotlin/app/solstone/observer/phone/PhoneSpec.kt"),
         declaredTypesToken = "PHONE_DECLARED_CAPTURE_FOREGROUND_TYPES",
+        // Captures nothing. It lets a refused start enter the foreground with no permission held.
+        otherTypes = setOf("shortService"),
     )
     registerLauncherHomeManifestCheck(requireHome = false)
     registerAppLinksManifestCheck()

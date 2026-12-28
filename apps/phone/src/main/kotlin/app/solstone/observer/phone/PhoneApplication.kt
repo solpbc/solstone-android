@@ -431,6 +431,8 @@ class PhoneApplication : ObserverApplication(
         @Suppress("DEPRECATION")
         ObserverNotification.stopAction = Notification.Action.Builder(0, ObserverNotification.TEXT_STOP, stopPendingIntent).build()
         ObserverForegroundService.onForegroundChanged = { live ->
+            // Running, so no longer refused. Kept, it would come back after a restart as a fault on whatever is on by then.
+            if (live) widgetStartOutcomes.clear()
             if (!live && suppressInactiveReplacement) {
                 suppressInactiveReplacement = false
                 inactiveNotificationRequested = false

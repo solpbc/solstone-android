@@ -13,7 +13,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
+import app.solstone.observer.formfactor.phone.PhoneWidgetStartOutcome
 import app.solstone.observer.harness.FileSourceWishStore
 import app.solstone.observer.harness.SharedPreferencesDesiredObservingStore
 import app.solstone.observer.harness.SourceWish
@@ -49,7 +51,7 @@ class AskForSourcePermissionRuntimeTest {
 
     @Before
     fun setUp() {
-        listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.RECORD_AUDIO).forEach {
+        listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA).forEach {
             assertFalse("another test in this run allowed $it", context.granted(it))
         }
         resetObserverRuntime()
@@ -110,7 +112,7 @@ class AskForSourcePermissionRuntimeTest {
         context.getSharedPreferences("phone_capture_permission_requests", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    /** Not sent the way the notification sends it: with no permission at all, Android then ends the app. */
+    /** Android ends the app if the service leaves without entering the foreground, permission or not. */
     @Test
     fun aStartFromTheNotificationWithNothingAllowedIsRefusedAndStaysPaused() {
         FileSourceWishStore(context.filesDir.resolve("source-wishes")).saveAll(mapOf("audio" to SourceWish.On))
@@ -123,10 +125,27 @@ class AskForSourcePermissionRuntimeTest {
             test.waitForIdleSync()
             assertFalse(container.controller.lastStartRefused)
 
-            context.startService(ObserverForegroundService.intakeStartIntent(context))
+            context.startForegroundService(ObserverForegroundService.intakeStartIntent(context))
             waitUntil("the refusal") { container.controller.lastStartRefused }
             assertTrue(OwnerStoppedStore(context).ownerStopped())
             assertFalse(container.controller.desiredOn)
+            assertNull(ObserverForegroundService.heldCaptureForegroundTypes)
+        }
+    }
+
+    @Test
+    fun aStartFromTheWidgetWithNothingAllowedIsRefusedAndTheReasonKept() {
+        val outcomes = PhoneWidgetStartOutcomeStore(context)
+        assertEquals(PhoneWidgetStartOutcome.None, outcomes.read())
+        // Opening the app has its own work, which can stop the service. Paused, it leaves it alone; the rest finishes first.
+        assertTrue(OwnerStoppedStore(context).recordStopped())
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            val container = obtainObserverContainer()
+            assertTrue(waitForRecovery(container))
+            assertTrue(container.awaitBackgroundIdle())
+            test.waitForIdleSync()
+            context.startForegroundService(ObserverForegroundService.widgetStartIntent(context, PHONE_WIDGET_AUDIO_SOURCE_ID))
+            waitUntil("the refusal") { outcomes.read() == PhoneWidgetStartOutcome.Refused(ReasonCode.PERMISSION_REVOKED) }
             assertNull(ObserverForegroundService.heldCaptureForegroundTypes)
         }
     }

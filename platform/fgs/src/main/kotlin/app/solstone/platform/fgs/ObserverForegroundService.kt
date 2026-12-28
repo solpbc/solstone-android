@@ -116,11 +116,9 @@ class ObserverForegroundService : Service() {
                         stopSelf()
                     }
                     // Only now, because these can set the whole app up, and Android waits for the entry above.
-                    if (isIntakeStart) {
-                        // With nothing wanted that needs this service, no one refused: the rest goes on without it.
-                        if (wished?.isEmpty() == true) intakeStartHandler?.onIntakeStartedWithoutObserver()
-                        else dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
-                    }
+                    // With nothing wanted that needs this service, no one refused: the rest goes on without it.
+                    if (isIntakeStart && wished?.isEmpty() == true) intakeStartHandler?.onIntakeStartedWithoutObserver()
+                    else dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
                     return if (stopAction.restartSticky) START_STICKY else START_NOT_STICKY
                 }
 
@@ -689,15 +687,19 @@ class ObserverForegroundService : Service() {
                 locationGranted = permissions.locationGranted,
                 declared = declaredCaptureForegroundTypes ?: emptySet(),
             )
-            if (types.isNotEmpty()) {
-                runCatching {
-                    ServiceCompat.startForeground(
-                        this,
-                        ObserverNotification.SERVICE_NOTIFICATION_ID,
-                        ObserverNotification.ongoing(this, stopped = true),
-                        captureForegroundTypeMask(types),
-                    )
-                }
+            // With no permission held, Android 14 and later let in only a type that needs none.
+            val mask = when {
+                types.isNotEmpty() -> captureForegroundTypeMask(types)
+                Build.VERSION.SDK_INT >= 34 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE
+                else -> 0
+            }
+            runCatching {
+                ServiceCompat.startForeground(
+                    this,
+                    ObserverNotification.SERVICE_NOTIFICATION_ID,
+                    ObserverNotification.ongoing(this, stopped = true),
+                    mask,
+                )
             }
         }
         removeForegroundNotification()

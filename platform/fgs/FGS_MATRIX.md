@@ -5,7 +5,7 @@ Regenerated from the app manifests — when a manifest's service declaration or 
 The phone and `apps/wear` are maintained Android targets. The older `apps/watch`, glasses/Rokid and Rogbid entries describe parked source and hardware evidence.
 
 Per-app `foregroundServiceType` (never the data-sync type):
-- `apps/phone`: `microphone|location|camera|mediaProjection`
+- `apps/phone`: `microphone|location|camera|mediaProjection|shortService` (the last captures nothing; see "Subset FGS at entry")
 - `apps/wear`: `microphone|location`
 - `apps/watch`: `microphone|location|camera`
 - `apps/glasses`: `microphone|camera` (the RV203 has no GPS/network location provider)
@@ -47,6 +47,7 @@ Boot behavior:
 Subset FGS at entry:
 - At service start (`onStartCommand`), the service computes the satisfiable subset of declared capture foreground types for which runtime permissions are currently granted (`granted ∩ declared`).
 - The service enters foreground with the bitwise OR of only the satisfiable types (`ServiceCompat.startForeground`); on API < 29, `ServiceCompat` drops the type mask.
-- If the satisfiable subset is empty, the service fails closed without calling `startForeground` and posts a needs-attention notification.
+- On the phone, if no type is both wanted and allowed, nothing is captured and the service stops. It first enters the foreground for a moment, because Android ends an app whose foreground start never does. It uses the types it holds permission for; with none, `shortService` on API 34+, which needs no permission, and no type below that.
+- On the parked targets, if the satisfiable subset is empty, the service fails closed without calling `startForeground` and posts a needs-attention notification.
 - While the service runs, its held types are published in `ObserverForegroundService.heldCaptureForegroundTypes`.
 - Registered sources whose capture foreground type was not included at service entry report `FOREGROUND_TYPE_NOT_HELD` in diagnostics when enabled.
