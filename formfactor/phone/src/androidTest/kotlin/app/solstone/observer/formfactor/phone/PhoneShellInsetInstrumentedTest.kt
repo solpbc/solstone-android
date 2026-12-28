@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets as LayoutWindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeGestures
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -53,26 +55,33 @@ class PhoneShellInsetInstrumentedTest {
     val composeRule = createComposeRule()
 
     private lateinit var view: View
-    @Volatile private var composedStatusBarPx = -1
+    @Volatile private var composedTopInsetPx = -1
 
-    /** Notes the window, and the status bar inset this composition was last given. */
+    /**
+     * What the app bar keeps clear of: the status bar, and the camera cutout where that is taller. The emulator can
+     * report a status bar shorter than its cutout.
+     */
+    private val topInsets: LayoutWindowInsets
+        @Composable get() = LayoutWindowInsets.systemBars.union(LayoutWindowInsets.displayCutout)
+
+    /** Notes the window, and the top inset this composition was last given. */
     @Composable
     private fun NoteInsets() {
         view = LocalView.current
-        composedStatusBarPx = LayoutWindowInsets.statusBars.getTop(LocalDensity.current)
+        composedTopInsetPx = topInsets.getTop(LocalDensity.current)
     }
 
     /** The bar and the insets around it, all read at once. */
     private data class BarReading(
         val heightPx: Int,
-        val windowStatusBarPx: Int?,
-        val composedStatusBarPx: Int,
+        val windowTopInsetPx: Int?,
+        val composedTopInsetPx: Int,
         val isLayoutRequested: Boolean,
         val density: Float,
     ) {
         /** Says nothing about the height, so a bar that is too tall settles like any other. */
-        val isSettled get() = !isLayoutRequested && windowStatusBarPx == composedStatusBarPx
-        val maxPx get() = 64 * density + (windowStatusBarPx ?: 0) + 2f
+        val isSettled get() = !isLayoutRequested && windowTopInsetPx == composedTopInsetPx
+        val maxPx get() = 64 * density + (windowTopInsetPx ?: 0) + 2f
         val isTooTall get() = heightPx > maxPx
     }
 
@@ -85,9 +94,10 @@ class PhoneShellInsetInstrumentedTest {
             val reading = composeRule.runOnUiThread {
                 BarReading(
                     heightPx = bar.size.height,
-                    windowStatusBarPx = ViewCompat.getRootWindowInsets(view)
-                        ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top,
-                    composedStatusBarPx = composedStatusBarPx,
+                    windowTopInsetPx = ViewCompat.getRootWindowInsets(view)
+                        ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                        ?.top,
+                    composedTopInsetPx = composedTopInsetPx,
                     isLayoutRequested = view.isLayoutRequested || view.rootView.isLayoutRequested,
                     density = composeRule.density.density,
                 )
@@ -164,8 +174,8 @@ class PhoneShellInsetInstrumentedTest {
     fun aSteadyBarThatIsTooTallIsFound() {
         composeRule.setContent {
             NoteInsets()
-            val statusBar = LayoutWindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            Box(Modifier.fillMaxWidth().height(statusBar + 72.dp).testTag("phoneAppBar"))
+            val topInset = topInsets.asPaddingValues().calculateTopPadding()
+            Box(Modifier.fillMaxWidth().height(topInset + 72.dp).testTag("phoneAppBar"))
         }
         val bar = settledBar()
         assertTrue("app bar not taller than ${bar.maxPx} px: $bar", bar.isTooTall)
