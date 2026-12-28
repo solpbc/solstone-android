@@ -230,10 +230,32 @@ class FolderCoreTest {
     }
 
     @Test
+    fun anEmptyConfirmationSurvivesRestartAndRestoredAccess() {
+        val fs = FakeFolderFs()
+        val clock = TestClock(1_795_689_610_000L)
+        val ledger = tempLedger()
+        val tree = "content://tree/primary:Notes"
+        val initial = FolderEngine(ledger, fs, clock)
+        val id = (initial.beginSetup(tree, "Notes", "Notes", "primary:Notes") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, initial.confirmFolder(id, FolderSpan.ALL))
+        val engine = FolderEngine(ledger, fs, clock)
+        fs.put(tree, "copy.md", "copy".toByteArray(), clock.nowMs() - 864_000_000L)
+        assertTrue(engine.regrantAccess(id, tree))
+        clock.advanceMs(310_000L)
+        engine.scanAll()
+        val event = engine.folderById(id)!!.pending.single()
+        assertEquals(false, event.alreadyThere)
+        assertEquals(clock.nowMs(), event.eventMs)
+    }
+
+    @Test
     fun onlyFilesAbsentAtAnEarlierLookArrived() {
         val f = NoteFolder("one")
         val old = f.clock.nowMs() - 864_000_000L
-        f.ledger.writeText(f.saved().replace("\"inventory\"", "\"unused\""))
+        f.remove("a.md")
+        f.ledger.writeText(
+            """{"v":1,"folders":[{"id":"${f.id}","tree_uri":"content://tree/primary:Notes","name":"Notes","mode":"on","last_checked_ms":1795689610000}]}""",
+        )
         f.reopen()
         f.save("unknown.bin", "unknown", old)
         val unknown = f.next()
@@ -253,13 +275,17 @@ class FolderCoreTest {
         f.look()
         val seen = f.clock.nowMs()
         f.nextWindow()
-        for ((path, ms) in listOf("skipped.bin" to old, "fresh.md" to fresh, "copy.bin" to seen)) {
+        for ((path, ms) in listOf("copy.bin" to seen, "fresh.md" to fresh, "skipped.bin" to old)) {
             val segment = f.next()
             val event = segment.events.single()
             assertEquals(path, event.relPath)
             assertEquals(ms, event.eventMs)
             val line = parseJson(f.prepare(segment).activityBytes.decodeToString().trim()) as Map<*, *>
             assertEquals(path == "skipped.bin", line["already_there"])
+            assertEquals(FolderStamp(ms, 0).window(), segment.window)
+            assertEquals(FolderStamp(ms, 0).rfc3339(), line["at"])
+            assertEquals(FolderStamp(seen, 0).rfc3339(), line["observed_at"])
+            assertEquals(FolderStamp(if (path == "fresh.md") fresh else old, 0).rfc3339(), line["modified_at"])
             f.delivered(segment)
         }
     }
@@ -710,6 +736,7 @@ class FolderCoreTest {
             assertTrue(engine.folderById(id)!!.pending.isEmpty())
             put(ordinary)
             engine.scanAll()
+            clock.advanceMs(310_000L)
             assertEquals(path, engine.nextDelivery(false)!!.contentFiles.single().relPath)
         }
         with(Overlap()) {
@@ -2083,7 +2110,7 @@ class FolderNoteChangesTest {
             rename("n.md", "again.md")
             assertNull(engine.nextDelivery(false))
             look()
-            assertEquals(listOf(Sent("removed", "n.md", null), Sent("added", "again.md", "one, edited\n")), take())
+            assertEquals(listOf(Sent("added", "again.md", "one, edited\n"), Sent("removed", "n.md", null)), take())
 
             // An undone edit doesn't come back when the note moves again.
             rename("again.md", "b.md")

@@ -1122,7 +1122,9 @@ class FolderEngine(
         }
         folders[idx] = current.copy(
             treeUri = newTreeUri,
-            inventory = FolderInventory(),
+            inventory = if (newTreeUri == current.treeUri || (path != null && path == current.canonicalPath)) {
+                current.inventory
+            } else FolderInventory(),
             canonicalPath = path ?: current.canonicalPath,
             name = newName?.trim()?.takeIf(String::isNotBlank)?.take(128) ?: current.name,
             label = newLabel?.trim()?.takeIf(String::isNotBlank) ?: current.label,
@@ -1894,6 +1896,7 @@ class FolderEngine(
             }
             val knownShot = tracked?.kind == FileKind.SCREENSHOT
             if (isDelayedPhotoWrite(current, file, nowMs, knownShot)) {
+                if (tracked == null) firstSights[file.relPath] = current.inventory.sight(file, nowMs)
                 settlingPaths.add(file.relPath)
                 recordSettleDeadline(current.id, file.metadata.modifiedMs)
                 continue

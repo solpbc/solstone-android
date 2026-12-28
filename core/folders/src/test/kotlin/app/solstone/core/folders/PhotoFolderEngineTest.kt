@@ -362,6 +362,30 @@ class PhotoFolderEngineTest {
     // ── AC4: Delayed-write settling (45s window, in-place edits, confirm, batch isolation) ──
 
     @Test
+    fun settlingAfterSetupKeepsTheFirstSightThroughRestart() {
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val ledger = File(tempDir(), "ledger.json")
+        fun open() = FolderEngine(ledger, fs, clock, photoSettleMs = 45_000L).apply {
+            setJournalSupportsFolderPhotos(true)
+        }
+        val engine = open()
+        val id = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "DCIM/Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        clock.advanceMs(5_000L)
+        val fresh = clock.nowMs()
+        fs.put(PRIMARY_CAMERA_TREE, "new.jpg", buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 12:00:00"), modifiedMs = fresh)
+        engine.scanAll(id)
+        assertNotNull(engine.nextPhotoSettleDelayMs())
+        clock.advanceMs(50_000L)
+        val restarted = open()
+        restarted.scanAll(id)
+        val addition = restarted.folderById(id)!!.pending.single()
+        assertEquals(false, addition.alreadyThere)
+        assertEquals(fresh, addition.eventMs)
+    }
+
+    @Test
     fun delayedWriteSettlingProtectsProvisionalWritesAndInPlaceEditsWithoutBlockingSettledItems() {
         val dir = tempDir()
         val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
@@ -561,7 +585,12 @@ class PhotoFolderEngineTest {
         val seg2 = engine2.nextDelivery(appPaused = false)!!
         assertTrue(seg2.contentFiles.none { it.kind == FileKind.PHOTO })
         assertFalse(seg2.events.any { it.relPath == "photo2.jpg" }, "photo2.jpg waits for the journal's answer")
+        // The app listed photo2 on this look. Its addition waits in the current window.
+        val arrival = engine2.folderById(folderId)!!.pending.single { it.relPath == "photo2.jpg" }
+        assertEquals(false, arrival.alreadyThere)
+        assertEquals(clock.nowMs(), arrival.eventMs)
         engine2.setJournalSupportsFolderPhotos(true)
+        clock.advanceMs(310_000L)
         val seg3 = engine2.nextDelivery(appPaused = false)!!
         assertTrue(seg3.events.any { it.relPath == "photo2.jpg" && it.delivery == DeliveryMode.METADATA_ONLY })
     }
