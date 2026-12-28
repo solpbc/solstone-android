@@ -278,6 +278,7 @@ class SafFolder(
         tree: Uri,
         signal: CancellationSignal,
         include: (FolderDocument) -> Boolean = { true },
+        skipped: (FolderDocument, List<String>) -> Unit = { _, _ -> },
         file: (FolderDocument, List<String>) -> T?,
     ): List<T> {
         val root = DocumentsContract.getTreeDocumentId(tree)
@@ -297,7 +298,10 @@ class SafFolder(
                 continue
             }
             val entry = entries.next()
-            if (!include(entry)) continue
+            if (!include(entry)) {
+                skipped(entry, path)
+                continue
+            }
             if (entry.directory) {
                 if (!seen.add(entry.file.documentId)) throw IncompleteFolderListing()
                 stack.addLast(children(tree, entry.file.documentId, signal).iterator())

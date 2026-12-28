@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- when you copied an old file into a folder you'd already turned on, it could show up years back in your journal.
 - if you'd stopped intake and then tapped "start intake" on the notification, the app could add to your journal while home and the widget still said it was paused. now they match.
 - if the app didn't have permission to use your microphone, location or camera, tapping "start intake" on the notification, or the widget's audio switch, could close the app. now it stays open.
 - if you'd stopped intake and turned on a source that still needed a permission, your other sources could start again before you'd answered. now the app waits for your answer, and intake stays stopped if you say no.

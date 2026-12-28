@@ -170,6 +170,7 @@ fun prepareFolderUpload(
         }
         line["at"] = at
         line["observed_at"] = observedAt
+        if (ev.verb == ActivityVerb.ADDED && ev.alreadyThere != null) line["already_there"] = ev.alreadyThere
         if (fileType != null) line["file_type"] = fileType
         line["size"] = ev.metadata.sizeBytes
         if (createdAt != null) line["created_at"] = createdAt

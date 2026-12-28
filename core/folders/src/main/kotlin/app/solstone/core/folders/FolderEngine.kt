@@ -1122,6 +1122,7 @@ class FolderEngine(
         }
         folders[idx] = current.copy(
             treeUri = newTreeUri,
+            inventory = FolderInventory(),
             canonicalPath = path ?: current.canonicalPath,
             name = newName?.trim()?.takeIf(String::isNotBlank)?.take(128) ?: current.name,
             label = newLabel?.trim()?.takeIf(String::isNotBlank) ?: current.label,
@@ -1435,7 +1436,8 @@ class FolderEngine(
                 if (file.relPath in waitingPaths) continue
                 if (existing?.deliveredToJournal == true || (existing?.pendingRevisionSaveMs != null && existing.sizeBytes == file.sizeBytes && existing.modifiedMs == file.modifiedMs)) continue
 
-                if (file.metadata.modifiedMs < fromMs) {
+                val sight = folder.inventory.sight(file, nowMs, wasSettingUp || existing != null)
+                if (file.metadata.modifiedMs < fromMs && sight.alreadyThere != false) {
                     // In a folder that is already on, one not seen before is new, whatever its time.
                     if (existing == null && wasSettingUp) {
                         updated.holdOutOlder(file.relPath, file.documentId, file.sizeBytes, file.modifiedMs)
@@ -1475,7 +1477,7 @@ class FolderEngine(
                 }
 
                 val left = if (kind == FileKind.NOTE) updated.leftNames[file.relPath] else null
-                val evMs = changeMs(file.metadata.modifiedMs, left, nowMs)
+                val evMs = changeMs(sight.atMs, left, nowMs)
                 val evStamp = clock.stampAt(evMs)
                 val window = evStamp.window()
                 val windowEndMs = evStamp.windowEndMs()
@@ -1489,6 +1491,7 @@ class FolderEngine(
                         relPath = file.relPath,
                         documentId = file.documentId,
                         verb = ActivityVerb.ADDED,
+                        alreadyThere = sight.alreadyThere,
                         kind = kind,
                         delivery = delivery,
                         eventMs = evMs,
@@ -1529,6 +1532,7 @@ class FolderEngine(
         }
 
         val finalRecord = updated.copy(
+            inventory = folder.inventory.recording(walk, updated, nowMs),
             cantRead = unreadable,
             backfillTotal = if (queuedNow > 0L) updated.backfillDone + queuedNow else updated.backfillTotal,
         )
@@ -1630,6 +1634,7 @@ class FolderEngine(
         current.files.replaceAll { _, file -> file.copy(pendingRevisionSaveMs = null, pendingRevisionHash = null) }
         folders[idx] = current.copy(
             mode = FolderMode.OFF,
+            inventory = FolderInventory(),
             pauseDuringSetup = false,
             backfillTotal = 0L,
             backfillDone = 0L,
@@ -1760,6 +1765,7 @@ class FolderEngine(
                 backfillDone = 0L,
                 backfillTotal = 0L,
                 spanFromMs = null,
+                inventory = FolderInventory(),
                 preview = null,
                 itemsTakenIn = 0L,
                 lastTakenInMs = null,
@@ -1871,6 +1877,7 @@ class FolderEngine(
         val modifiedCandidates = ArrayList<WalkedFile>()
         val settlingPaths = HashSet<String>()
         val unsettledNewIds = HashSet<String>()
+        val waiting = HashMap<String, FolderSight>()
         val screenshotVerdicts = HashMap<String, Boolean>()
 
         for (file in walk.files) {
@@ -1892,6 +1899,7 @@ class FolderEngine(
                 continue
             }
             if (nowMs - file.metadata.modifiedMs < SETTLE_MS) {
+                if (tracked == null) waiting[file.relPath] = current.inventory.sight(file, nowMs)
                 if (tracked == null && file.documentId != null) unsettledNewIds.add(file.documentId)
                 continue
             }
@@ -2169,7 +2177,8 @@ class FolderEngine(
                     null
                 }
                 val last = if (kind == FileKind.NOTE) lastNoteMs[file.relPath] else null
-                val evMs = changeMs(file.metadata.modifiedMs, last, nowMs)
+                val sight = current.inventory.sight(file, nowMs)
+                val evMs = changeMs(sight.atMs, last, nowMs)
                 val evStamp = clock.stampAt(evMs)
                 current.pending.add(
                     PendingEvent(
@@ -2177,6 +2186,7 @@ class FolderEngine(
                         relPath = file.relPath,
                         documentId = file.documentId,
                         verb = ActivityVerb.ADDED,
+                        alreadyThere = sight.alreadyThere,
                         kind = kind,
                         delivery = delivery,
                         eventMs = evMs,
@@ -2285,7 +2295,10 @@ class FolderEngine(
                     pendingRevisionHash = null,
                 )
 
-                val evMs = minOf(file.metadata.modifiedMs, nowMs)
+                val original = current.pending.lastOrNull { it.relPath == file.relPath && it.verb == ActivityVerb.ADDED }
+                val evMs = if (delivery == DeliveryMode.CONTENT && kind != FileKind.NOTE &&
+                    !oldTracked.deliveredToJournal && original?.alreadyThere == false
+                ) original.eventMs else minOf(file.metadata.modifiedMs, nowMs)
                 val evStamp = clock.stampAt(evMs)
                 val evWindow = evStamp.window()
                 val evWindowEnd = evStamp.windowEndMs()
@@ -2321,6 +2334,7 @@ class FolderEngine(
                                 relPath = file.relPath,
                                 documentId = file.documentId,
                                 verb = ActivityVerb.ADDED,
+                                alreadyThere = if (original == null) true else original.alreadyThere,
                                 kind = kind,
                                 delivery = DeliveryMode.CONTENT,
                                 eventMs = evMs,
@@ -2368,7 +2382,7 @@ class FolderEngine(
             fs.flushScreenshotCache()
         }
 
-        var latest = current
+        var latest = current.copy(inventory = current.inventory.recording(walk, current, nowMs, waiting, isCutShort))
         if (extraUnreadable > 0L) latest = latest.copy(cantRead = latest.cantRead + extraUnreadable)
         if (importItemDropped) latest = latest.endImportIfDone()
         folders[idx] = latest
@@ -2464,6 +2478,7 @@ class FolderEngine(
     ) {
         val path = file.relPath
         val tracked = folder.files[path]
+        val original = folder.pending.lastOrNull { it.relPath == path && it.verb == ActivityVerb.ADDED }
         val waitingMs = folder.pending.filter { path in it.paths() }.maxOfOrNull { it.eventMs }
         val last = listOfNotNull(waitingMs, tracked?.lastNoteMs, folder.leftNames[path]).maxOrNull()
         val stamp = clock.stampAt(changeMs(file.metadata.modifiedMs, last, nowMs))
@@ -2517,6 +2532,7 @@ class FolderEngine(
                 relPath = path,
                 documentId = file.documentId,
                 verb = verb,
+                alreadyThere = if (baseline != null) null else if (original == null) true else original.alreadyThere,
                 kind = FileKind.NOTE,
                 delivery = DeliveryMode.CONTENT,
                 eventMs = stamp.epochMs,

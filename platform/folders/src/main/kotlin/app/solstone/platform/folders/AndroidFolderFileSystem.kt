@@ -100,6 +100,7 @@ class AndroidFolderFileSystem(
         val unreadPhotos = ArrayList<PreOptInEntry>()
         val isLocalExternal = isExternalStorageTreeUri(treeUri)
         val photoPlaceholders = ArrayList<WalkedFile>()
+        val skippedPaths = HashSet<String>()
 
         val files = try {
             saf.walk(
@@ -117,6 +118,12 @@ class AndroidFolderFileSystem(
                             false
                         }
                         else -> true
+                    }
+                },
+                skipped = { doc, pathParts ->
+                    if (!isJunkEntry(doc.name)) {
+                        val path = (pathParts + doc.name).joinToString("/")
+                        if (isValidRelativePath(path)) skippedPaths.add(path)
                     }
                 },
                 file = { doc, pathParts ->
@@ -224,6 +231,7 @@ class AndroidFolderFileSystem(
             photoPlaceholders = photoPlaceholders,
             unreadTimes = unreadTimes,
             listedUnreadPhotos = unreadPhotos,
+            skippedPaths = skippedPaths,
         )
     }
 

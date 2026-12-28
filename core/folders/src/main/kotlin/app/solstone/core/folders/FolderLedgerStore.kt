@@ -173,6 +173,13 @@ object FolderLedgerStore {
         "overlap" to f.overlap?.let(::serializeOverlap),
         "attention" to f.attention?.wire,
         "span_from_ms" to f.spanFromMs,
+        "inventory" to linkedMapOf(
+            "through" to f.inventory.through,
+            "skipped" to f.inventory.skipped.sorted(),
+            "settling" to f.inventory.settling.mapValues { (_, sight) ->
+                linkedMapOf("there" to sight.alreadyThere, "at" to sight.atMs)
+            },
+        ),
         "selected_span" to f.selectedSpan.wire,
         "last_checked_ms" to f.lastCheckedMs,
         "last_taken_in_ms" to f.lastTakenInMs,
@@ -226,6 +233,7 @@ object FolderLedgerStore {
         "delivery" to ev.delivery.wire,
         "event_ms" to ev.eventMs,
         "observed_ms" to ev.observedMs,
+        "already_there" to ev.alreadyThere,
         "offset_s" to ev.offsetSeconds,
         "day" to ev.window.day,
         "segment" to ev.window.segment,
@@ -300,8 +308,20 @@ object FolderLedgerStore {
                 leftNames[path] = ms.toLong()
             }
         }
+        val inventory = map["inventory"] as? Map<*, *>
+        val settling = mutableMapOf<String, FolderSight>()
+        (inventory?.get("settling") as? Map<*, *>)?.forEach { (path, raw) ->
+            val sight = raw as? Map<*, *> ?: return@forEach
+            val at = sight["at"] as? Number ?: return@forEach
+            if (path is String) settling[path] = FolderSight(sight["there"] as? Boolean, at.toLong())
+        }
         return FolderRecord(
             id = id,
+            inventory = FolderInventory(
+                (inventory?.get("through") as? Number)?.toLong(),
+                (inventory?.get("skipped") as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+                settling,
+            ),
             treeUri = treeUri,
             name = name,
             label = label,
@@ -388,6 +408,7 @@ object FolderLedgerStore {
             delivery = DeliveryMode.fromWire(map["delivery"] as? String),
             eventMs = (map["event_ms"] as? Number)?.toLong() ?: 0L,
             observedMs = (map["observed_ms"] as? Number)?.toLong() ?: 0L,
+            alreadyThere = map["already_there"] as? Boolean,
             offsetSeconds = (map["offset_s"] as? Number)?.toInt() ?: 0,
             window = FolderWindow(day, segment),
             windowEndMs = (map["window_end_ms"] as? Number)?.toLong() ?: 0L,

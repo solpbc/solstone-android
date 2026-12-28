@@ -387,7 +387,49 @@ data class PendingEvent(
     val backfill: Boolean = false,
     val retryAtMs: Long? = null,
     val tries: Int = 0,
+    val alreadyThere: Boolean? = null,
 )
+
+data class FolderSight(val alreadyThere: Boolean?, val atMs: Long)
+
+/** A complete listing proves absence except where the provider or our selection skipped a path. */
+data class FolderInventory(
+    val through: Long? = null,
+    val skipped: Set<String> = emptySet(),
+    val settling: Map<String, FolderSight> = emptyMap(),
+) {
+    fun sight(file: WalkedFile, now: Long, known: Boolean = false): FolderSight {
+        val path = file.relPath
+        settling[path]?.let { return it }
+        val modified = file.metadata.modifiedMs
+        val held = known || path in skipped ||
+            path.indices.any { path[it] == '/' && path.substring(0, it) in skipped }
+        val there = if (held) true else through?.let { false }
+        return FolderSight(there, if (there == false && through != null && modified < through) now else minOf(modified, now))
+    }
+
+    fun recording(
+        walk: WalkOutcome.Ok,
+        folder: FolderRecord,
+        now: Long,
+        waiting: Map<String, FolderSight> = emptyMap(),
+        cutShort: Boolean = false,
+    ): FolderInventory {
+        if (cutShort) return this
+        val paths = if (walk.complete) HashSet() else skipped.toMutableSet()
+        val deferred = if (walk.complete) HashMap() else settling.toMutableMap()
+        paths.addAll(walk.skippedPaths)
+        paths.addAll(walk.unreadTimes.keys)
+        walk.photoPlaceholders.mapTo(paths) { it.relPath }
+        for (file in walk.files) {
+            val path = file.relPath
+            deferred.remove(path)
+            if (path !in folder.files && path !in waiting) paths.add(path)
+        }
+        deferred.putAll(waiting)
+        return FolderInventory(if (walk.complete) now else through, paths, deferred)
+    }
+}
 
 /**
  * Durable per-folder state.
@@ -408,6 +450,7 @@ data class FolderRecord(
     val attention: FolderAttention? = null,
     val unreadableStreak: Int = 0,
     val spanFromMs: Long? = null,
+    val inventory: FolderInventory = FolderInventory(),
     val selectedSpan: FolderSpan = FolderSpan.LAST_30_DAYS,
     val lastCheckedMs: Long? = null,
     val lastTakenInMs: Long? = null,
@@ -557,6 +600,7 @@ sealed class WalkOutcome {
         val unreadTimes: Map<String, Long?> = emptyMap(),
         /** Non-null only after a full enumeration. Never use this to infer removals. */
         val listedUnreadPhotos: List<PreOptInEntry>? = null,
+        val skippedPaths: Set<String> = emptySet(),
     ) : WalkOutcome() {
         // A path alone cannot follow an older photo across a rename.
         fun knowsPhotoInventory(): Boolean = complete ||

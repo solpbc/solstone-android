@@ -210,6 +210,41 @@ private fun tempLedger(): File = File.createTempFile("folder-ledger-", ".json").
 
 class FolderCoreTest {
     @Test
+    fun onlyFilesAbsentAtAnEarlierLookArrived() {
+        val f = NoteFolder("one")
+        val old = f.clock.nowMs() - 864_000_000L
+        f.ledger.writeText(f.saved().replace("\"inventory\"", "\"unused\""))
+        f.reopen()
+        f.save("unknown.bin", "unknown", old)
+        val unknown = f.next()
+        assertEquals(old, unknown.events.single().eventMs)
+        assertFalse(f.prepare(unknown).activityBytes.decodeToString().contains("already_there"))
+        f.delivered(unknown)
+
+        f.engine.setKinds(f.id, FolderKinds(other = false))
+        f.save("skipped.bin", "skipped", old)
+        f.reopen()
+        f.engine.setKinds(f.id, FolderKinds())
+        f.write("copy.bin", "copy", old)
+        f.clock.advanceMs(10_000L)
+        val fresh = f.clock.nowMs()
+        f.write("fresh.md", "fresh", fresh)
+        f.clock.advanceMs(86_400_000L)
+        f.look()
+        val seen = f.clock.nowMs()
+        f.nextWindow()
+        for ((path, ms) in listOf("skipped.bin" to old, "fresh.md" to fresh, "copy.bin" to seen)) {
+            val segment = f.next()
+            val event = segment.events.single()
+            assertEquals(path, event.relPath)
+            assertEquals(ms, event.eventMs)
+            val line = parseJson(f.prepare(segment).activityBytes.decodeToString().trim()) as Map<*, *>
+            assertEquals(path == "skipped.bin", line["already_there"])
+            f.delivered(segment)
+        }
+    }
+
+    @Test
     fun partialsAndJunkAreFilteredDeterministically() {
         assertTrue(isPartialDownload("archive.tar.xz.part"))
         assertTrue(isPartialDownload("app.apk.crdownload"))
