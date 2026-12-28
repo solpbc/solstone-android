@@ -3,6 +3,8 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.core.i18n.messageDigits
+import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 
 import android.content.Intent
@@ -63,7 +65,7 @@ class ShareToJournalActivity : ComponentActivity() {
                     ShareSheetItem(
                         name = stream.displayName ?: phoneText("android.phone.item"),
                         type = ownerTypeWord(stream.mime),
-                        size = stream.reportedSize?.let { Formatter.formatShortFileSize(this@ShareToJournalActivity, it) },
+                        size = stream.reportedSize?.let { messageDigits(Formatter.formatShortFileSize(this@ShareToJournalActivity, it), phoneLocale()) },
                         refusal = (stream.refusal ?: knownRefusal(stream.scheme, stream.mime))?.toLine(),
                     )
                 })

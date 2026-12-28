@@ -37,7 +37,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.webkit.WebViewCompat
 import app.solstone.platform.tilehost.SolstoneTileHost
-import app.solstone.core.i18n.phoneLocale
+import app.solstone.core.i18n.numberLocale
 import app.solstone.core.i18n.phoneText
 import app.solstone.observer.formfactor.phone.PhoneGlowBinding
 import app.solstone.platform.work.SyncScheduler
@@ -376,7 +376,7 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
             sensitivity = it
             prefs.edit().putFloat("gain", it).apply()
         }, valueRange = 0.5f..8f, steps = 14, modifier = Modifier.weight(1f))
-        val formattedSensitivity = NumberFormat.getNumberInstance(phoneLocale()).apply {
+        val formattedSensitivity = NumberFormat.getNumberInstance(numberLocale()).apply {
             minimumFractionDigits = 1
             maximumFractionDigits = 1
         }.format(sensitivity)

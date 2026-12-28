@@ -49,7 +49,7 @@ class SunArcView(context: Context) : View(context) {
             }
             ink.color = Color.WHITE; ink.alpha = if (lowBitAmbient) 255 else 210; ink.textAlign = Paint.Align.CENTER
             ink.textSize = 28f * resources.configuration.fontScale
-            canvas.drawText(android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()), w / 2, h * .46f, ink)
+            canvas.drawText(watchTimeNow(context), w / 2, h * .46f, ink)
             val mono = if (lowBitAmbient) Color.WHITE else 0xffaaaaaa.toInt()
             sun(canvas, w / 2, h * .66f, 12f, mono, mono, 1f)
         } else {

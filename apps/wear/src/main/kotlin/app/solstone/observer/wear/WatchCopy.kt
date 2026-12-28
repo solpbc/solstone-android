@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
+import app.solstone.core.i18n.messageDigits
 import app.solstone.core.i18n.sanitizeLocalesForAndroidCatalog
 import java.text.NumberFormat
 import java.util.Locale
@@ -36,6 +37,21 @@ private fun sanitizeWatchResources(
     return hostContext.createConfigurationContext(config).resources
 }
 
+/**
+ * A number or time the watch wrote in its own language, with the digits our messages use when
+ * those messages are in that language too. A watch set to a language we don't have yet shows our
+ * English and keeps its own digits.
+ */
+internal fun watchDigits(resources: Resources, text: String): String =
+    watchDigits(text, primaryWatchLocaleOrDefault(resources), resources.getString(WatchMessage.DETAILS.resource))
+
+internal fun watchDigits(text: String, locale: Locale, ourText: String): String =
+    if (ourText.any { it in '\u0900'..'\u097f' }) messageDigits(text, locale) else text
+
+/** The time now as this watch writes it. */
+internal fun watchTimeNow(context: Context): String =
+    watchDigits(context.resources, android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()))
+
 /** The presenter stays host-testable; Android owns resource and quantity selection. */
 internal interface WatchCopy {
     fun text(message: WatchMessage, vararg arguments: Any): String
@@ -60,8 +76,11 @@ internal class AndroidWatchCopy private constructor(
         resources.getQuantityString(message.resource, quantity, *arguments)
 
     override fun number(value: Long): String =
-        NumberFormat.getIntegerInstance(primaryWatchLocaleOrDefault(resources))
-            .apply { isGroupingUsed = false }.format(value)
+        watchDigits(
+            resources,
+            NumberFormat.getIntegerInstance(primaryWatchLocaleOrDefault(resources))
+                .apply { isGroupingUsed = false }.format(value),
+        )
 
     companion object {
         private class CachedCopy(

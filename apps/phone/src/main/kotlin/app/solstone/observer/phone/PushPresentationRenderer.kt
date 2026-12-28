@@ -6,6 +6,7 @@ package app.solstone.observer.phone
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
+import app.solstone.core.i18n.pluralQuantity
 import app.solstone.core.push.PushCatalog
 import app.solstone.core.push.PushRenderCall
 import app.solstone.core.push.applyPresentation
@@ -34,7 +35,7 @@ class PushPresentationRenderer(
             if (call.numericStyle != null && call.numericStyle != "ungrouped") {
                 error("Unsupported numeric style '${call.numericStyle}' for ${call.messageId}")
             }
-            res.getQuantityString(resId, q, Select.formatIntegerUngrouped(q.toLong()))
+            res.getQuantityString(resId, pluralQuantity(q, primaryLocaleOrDefault(res)), Select.formatIntegerUngrouped(q.toLong()))
         } else {
             res.getString(resId)
         }

@@ -11,6 +11,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.text.format.Formatter
+import app.solstone.core.i18n.messageDigits
+import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.observer.RESUMABLE_UPLOAD_PHASE_CHECKING
 import app.solstone.core.observer.RESUMABLE_UPLOAD_PHASE_PAUSED
@@ -172,7 +174,7 @@ internal object ImportUploadNotification {
 internal fun formatImportByteSize(context: Context?, bytes: Long): String {
     val safe = bytes.coerceAtLeast(0L)
     if (context != null) {
-        val formatted = runCatching { Formatter.formatShortFileSize(context, safe) }.getOrNull()
+        val formatted = runCatching { messageDigits(Formatter.formatShortFileSize(context, safe), phoneLocale()) }.getOrNull()
         if (!formatted.isNullOrBlank()) return formatted
     }
     return formatBytesFallback(safe)

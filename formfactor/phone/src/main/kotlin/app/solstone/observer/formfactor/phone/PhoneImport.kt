@@ -3,6 +3,8 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.i18n.messageDigits
+import app.solstone.core.i18n.numberLocale
 import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 
@@ -1099,7 +1101,7 @@ private fun RefusalLines(refused: List<IntakeRefusalLine>) {
 internal fun formatPhoneByteSize(bytes: Long, context: Context? = null): String {
     val safe = bytes.coerceAtLeast(0L)
     if (context != null) {
-        val formatted = runCatching { Formatter.formatShortFileSize(context, safe) }.getOrNull()
+        val formatted = runCatching { messageDigits(Formatter.formatShortFileSize(context, safe), phoneLocale()) }.getOrNull()
         if (!formatted.isNullOrBlank()) return formatted
     }
     val kb = 1_000.0
@@ -1216,7 +1218,7 @@ private fun ImportItemRow(row: PhoneImportRow, actions: PhoneImportActions, onAs
                     java.text.DateFormat.getDateTimeInstance(
                         java.text.DateFormat.SHORT,
                         java.text.DateFormat.SHORT,
-                        phoneLocale(),
+                        numberLocale(),
                     ).format(java.util.Date(it))
                 },
                 row.bytesTotal.takeIf { it > 0L }?.let { formatPhoneByteSize(it, context) },

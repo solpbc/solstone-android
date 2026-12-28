@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.i18n.numberLocale
 import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 
@@ -165,7 +166,7 @@ internal fun PhoneCalendarPane(
                             label = row.name,
                             checked = row.selected,
                             onCheckedChange = { binding.onSelected(row.id, it) },
-                            subLine = row.count?.let { NumberFormat.getIntegerInstance(phoneLocale()).format(it) },
+                            subLine = row.count?.let { NumberFormat.getIntegerInstance(numberLocale()).format(it) },
                         )
                     }
                 }
@@ -180,7 +181,7 @@ internal fun PhoneCalendarPane(
         if (state.countValue != null) {
             PaneFactRow(
                 label = phoneText("android.calendar.events.check"),
-                value = NumberFormat.getIntegerInstance(phoneLocale()).format(state.countValue),
+                value = NumberFormat.getIntegerInstance(numberLocale()).format(state.countValue),
             )
         }
         if (state.confirmEnabled && (canSetUp || state.resume)) {

@@ -218,7 +218,12 @@ class WearMainActivity : ComponentActivity() {
                 nowMs = System.currentTimeMillis(),
             ),
             copy,
-        ) { at -> android.text.format.DateUtils.formatSameDayTime(at, System.currentTimeMillis(), java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).toString() }
+        ) { at ->
+            watchDigits(
+                resources,
+                android.text.format.DateUtils.formatSameDayTime(at, System.currentTimeMillis(), java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).toString(),
+            )
+        }
         val glow = noBackupFilesDir.resolve("glow")
         val pendingGlow = app.solstone.core.observer.WatchGlow.windows(glow).isNotEmpty() ||
             glow.resolve("active").listFiles().orEmpty().any { it.isDirectory }

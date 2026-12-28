@@ -311,7 +311,7 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         detailAction.setOnClickListener { onClick?.invoke() }
     }
     fun updateAmbient() {
-        contentDescription = if (ambient) android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()) else null
+        contentDescription = if (ambient) watchTimeNow(context) else null
         sky.invalidate()
     }
 

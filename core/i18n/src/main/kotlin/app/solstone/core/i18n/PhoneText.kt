@@ -37,6 +37,25 @@ fun interface PhoneTextReader {
 
 fun phoneLocale(): Locale = PhoneText.locale()
 
+/**
+ * The language to give a number or `java.text` date formatter. Android writes Marathi numbers in
+ * Devanagari digits by default, and our messages use 0-9. Never send this tag anywhere: it is only
+ * for formatting.
+ */
+fun numberLocale(locale: Locale = phoneLocale()): Locale =
+    if (locale.language == "mr") Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build() else locale
+
+/** Text a system formatter already wrote in [locale], with the digits our messages use. */
+fun messageDigits(text: String, locale: Locale): String =
+    if (locale.language == "mr") text.map { if (it in '\u0966'..'\u096f') '0' + (it - '\u0966') else it }.joinToString("") else text
+
+/**
+ * The count to pick a plural form by. Android 8 to 10 still give a Marathi 0 the singular noun, and
+ * our messages give it the plural, as 2 has. The number shown is an argument, so it stays 0.
+ */
+fun pluralQuantity(quantity: Int, locale: Locale = phoneLocale()): Int =
+    if (quantity == 0 && locale.language == "mr") 2 else quantity
+
 const val JOURNAL_LOCALE_HEADER = "X-Solstone-Locale"
 
 /**
@@ -63,11 +82,11 @@ fun phoneText(id: String, vararg arguments: Pair<String, Any?>): String {
     val values = message.arguments.map { arg ->
         val value = if (message.selectorType == "string" && arg.name == message.selector) supplied[arg.name] ?: variant else supplied.getValue(arg.name)
         when (arg.type) {
-            "cardinal", "integer" -> NumberFormat.getIntegerInstance(supplied["_locale"] as? Locale ?: phoneLocale()).apply {
+            "cardinal", "integer" -> NumberFormat.getIntegerInstance(numberLocale(supplied["_locale"] as? Locale ?: phoneLocale())).apply {
                 isGroupingUsed = arg.numericStyle == "locale-formatted"
             }.format(value)
             else -> value?.toString() ?: "null"
         }
     }.toTypedArray()
-    return PhoneText.reader.render(id, key, quantity, values)
+    return PhoneText.reader.render(id, key, quantity?.let { pluralQuantity(it) }, values)
 }
