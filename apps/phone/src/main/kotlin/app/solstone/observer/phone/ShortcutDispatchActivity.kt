@@ -19,10 +19,11 @@ import app.solstone.platform.fgs.widgetRefusalReasonForStartException
 import app.solstone.platform.tilehost.TileProcessSupport
 
 /**
- * Unexported, translucent relay invoked only by system-brokered launcher shortcuts and
- * Quick Settings tiles. Keeps audio and glow triggers closed to arbitrary third-party apps
- * while briefly holding TOP state so Android 14+ allows while-in-use microphone FGS entry
- * without flashing a starting window or pulling [PhoneShellActivity] forward.
+ * Unexported, translucent relay invoked only by system-brokered launcher shortcuts, Quick
+ * Settings tiles and the home-screen widget's audio switch. Keeps audio and glow triggers
+ * closed to arbitrary third-party apps while briefly holding TOP state so Android 14+ allows
+ * while-in-use microphone FGS entry without flashing a starting window or pulling
+ * [PhoneShellActivity] forward.
  */
 class ShortcutDispatchActivity : Activity() {
     private var handled = false
@@ -58,35 +59,47 @@ class ShortcutDispatchActivity : Activity() {
         )
         when (dispatch) {
             ShortcutDispatch.Ignore -> Unit
-            is ShortcutDispatch.ToggleAudio -> handleToggleAudio(app, dispatch.source)
+            is ShortcutDispatch.ToggleAudio ->
+                answerAudioTap(app, dispatch.source ?: TRIGGER_SOURCE_SHORTCUT, app::audioStateForExternal)
+            ShortcutDispatch.StartAudioFromWidget -> handleWidgetAudioStart(app)
             is ShortcutDispatch.OpenGlow -> handleOpenGlow(app, dispatch.startTyping, dispatch.source)
             is ShortcutDispatch.OpenJournal -> handleOpenJournal(dispatch.source)
         }
     }
 
-    private fun handleToggleAudio(app: PhoneApplication, source: String?) {
+    private fun handleWidgetAudioStart(app: PhoneApplication) {
+        // Told that nothing is running, the decision has no reason to turn audio off.
+        val nothingRunning = ExternalAudioState(fgsLive = false, micHeld = false, audioWishOn = false)
+        val answer = answerAudioTap(app, TRIGGER_SOURCE_WIDGET) { nothingRunning }
+        // The switch flips itself on the tap. A start redraws the widget; without one, it would go on reading on.
+        if (answer != AudioToggleAction.START) app.redrawWidget()
+    }
+
+    private fun answerAudioTap(
+        app: PhoneApplication,
+        triggerSource: String,
+        readState: () -> ExternalAudioState,
+    ): AudioToggleAction {
         if (AgeSignalGate.closed()) {
             openShell()
-            return
+            return AudioToggleAction.OPEN_SHELL
         }
         val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
-        val state = app.audioStateForExternal()
-        when (
-            decideAudioToggle(
-                ageClosed = false,
-                fgsLive = state.fgsLive,
-                micHeld = state.micHeld,
-                audioWishOn = state.audioWishOn,
-                micGranted = granted(Manifest.permission.RECORD_AUDIO),
-                isKeyguardLocked = locked,
-            )
-        ) {
+        val state = readState()
+        val answer = decideAudioToggle(
+            ageClosed = false,
+            fgsLive = state.fgsLive,
+            micHeld = state.micHeld,
+            audioWishOn = state.audioWishOn,
+            micGranted = granted(Manifest.permission.RECORD_AUDIO),
+            isKeyguardLocked = locked,
+        )
+        when (answer) {
             AudioToggleAction.OPEN_SHELL -> openShell()
-            AudioToggleAction.STOP -> app.turnAudioOffFromExternal(source ?: TRIGGER_SOURCE_SHORTCUT)
+            AudioToggleAction.STOP -> app.turnAudioOffFromExternal(triggerSource)
             AudioToggleAction.NO_OP -> Unit
             AudioToggleAction.OPEN_AUDIO_SOURCE -> openShell(PhoneRoute.SourceDetail(PHONE_WIDGET_AUDIO_SOURCE_ID))
             AudioToggleAction.START -> {
-                val triggerSource = source ?: TRIGGER_SOURCE_SHORTCUT
                 app.noteExternalAudioStart(triggerSource)
                 try {
                     startForegroundService(ObserverForegroundService.widgetStartIntent(this, PHONE_WIDGET_AUDIO_SOURCE_ID))
@@ -101,6 +114,7 @@ class ShortcutDispatchActivity : Activity() {
                 }
             }
         }
+        return answer
     }
 
     private fun handleOpenGlow(app: PhoneApplication, startTyping: Boolean, source: String?) {

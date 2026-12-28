@@ -20,6 +20,7 @@ import androidx.glance.testing.unit.hasContentDescriptionEqualTo
 import androidx.glance.testing.unit.hasText
 import androidx.glance.unit.ColorProvider
 import androidx.glance.unit.Dimension
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -39,6 +40,7 @@ import app.solstone.testing.validDirectPairLink
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -109,13 +111,21 @@ class PhoneObserverWidgetRuntimeTest {
         }
 
     @Test
-    fun offWishUsesDirectForegroundServiceStart() = runGlanceAppWidgetUnitTest {
-        setContext(context)
-        provideComposable { PhoneObserverWidgetContent(startModel()) }
-        awaitIdle()
+    fun aTapOnTheSwitchWhileItReadsOffTurnsAudioOnAndNeverOff() {
+        val container = pairedContainerWithAudioOff()
+        assertTrue(OwnerStoppedStore(context).recordStopped())
+        ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+            assertTrue(container.awaitBackgroundIdle())
+            assertNotNull(tapWidgetSwitch(scenario, context, startModel()))
+            waitUntil("audio on") { audioStatus(container).state == SourceState.ON }
+            assertFalse(OwnerStoppedStore(context).ownerStopped())
 
-        onNode(hasContentDescriptionEqualTo(sourceLabel(PHONE_WIDGET_AUDIO_SOURCE_ID)))
-            .assertIsNotChecked()
+            // The same drawing, tapped again before the widget caught up with audio being on.
+            assertNotNull(tapWidgetSwitch(scenario, context, startModel()))
+            assertTrue(container.awaitBackgroundIdle())
+            assertEquals(SourceWish.On, audioStatus(container).wish)
+            assertEquals(SourceState.ON, audioStatus(container).state)
+        }
     }
 
     @Test

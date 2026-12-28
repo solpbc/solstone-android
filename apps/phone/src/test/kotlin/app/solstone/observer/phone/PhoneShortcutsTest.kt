@@ -50,6 +50,10 @@ class PhoneShortcutsTest {
             ShortcutDispatch.OpenJournal(source = null),
             parseShortcutDispatch(ACTION_SHORTCUT_OPEN_JOURNAL, 0, "spoofed_caller", false),
         )
+        assertEquals(
+            ShortcutDispatch.StartAudioFromWidget,
+            parseShortcutDispatch(ACTION_WIDGET_START_AUDIO, 0, null, false),
+        )
     }
 
     @Test

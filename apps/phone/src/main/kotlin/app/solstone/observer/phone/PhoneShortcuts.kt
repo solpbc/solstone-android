@@ -20,6 +20,12 @@ import app.solstone.platform.tilehost.SolstoneTileHost
 internal const val ACTION_SHORTCUT_TOGGLE_AUDIO = "app.solstone.observer.phone.action.SHORTCUT_TOGGLE_AUDIO"
 internal const val ACTION_SHORTCUT_OPEN_GLOW = "app.solstone.observer.phone.action.SHORTCUT_OPEN_GLOW"
 internal const val ACTION_SHORTCUT_OPEN_JOURNAL = "app.solstone.observer.phone.action.SHORTCUT_OPEN_JOURNAL"
+
+/**
+ * The home-screen widget's switch, asking for audio on. ⚠ Not the toggle: the widget can be drawn behind what is
+ * running, and a tap on a switch that reads off must never turn audio off.
+ */
+internal const val ACTION_WIDGET_START_AUDIO = "app.solstone.observer.phone.action.WIDGET_START_AUDIO"
 internal const val EXTRA_SHORTCUT_TRIGGER_SOURCE = "app.solstone.observer.phone.extra.TRIGGER_SOURCE"
 internal const val EXTRA_SHORTCUT_START_TYPING = "app.solstone.observer.phone.extra.START_TYPING"
 
@@ -61,6 +67,7 @@ internal fun clearPendingGlow(
 internal sealed interface ShortcutDispatch {
     data object Ignore : ShortcutDispatch
     data class ToggleAudio(val source: String?) : ShortcutDispatch
+    data object StartAudioFromWidget : ShortcutDispatch
     data class OpenGlow(val startTyping: Boolean, val source: String?) : ShortcutDispatch
     data class OpenJournal(val source: String?) : ShortcutDispatch
 }
@@ -77,6 +84,7 @@ internal fun parseShortcutDispatch(
     val source = rawTriggerSource.takeIf { it == TRIGGER_SOURCE_SHORTCUT || it == TRIGGER_SOURCE_TILE }
     return when (action) {
         ACTION_SHORTCUT_TOGGLE_AUDIO -> ShortcutDispatch.ToggleAudio(source)
+        ACTION_WIDGET_START_AUDIO -> ShortcutDispatch.StartAudioFromWidget
         ACTION_SHORTCUT_OPEN_GLOW -> ShortcutDispatch.OpenGlow(startTyping = startTyping, source = source)
         ACTION_SHORTCUT_OPEN_JOURNAL -> ShortcutDispatch.OpenJournal(source)
         else -> ShortcutDispatch.Ignore

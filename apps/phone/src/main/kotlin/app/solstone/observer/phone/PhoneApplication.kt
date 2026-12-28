@@ -497,7 +497,6 @@ class PhoneApplication : ObserverApplication(
             }
 
             override fun onForegroundServiceStartRefused(sourceId: String, reason: ReasonCode) {
-                // A PendingIntent denial before service entry cannot reach this handler to retain its reason.
                 takeExternalAudioStartSource()
                 runtime.containerIfInitialized?.controller?.recordStartRefusal()
                 widgetStartOutcomes.recordRefusal(reason)
@@ -1038,6 +1037,9 @@ class PhoneApplication : ObserverApplication(
     internal fun notifyKeyedConnectivityChanged() {
         if (::widgetCoordinator.isInitialized) refreshWidgetAndUpdate()
     }
+
+    /** Draws the widget again as it stands, for a tap that changed nothing. */
+    internal fun redrawWidget() = widgetCoordinator.updateAll()
 
     private fun refreshWidgetAndUpdate() {
         widgetCoordinator.refreshAndUpdateAll {

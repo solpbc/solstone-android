@@ -27,7 +27,7 @@ import androidx.glance.appwidget.Switch
 import androidx.glance.appwidget.SwitchDefaults
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartService
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -65,7 +65,6 @@ import app.solstone.observer.formfactor.phone.renderPhoneObserverWidget
 import app.solstone.observer.formfactor.phone.sourceLabel
 import app.solstone.observer.harness.HarnessBacklogStatus
 import app.solstone.observer.harness.HarnessPlStatus
-import app.solstone.platform.fgs.ObserverForegroundService
 
 internal const val PHONE_WIDGET_AUDIO_SOURCE_ID = "audio"
 
@@ -107,6 +106,15 @@ class PhoneWidgetConfirmMarkAction : ActionCallback {
     }
 }
 
+internal fun widgetAudioStartIntent(context: Context): Intent =
+    Intent(ACTION_WIDGET_START_AUDIO)
+        .setClass(context, ShortcutDispatchActivity::class.java)
+        .addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
+        )
+
 /** The widget's text size. Body and header share it; the header differs by weight alone. */
 internal const val PHONE_WIDGET_TEXT_SP = 14f
 
@@ -130,10 +138,9 @@ internal fun PhoneObserverWidgetContent(model: PhoneObserverWidgetModel) {
     val action = if (model.tapTurnsAudioOff) {
         actionRunCallback<PhoneWidgetOffAction>()
     } else {
-        actionStartService(
-            ObserverForegroundService.widgetStartIntent(context, PHONE_WIDGET_AUDIO_SOURCE_ID),
-            isForegroundService = true,
-        )
+        // The microphone's permission is read when the owner taps, not when the widget was drawn: started without it,
+        // the service would run whatever else is on, over the owner's stop.
+        actionStartActivity(widgetAudioStartIntent(context))
     }
     val measure = WidgetTextMeasure(context, size)
     val lines = fitPhoneWidgetLines(model, label, measure.maxLines, measure)
