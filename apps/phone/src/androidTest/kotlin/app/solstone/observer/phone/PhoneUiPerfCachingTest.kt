@@ -29,7 +29,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
+import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,12 +41,38 @@ import java.util.concurrent.atomic.AtomicReference
 class PhoneUiPerfCachingTest {
     private val app = ApplicationProvider.getApplicationContext<Context>()
 
-    private class CountingContextWrapper(base: Context) : ContextWrapper(base) {
+    private class CountingContextWrapper(base: Context, private val eachTakesMs: Long = 0) : ContextWrapper(base) {
         val createConfigCalls = AtomicInteger(0)
 
         override fun createConfigurationContext(overrideConfiguration: Configuration): Context {
             createConfigCalls.incrementAndGet()
+            if (eachTakesMs > 0) Thread.sleep(eachTakesMs)
             return super.createConfigurationContext(overrideConfiguration)
+        }
+    }
+
+    @Test
+    fun firstReadsOnSeveralThreadsLookTheLanguageUpOnce() {
+        val isolated = app.createConfigurationContext(
+            Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag("qaa")) },
+        )
+        val pool = Executors.newFixedThreadPool(6)
+        try {
+            repeat(2) {
+                // Long enough that every thread is inside at once, if more than one gets in.
+                val wrapper = CountingContextWrapper(isolated, eachTakesMs = 100)
+                val text = AndroidPhoneText(wrapper)
+                val together = CyclicBarrier(6)
+                List(6) {
+                    pool.submit(Callable {
+                        together.await(5, TimeUnit.SECONDS)
+                        text.resources()
+                    })
+                }.forEach { it.get(15, TimeUnit.SECONDS) }
+                assertEquals(1, wrapper.createConfigCalls.get())
+            }
+        } finally {
+            pool.shutdownNow()
         }
     }
 

@@ -51,13 +51,16 @@ class AndroidPhoneText(private val context: Context) : PhoneTextReader {
 
     private val resourceIds = ConcurrentHashMap<String, Int>()
 
-    fun resources(): Resources {
+    /** The app and its widget can ask at once, so only one of them looks it up. */
+    fun resources(): Resources = cached() ?: synchronized(this) { cached() ?: resolve() }
+
+    private fun cached(): Resources? {
         val raw = context.resources
-        val currentLocales = raw.configuration.locales
-        val hit = cachedResources
-        if (hit != null && hit.rawResources === raw && hit.locales == currentLocales) {
-            return hit.resolved
-        }
+        return cachedResources?.takeIf { it.rawResources === raw && it.locales == raw.configuration.locales }?.resolved
+    }
+
+    private fun resolve(): Resources {
+        val raw = context.resources
         val snapshotConfig = Configuration(raw.configuration)
         val snapshotLocales = snapshotConfig.locales
         val sanitizedRes = sanitizedCatalogResources(context, raw, snapshotConfig)
