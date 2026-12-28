@@ -600,4 +600,122 @@ class ResumableImportRunnerTest {
             root.toFile().deleteRecursively()
         }
     }
+
+    /** A journal that takes any import sent whole, and answers the version question with [version]. */
+    private class VersionJournal(private val version: () -> HttpResponse) : CloseablePlHttpClient {
+        var itemId = ""
+        val paths = java.util.concurrent.CopyOnWriteArrayList<String>()
+        private val json = mapOf("content-type" to "application/json")
+
+        override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
+            paths += path
+            return when (path) {
+                "/app/network/api/status" -> HttpResponse(200, emptyMap(), ByteArray(0))
+                "/api/system/status" -> version()
+                "/app/import/api/sources" -> HttpResponse(200, json, """{"sources":[]}""".toByteArray())
+                "/app/import/api/save" -> HttpResponse(200, json,
+                    """{"status":"staged","client_item_id":"$itemId","recommended_action":"start","path":"/imports/20261217_000000/doc.pdf","timestamp":"20261217_000000","replay":false}""".toByteArray())
+                "/app/import/api/start" -> HttpResponse(200, json, """{"status":"ok","task_id":"t1","import_id":"20261217_000000"}""".toByteArray())
+                else -> error("unexpected $method $path")
+            }
+        }
+
+        override fun requestStreaming(method: String, path: String, headers: Map<String, String>, body: StreamingBody, maxResponseBytes: Int): HttpResponse {
+            val buffer = ByteArray(1024)
+            body.use { while (it.readChunk(buffer, 0, buffer.size) > 0) Unit }
+            return request(method, path, headers, null, maxResponseBytes)
+        }
+
+        override fun close() = Unit
+    }
+
+    private class VersionRun(val outcome: ResumableImportRunOutcome, val waits: Int, val sent: Boolean, val saved: String?, val asked: Int,
+        val refused: Boolean)
+
+    /** One run with nothing saved about the journal's version, on either kind of pairing. */
+    private fun runWithUnknownVersion(keyed: Boolean, answers: List<HttpResponse?>): VersionRun {
+        val root = Files.createTempDirectory("runner-version")
+        try {
+            val stores = testStores(root).let { made ->
+                val versions = FileJournalVersionStore(root.resolve("versions.tsv").toFile())
+                made.copy(journalVersionStore = versions, journalVersionCoordinator = JournalVersionRefreshCoordinator(versions),
+                    pairingRefusalStore = app.solstone.platform.identity.file.FilePairingRefusalStore(root.resolve("refusal.json").toFile()))
+            }
+            val importRoot = Files.createDirectories(root.resolve("imports"))
+            val dao = MemoryDao()
+            val store = ImportCustodyStore(root = importRoot, dao = dao, clock = { 10_000L })
+            val id = store.begin("file")!!
+            val staging = importRoot.resolve(".staging").resolve(id)
+            Files.write(staging.resolve("payload"), ByteArray(64))
+            // Only a journal known to keep captions gets this one.
+            Files.write(staging.resolve("caption.txt"), "a caption".toByteArray())
+            assertTrue(store.publish(id, "doc.pdf", "application/pdf", 64L))
+
+            var asked = 0
+            val journal = VersionJournal { answers.getOrElse(asked++) { answers.last() } ?: throw IOException("no answer") }
+            journal.itemId = id
+            var waits = 0
+            val waitRetry = { _: Long -> check(++waits < 10) { "the run did not end" } }
+            val pairing = app.solstone.core.identity.PairingGeneration("home-1", "sha256:cert-1")
+            val outcome = if (keyed) {
+                stores.publisher.forget()
+                val browser = object : app.solstone.core.pl.browser.JournalBrowserUpstream {
+                    override val isPoisoned = false
+                    override fun close() = Unit
+                    override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?):
+                        app.solstone.core.pl.browser.BrowserHttpResponse = error("unused")
+                }
+                val admission = KeyedJournal.State().adopt(pairing, "sha256:ca-1", journal, browser, { false }, { false }) as KeyedJournal.Admission
+                admission.use {
+                    runResumableImportUploadLoop(stores, store, ResumableImportSessionControl(), waitRetry = waitRetry, acquireKeyed = { admission })
+                }
+            } else {
+                runResumableImportUploadLoop(stores, store, ResumableImportSessionControl(), waitRetry = waitRetry, openClient = { _, _ -> journal })
+            }
+            return VersionRun(outcome, waits, "/app/import/api/save" in journal.paths, stores.journalVersionStore.load()?.version, asked,
+                stores.pairingRefusalStore?.refusedFor(pairing) == true)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    private fun versionAnswer(version: String) =
+        HttpResponse(200, emptyMap(), """{"version":{"current":"$version"},"capabilities":[]}""".toByteArray())
+
+    @Test
+    fun aRunThatDoesNotKnowTheVersionAsksForItAndSends() {
+        for (keyed in listOf(false, true)) {
+            val sent = runWithUnknownVersion(keyed, listOf(versionAnswer("2.1.0")))
+            assertEquals(ResumableImportRunOutcome.FINISHED, sent.outcome)
+            assertTrue(sent.sent, "keyed=$keyed")
+            assertEquals("2.1.0", sent.saved)
+
+            val tooOld = runWithUnknownVersion(keyed, listOf(versionAnswer("2.0.10")))
+            assertEquals(ResumableImportRunOutcome.FINISHED, tooOld.outcome)
+            assertFalse(tooOld.sent, "keyed=$keyed")
+            assertEquals("2.0.10", tooOld.saved)
+            assertEquals(0, tooOld.waits)
+        }
+    }
+
+    @Test
+    fun aRunKeepsAskingForTheVersionOnlyWhileAnAnswerCouldStillCome() {
+        val empty = ByteArray(0)
+        for (keyed in listOf(false, true)) {
+            for (notYet in listOf(null, HttpResponse(503, emptyMap(), empty), HttpResponse(429, emptyMap(), empty))) {
+                val run = runWithUnknownVersion(keyed, listOf(notYet, versionAnswer("2.1.0")))
+                assertTrue(run.sent, "keyed=$keyed after ${notYet?.status}")
+                assertEquals(1, run.waits, "keyed=$keyed after ${notYet?.status}")
+            }
+            for (never in listOf(HttpResponse(200, emptyMap(), "{}".toByteArray()), HttpResponse(401, emptyMap(), empty))) {
+                val run = runWithUnknownVersion(keyed, listOf(never))
+                assertEquals(ResumableImportRunOutcome.FINISHED, run.outcome)
+                assertFalse(run.sent, "keyed=$keyed after ${never.status}")
+                assertEquals(1, run.asked)
+                assertEquals(0, run.waits)
+                assertNull(run.saved)
+                if (!keyed) assertEquals(never.status == 401, run.refused, "after ${never.status}")
+            }
+        }
+    }
 }

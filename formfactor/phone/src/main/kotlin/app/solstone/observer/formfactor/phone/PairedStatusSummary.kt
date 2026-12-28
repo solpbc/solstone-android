@@ -7,6 +7,7 @@ enum class PairedStatusLead {
     CAUGHT_UP,
     COUNT,
     MARK_LINE,
+    PAIRING_UNFINISHED,
     REFUSED,
     OFFLINE_UNREACHABLE,
     SYNCING_LINGER,
@@ -57,6 +58,12 @@ fun pairedStatusSummary(
             action = true,
         )
     }
+    StatusPillKind.PAIRING_UNFINISHED -> PairedStatusSummary(
+        lead = PairedStatusLead.PAIRING_UNFINISHED,
+        markLineFollowsCount = false,
+        subLine = true,
+        action = false,
+    )
     StatusPillKind.CONNECTED,
     StatusPillKind.IMPORT_REVIEW,
     StatusPillKind.IMPORT_ATTENTION,

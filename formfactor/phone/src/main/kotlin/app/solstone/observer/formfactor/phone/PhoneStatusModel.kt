@@ -27,11 +27,20 @@ fun PhoneStatusModel.withAdmission(
     )
     pairedOffline -> copy(
         paired = true, online = false, refused = false, awaitingMarkConfirmation = false,
-        connecting = false, connectivityKnown = true, journalAnswered = true,
+        connecting = false, journalAnswered = true,
         journalVersion = journalVersion, unknownJournals = emptyList(),
     )
     else -> this
 }
+
+/** A pairing only the owner can finish: there is no journal to be connected to, or offline from, yet. */
+fun PhoneStatusModel.withPairingToFinish(waitingForMark: Boolean): PhoneStatusModel = copy(
+    paired = true,
+    online = false,
+    connecting = false,
+    awaitingMarkConfirmation = waitingForMark,
+    pairingUnfinished = !waitingForMark,
+)
 
 enum class StatusPillKind {
     CONNECTED,
@@ -44,6 +53,7 @@ enum class StatusPillKind {
     NOT_PAIRED,
     REFUSED,
     AWAITING_MARK_CONFIRMATION,
+    PAIRING_UNFINISHED,
     NOTICE,
     UNAVAILABLE,
 }
@@ -105,6 +115,8 @@ data class PhoneStatusModel(
     /** True when the paired journal itself answered a leg on the last unreachable probe (e.g. alert 46). */
     val journalAnswered: Boolean = false,
     val pendingCountKnown: Boolean = true,
+    /** Pairing stopped partway, before there was a mark to confirm. */
+    val pairingUnfinished: Boolean = false,
 ) {
     val waitingCount: Int?
         get() = pendingCount.takeIf { connectivityKnown && pendingCountKnown }
@@ -137,12 +149,16 @@ fun statusPillKind(
     model.refused -> StatusPillKind.REFUSED
     !model.connectivityKnown -> when {
         model.awaitingMarkConfirmation -> StatusPillKind.AWAITING_MARK_CONFIRMATION
+        model.pairingUnfinished -> StatusPillKind.PAIRING_UNFINISHED
         model.audioAwaitingCustody -> StatusPillKind.WAITING
         gapPill(model, nowEpochMs, zone) != GapPill.NONE -> StatusPillKind.NOTICE
         else -> StatusPillKind.CONNECTING
     }
-    !model.online -> if (model.connecting) StatusPillKind.CONNECTING else StatusPillKind.OFFLINE
+    !model.online && model.connecting -> StatusPillKind.CONNECTING
+    // Both wait for the owner, so neither reads as offline.
     model.awaitingMarkConfirmation -> StatusPillKind.AWAITING_MARK_CONFIRMATION
+    model.pairingUnfinished -> StatusPillKind.PAIRING_UNFINISHED
+    !model.online -> StatusPillKind.OFFLINE
     !model.pendingCountKnown -> if (
         model.pendingCount > 0 ||
         model.hasContentPending ||
@@ -172,6 +188,7 @@ val STATUS_CANT_REACH_JOURNAL get() = phoneText("android.migration.can.t.reach.j
 val OFFLINE_PAIR_AGAIN_DETAIL get() = phoneText("android.status.offline.pair.again.detail")
 private val REFUSED_BODY get() = phoneText("android.status.anythingwaitingstayshere")
 val PAIR_AGAIN get() = phoneText("android.migration.pair.again")
+private val PAIRING_UNFINISHED_LEAD get() = phoneText("android.pairing.approval.unfinished")
 private val MARK_LINE get() = phoneText("android.status.waiting.confirm.journal.s.mark")
 private val CALENDAR_HELD_SUB get() = phoneText("android.status.calendar.notes.stay.phone.until")
 private val GLOWS_HELD_SUB get() = phoneText("android.status.glows.stay.phone.until")
@@ -244,15 +261,16 @@ fun statusPillText(
     !model.paired -> phoneText("android.setup.local.device")
     model.refused -> if (model.pendingCountKnown && model.pendingCount > 0) phoneText("android.status.pairagainwaiting", "count" to (model.pendingCount)) else PAIR_AGAIN
     !model.online && model.connecting -> STATUS_CONNECTING
-    !model.online -> if (model.pendingCountKnown) {
-        phoneText("android.status.offline.model.pendingcount.waiting", "count" to (model.pendingCount))
-    } else {
-        phoneText("android.source.offline")
-    }
     model.awaitingMarkConfirmation -> if (model.pendingCountKnown && model.pendingCount > 0) {
         phoneText("android.status.confirm.mark.model.pendingcount.waiting", "count" to (model.pendingCount))
     } else {
         phoneText("android.status.confirm.mark")
+    }
+    model.pairingUnfinished -> PAIRING_UNFINISHED_LEAD
+    !model.online -> if (model.pendingCountKnown) {
+        phoneText("android.status.offline.model.pendingcount.waiting", "count" to (model.pendingCount))
+    } else {
+        phoneText("android.source.offline")
     }
     !model.pendingCountKnown -> if (
         model.pendingCount > 0 ||
@@ -296,6 +314,7 @@ fun linkFreeStatusLine(
     !model.paired -> phoneText("android.setup.local.device")
     model.refused -> PAIR_AGAIN
     model.awaitingMarkConfirmation -> phoneText("android.status.confirm.mark")
+    model.pairingUnfinished -> PAIRING_UNFINISHED_LEAD
     model.audioAwaitingCustody -> STATUS_WAITING_TO_SYNC_LEAD
     model.gateOpen && model.unknownUnseen -> STATUS_UNKNOWN_RECOVERY_LEAD
     model.gateOpen && unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal && !model.glowsHeldForJournal && !model.importsHeldForJournal -> GAP_HEADLINE
@@ -319,6 +338,7 @@ data class StatusPaneCopy(
     val lines: List<String>,
     val confirm: Boolean,
     val pairAgain: Boolean = false,
+    val finishPairing: Boolean = false,
     val pulsingSyncLine: Boolean = false,
 )
 
@@ -357,6 +377,7 @@ fun statusPaneCopy(
     val lead = when (summary.lead) {
         PairedStatusLead.COUNT -> null
         PairedStatusLead.MARK_LINE -> MARK_LINE
+        PairedStatusLead.PAIRING_UNFINISHED -> PAIRING_UNFINISHED_LEAD
         PairedStatusLead.REFUSED -> STATUS_REFUSED_LEAD
         PairedStatusLead.OFFLINE_UNREACHABLE -> STATUS_CANT_REACH_JOURNAL
         PairedStatusLead.CAUGHT_UP -> caughtUpLead
@@ -408,6 +429,7 @@ fun statusPaneCopy(
             }
             StatusPillKind.REFUSED -> lines += REFUSED_BODY
             StatusPillKind.AWAITING_MARK_CONFIRMATION -> lines += phoneText("android.status.nothing.waiting.goes.into.journal")
+            StatusPillKind.PAIRING_UNFINISHED -> lines += phoneText("android.pairing.approval.pending")
             StatusPillKind.UNAVAILABLE -> Unit
             StatusPillKind.NOT_PAIRED -> Unit
         }
@@ -454,6 +476,7 @@ fun statusPaneCopy(
             lines = lines + noticeLines,
             confirm = summary.action,
             pairAgain = kind == StatusPillKind.REFUSED || offlinePairAgain,
+            finishPairing = kind == StatusPillKind.PAIRING_UNFINISHED,
             pulsingSyncLine = kind == StatusPillKind.SYNCING,
         )
     }

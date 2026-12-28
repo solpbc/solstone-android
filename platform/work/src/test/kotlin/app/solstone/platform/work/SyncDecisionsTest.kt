@@ -14,6 +14,7 @@ import app.solstone.core.observer.ReconcileVerdict
 import app.solstone.core.queue.RetryDecision
 import app.solstone.core.sources.CALENDAR_STREAM
 import app.solstone.core.sources.MAIN_STREAM
+import app.solstone.core.sources.OBSIDIAN_STREAM
 import app.solstone.core.sources.WATCH_STREAM
 import app.solstone.core.sources.SCREENSHOTS_STREAM
 import app.solstone.platform.persistence.room.SegmentFileRow
@@ -624,4 +625,83 @@ class SyncDecisionsTest {
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60L * MINUTE_MS
     }
+
+    private val unfixable = listOf(
+        "payload missing" to null,
+        "payload unreadable" to null,
+        "local copy unproven: link" to null,
+        "hard failure" to 422,
+        "custody_not_written" to 200,
+        "removed_in_journal" to null,
+        "obsidian_note_invalid" to 422,
+        "screenshot_invalid" to 422,
+    )
+
+    @Test
+    fun aFailureThatCannotBeFixedHoldsBackNothingWhileItWaits() {
+        val now = 10 * HOUR_MS
+        for (stream in listOf(WATCH_STREAM, OBSIDIAN_STREAM)) {
+            for ((error, status) in unfixable) {
+                val stuck = segment("100000_1", stream, QueueState.FAILED, attemptCount = 1, lastAttemptAt = now - MINUTE_MS,
+                    lastStatusCode = status, lastError = error, homeInstanceId = "home")
+                val younger = segment("110000_1", stream, QueueState.SEALED)
+                assertEquals(listOf(younger.id), selectOrdered(stream, listOf(stuck, younger), now), "$stream after $error")
+            }
+        }
+    }
+
+    @Test
+    fun aFailureThatCouldClearStillHoldsBackWhatCameAfterIt() {
+        val now = 10 * HOUR_MS
+        for (stream in listOf(WATCH_STREAM, OBSIDIAN_STREAM)) {
+            for ((error, status) in listOf("retry" to 500, "retry" to null, "obsidian_note_ahead" to 409)) {
+                val waiting = segment("100000_1", stream, QueueState.FAILED, attemptCount = 1, lastAttemptAt = now - MINUTE_MS,
+                    lastStatusCode = status, lastError = error, homeInstanceId = "home")
+                val younger = segment("110000_1", stream, QueueState.SEALED)
+                assertEquals(emptyList(), selectOrdered(stream, listOf(waiting, younger), now), "$stream after $error")
+                assertEquals(waiting.id, selectOrdered(stream, listOf(waiting, younger), now + 15 * MINUTE_MS).first(), "$stream after $error")
+            }
+        }
+    }
+
+    @Test
+    fun aRefusedWatchRecordingTakesItsSlowRetryAfterTheOthers() {
+        val now = 10 * HOUR_MS
+        val refused = segment("100000_1", WATCH_STREAM, QueueState.FAILED, attemptCount = 1, lastAttemptAt = now - 2 * HOUR_MS,
+            lastStatusCode = 422, lastError = "hard failure", homeInstanceId = "home")
+        val younger = segment("110000_1", WATCH_STREAM, QueueState.SEALED)
+        assertEquals(listOf(younger.id, refused.id), selectOrdered(WATCH_STREAM, listOf(refused, younger), now))
+    }
+
+    @Test
+    fun aRefusedObsidianWindowIsNeverSentOverALaterOne() {
+        val now = 10 * HOUR_MS
+        val refused = segment("100000_1", OBSIDIAN_STREAM, QueueState.FAILED, attemptCount = 1, lastAttemptAt = now - 2 * HOUR_MS,
+            lastStatusCode = 422, lastError = "hard failure", homeInstanceId = "home")
+        val younger = segment("120000_1", OBSIDIAN_STREAM, QueueState.SEALED)
+        val rows = listOf(refused, younger)
+        fun taken(key: String) = segment(key, OBSIDIAN_STREAM, QueueState.EVICTED, homeInstanceId = "home")
+
+        assertEquals(listOf(refused.id), selectDrainSegments(rows, now, "home").map { it.id })
+        assertEquals(listOf(refused.id), selectDrainSegments(rows, now, "home", taken("090000_1")).map { it.id })
+        assertEquals(listOf(younger.id), selectDrainSegments(rows, now, "home", taken("110000_1")).map { it.id })
+        assertEquals(emptyList(), selectDrainSegments(listOf(refused), now, "home", taken("110000_1")))
+    }
+
+    @Test
+    fun anotherJournalGetsWhatTheLastOneRefusedButNotWhatThisPhoneLost() {
+        val now = 10 * HOUR_MS
+        val tried = unfixable.map { (error, status) ->
+            segment(error, MAIN_STREAM, QueueState.FAILED, attemptCount = 1, lastAttemptAt = now,
+                lastStatusCode = status, lastError = error, homeInstanceId = "old")
+        }
+        assertEquals(listOf("hard failure", "custody_not_written"), selectDrainSegments(tried, now, "new").map { it.id })
+        val refused = tried.single { it.id == "hard failure" }
+        for (stream in listOf(WATCH_STREAM, OBSIDIAN_STREAM)) {
+            assertEquals(listOf(refused.id), selectOrdered(stream, listOf(refused.copy(stream = stream)), now, "new"))
+        }
+    }
+
+    private fun selectOrdered(stream: String, rows: List<SegmentRow>, now: Long, home: String = "home"): List<String> =
+        (if (stream == WATCH_STREAM) selectWatchDrainSegments(rows, now, home) else selectDrainSegments(rows, now, home)).map { it.id }
 }

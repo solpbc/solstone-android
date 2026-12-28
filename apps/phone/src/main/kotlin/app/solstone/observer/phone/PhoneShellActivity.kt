@@ -76,6 +76,7 @@ import app.solstone.observer.formfactor.phone.PhoneSharedSourceInfo
 import app.solstone.observer.formfactor.phone.PhoneSourcesCatalogBinding
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
 import app.solstone.observer.formfactor.phone.withAdmission
+import app.solstone.observer.formfactor.phone.withPairingToFinish
 import app.solstone.observer.formfactor.phone.mergedStagedReviews
 import app.solstone.core.pl.validInAppJournalOpenPath
 import app.solstone.core.pl.visitedInAppJournalPathFromUrl
@@ -2819,10 +2820,9 @@ class PhoneShellActivity : ComponentActivity() {
                     journalVersion = keyedVersionReading,
                     pairedOffline = admittedInfo == null && confirmedKeyed != null,
                 ).let { visible ->
-                    if (approval?.approvalPending == true && keyedInfo == null && currentPairing == null) {
-                        visible.copy(paired = true, online = false, awaitingMarkConfirmation = false, connecting = false)
-                    } else if (approval?.waitingForMark == true && keyedInfo == null && currentPairing == null) {
-                        visible.copy(paired = true, online = false, awaitingMarkConfirmation = true, connecting = false)
+                    if ((approval?.approvalPending == true || approval?.waitingForMark == true) &&
+                        keyedInfo == null && currentPairing == null) {
+                        visible.withPairingToFinish(waitingForMark = approval?.waitingForMark == true)
                     } else if (visible.paired && !visible.refused && !visible.awaitingMarkConfirmation &&
                         mergedReviewCount > visible.importReviewCount) {
                         visible.copy(importReviewCount = mergedReviewCount)
@@ -3242,7 +3242,7 @@ class PhoneShellActivity : ComponentActivity() {
                     pairingViewModel.dispatch(PhonePairingEvent.OpenEntry, container.controller, stores)
                 },
                 onConfirmMark = {
-                    if (approval?.waitingForMark == true) {
+                    if (approval?.waitingForMark == true || approval?.approvalPending == true) {
                         approval.resume(stores)
                     } else if (isAwaitingMarkConfirmation()) {
                         pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)

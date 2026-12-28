@@ -217,6 +217,22 @@ class PhoneDefaultDetailPaneTest {
     }
 
     @Test
+    fun aPairingThatStoppedPartwayOffersToFinishIt() {
+        var finishes = 0
+        val unpaired = snapshot(paired = false, online = false, pendingCount = 0, awaitingMarkConfirmation = false)
+        val stopped = unpaired.copy(status = unpaired.status.withPairingToFinish(waitingForMark = false))
+        setWideContent(
+            status = stopped.status,
+            detailStatus = PhoneDefaultDetailStatus.Paired(stopped),
+            onConfirmMark = { finishes += 1 },
+        )
+
+        composeRule.onNodeWithTag("statusPairAgain").assertDoesNotExist()
+        composeRule.onNodeWithTag("statusFinishPairing").assertIsDisplayed().performClick()
+        assertEquals(1, finishes)
+    }
+
+    @Test
     fun loadingAndFailureAreGapHonestAndFailureCanRetryAgain() {
         var detailStatus by mutableStateOf<PhoneDefaultDetailStatus>(PhoneDefaultDetailStatus.Loading)
         var retries = 0

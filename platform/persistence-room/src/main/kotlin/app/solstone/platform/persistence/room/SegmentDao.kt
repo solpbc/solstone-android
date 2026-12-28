@@ -195,6 +195,16 @@ abstract class SegmentDao {
     @Query("SELECT * FROM segment WHERE stream = :stream AND state IN ('SEALED','UPLOADING','FAILED') ORDER BY sealed_at ASC, id ASC")
     abstract fun segmentsForDrain(stream: String): List<SegmentRow>
 
+    /** The newest segment in [stream], by recording time, that the journal [homeInstanceId] already has. */
+    @Query(
+        "SELECT * FROM segment WHERE stream = :stream AND home_instance_id IS :homeInstanceId AND (" +
+            "state = 'UPLOADED' " +
+            "OR (state = 'EVICTED' AND (last_error IS NULL OR last_error != '$SEGMENT_DISCARDED_LOCALLY')) " +
+            "OR (state = 'FAILED' AND last_error LIKE 'local copy unproven:%')) " +
+            "ORDER BY day DESC, segment DESC, sealed_at DESC, id DESC LIMIT 1",
+    )
+    abstract fun latestDelivered(stream: String, homeInstanceId: String?): SegmentRow?
+
     @Query("SELECT * FROM segment WHERE day = :day ORDER BY sealed_at ASC, id ASC")
     abstract fun segmentsByDay(day: String): List<SegmentRow>
 

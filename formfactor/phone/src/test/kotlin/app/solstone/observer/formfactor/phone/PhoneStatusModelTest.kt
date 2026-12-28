@@ -128,7 +128,7 @@ class PhoneStatusModelTest {
         )
         assertEquals(StatusPillKind.AWAITING_MARK_CONFIRMATION, statusPillKind(beatsSyncing))
 
-        val offlineBeatsAwaiting = PhoneStatusModel(
+        val awaitingBeatsOffline = PhoneStatusModel(
             paired = true,
             online = false,
             pendingCount = 2,
@@ -137,8 +137,13 @@ class PhoneStatusModelTest {
             recoveryCompleted = true,
             audioAwaitingCustody = false,
         )
-        assertEquals(StatusPillKind.OFFLINE, statusPillKind(offlineBeatsAwaiting))
-        assertEquals("offline · 2 waiting", statusPillText(offlineBeatsAwaiting))
+        assertEquals(StatusPillKind.AWAITING_MARK_CONFIRMATION, statusPillKind(awaitingBeatsOffline))
+        assertEquals("confirm the mark · 2 waiting", statusPillText(awaitingBeatsOffline))
+        assertTrue(statusPaneCopy(awaitingBeatsOffline)!!.confirm)
+        val refused = awaitingBeatsOffline.copy(refused = true)
+        assertEquals(StatusPillKind.REFUSED, statusPillKind(refused))
+        assertTrue(statusPaneCopy(refused)!!.pairAgain)
+        assertFalse(statusPaneCopy(refused)!!.confirm)
 
         val notPairedModel = PhoneStatusModel(
             paired = false,
@@ -637,7 +642,7 @@ class PhoneStatusModelTest {
 
     @Test
     fun withAdmissionCoversActiveOfflineAndInactiveWithVersion() {
-        val base = ready(paired = false, online = false).copy(connectivityKnown = false, journalAnswered = false, networkPresent = true)
+        val base = ready(paired = false, online = false).copy(journalAnswered = false, networkPresent = true)
         assertSame(base, base.withAdmission(active = false, pairedOffline = false))
 
         val reading = JournalVersionReading("2.0.112", JournalVersionFreshness.CURRENT)
@@ -650,6 +655,34 @@ class PhoneStatusModelTest {
         assertEquals(StatusPillKind.OFFLINE, statusPillKind(offline))
         assertFalse(statusPaneCopy(offline)!!.pairAgain)
         assertEquals("2.0.112", offline.journalVersion?.version)
+
+        // Nothing has read the link or the waiting count yet, so neither is claimed.
+        val cold = base.copy(connectivityKnown = false).withAdmission(active = false, pairedOffline = true)
+        assertTrue(cold.paired)
+        assertEquals(StatusPillKind.CONNECTING, statusPillKind(cold))
+        assertEquals(STATUS_CONNECTING, statusPillText(cold))
+    }
+
+    @Test
+    fun aPairingTheOwnerHasToFinishNeverReadsAsOfflineOrRefused() {
+        val unpaired = ready(paired = false, online = false, pendingCount = 2).copy(networkPresent = true)
+
+        val mark = unpaired.withPairingToFinish(waitingForMark = true)
+        assertEquals("confirm the mark · 2 waiting", statusPillText(mark))
+        val markPane = statusPaneCopy(mark)!!
+        assertTrue(markPane.confirm)
+        assertFalse(markPane.pairAgain || markPane.finishPairing)
+
+        for (read in listOf(true, false)) {
+            val stopped = unpaired.copy(connectivityKnown = read).withPairingToFinish(waitingForMark = false)
+            assertEquals(StatusPillKind.PAIRING_UNFINISHED, statusPillKind(stopped))
+            assertEquals(phoneText("android.pairing.approval.unfinished"), statusPillText(stopped))
+            assertEquals(phoneText("android.pairing.approval.unfinished"), linkFreeStatusLine(stopped))
+            val pane = statusPaneCopy(stopped)!!
+            assertTrue(pane.finishPairing)
+            assertFalse(pane.pairAgain || pane.confirm)
+            assertTrue(phoneText("android.pairing.approval.pending") in pane.lines)
+        }
     }
 
     @Test

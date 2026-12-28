@@ -62,18 +62,19 @@ class PhoneStatusSnapshotTest {
 
     @Test
     fun theSurfacesShowThePresentedConnectionNotTheLastAnswer() {
-        fun modelOf(connection: PresentedConnection) = phoneStatusSnapshotOf(
+        fun modelOf(connection: PresentedConnection, awaitingMark: Boolean = true) = phoneStatusSnapshotOf(
             backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 2, emptyList(), connection = connection),
             registered = emptyList(),
-            awaitingMarkConfirmation = true,
+            awaitingMarkConfirmation = awaitingMark,
             recoveryCompleted = true,
             audioAwaitingCustody = false,
         ).status
         assertEquals(StatusPillKind.CONNECTING, statusPillKind(modelOf(PresentedConnection.CONNECTING), 0L), "connecting wins over held")
-        assertEquals(StatusPillKind.OFFLINE, statusPillKind(modelOf(PresentedConnection.OFFLINE), 0L))
+        assertEquals(StatusPillKind.OFFLINE, statusPillKind(modelOf(PresentedConnection.OFFLINE, awaitingMark = false), 0L))
+        assertEquals(StatusPillKind.AWAITING_MARK_CONFIRMATION, statusPillKind(modelOf(PresentedConnection.OFFLINE), 0L), "held wins over offline")
         assertEquals(StatusPillKind.AWAITING_MARK_CONFIRMATION, statusPillKind(modelOf(PresentedConnection.CONNECTED), 0L))
-        val connectingPane = requireNotNull(statusPaneCopy(modelOf(PresentedConnection.CONNECTING), 0L))
-        val offlinePane = requireNotNull(statusPaneCopy(modelOf(PresentedConnection.OFFLINE), 0L))
+        val connectingPane = requireNotNull(statusPaneCopy(modelOf(PresentedConnection.CONNECTING, awaitingMark = false), 0L))
+        val offlinePane = requireNotNull(statusPaneCopy(modelOf(PresentedConnection.OFFLINE, awaitingMark = false), 0L))
         assertEquals(offlinePane, connectingPane, "the pane leads with the count and where it waits, as offline does")
     }
 

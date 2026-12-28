@@ -327,4 +327,39 @@ class RoomQueueStoreInstrumentedTest {
         const val DAY = "20260617"
         const val SEGMENT_BYTES = 50L
     }
+
+    @Test
+    fun latestDeliveredIsTheNewestRecordingThisJournalHas() {
+        fun add(id: String, state: QueueState, home: String?, error: String? = null, key: String = id) =
+            dao.insertSegmentWithFiles(
+                segment(id, state, sealedAt = 100).copy(segment = key, homeInstanceId = home, lastError = error),
+                listOf(file(id, "obsidian", "sha-$id")),
+            )
+        val stream = segment("any", QueueState.SEALED, sealedAt = 0).stream
+        fun latest(home: String?): String? {
+            val rows = QueueState.entries.flatMap(dao::segmentsByState)
+            val found = dao.latestDelivered(stream, home)?.id
+            assertEquals("The query and the rule must agree", latestDeliveredOf(rows, stream, home)?.id, found)
+            return found
+        }
+
+        assertNull(latest("home"))
+        add("080000_1", QueueState.UPLOADED, home = null)
+        assertEquals("080000_1", latest(null))
+        assertNull(latest("home"))
+        add("090000_1", QueueState.UPLOADED, "home")
+        assertEquals("090000_1", latest("home"))
+        add("100000_1", QueueState.EVICTED, "home")
+        assertEquals("100000_1", latest("home"))
+        add("110000_1", QueueState.FAILED, "home", "local copy unproven: link")
+        assertEquals("110000_1", latest("home"))
+
+        // Not taken by this journal: thrown away here, refused, waiting, or sent somewhere else.
+        add("120000_1", QueueState.EVICTED, "home", SEGMENT_DISCARDED_LOCALLY)
+        add("130000_1", QueueState.FAILED, "home", "hard failure")
+        add("140000_1", QueueState.SEALED, "home")
+        add("150000_1", QueueState.UPLOADED, "elsewhere")
+        assertEquals("110000_1", latest("home"))
+        assertEquals("150000_1", latest("elsewhere"))
+    }
 }

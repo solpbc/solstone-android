@@ -66,6 +66,9 @@ internal class FakeDrainStore(
             .filter { it.state == QueueState.SEALED || it.state == QueueState.UPLOADING || it.state == QueueState.FAILED }
             .sortedWith(compareBy<SegmentRow> { it.sealedAt }.thenBy { it.id })
 
+    override fun latestDelivered(stream: String, homeInstanceId: String?): SegmentRow? =
+        app.solstone.platform.persistence.room.latestDeliveredOf(rows.values.toList(), stream, homeInstanceId)
+
     override fun filesBySegmentId(id: String): List<SegmentFileRow> = mutableFiles[id].orEmpty()
 
     override fun advanceState(id: String, event: QueueEvent): QueueState {

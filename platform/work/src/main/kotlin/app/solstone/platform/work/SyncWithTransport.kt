@@ -100,7 +100,7 @@ internal fun <T, C> syncWithTransport(
                     ImportStageResult.PAIRING_LEFT -> return@use SyncOutcome.RETRY
                     else -> Unit
                 }
-                val dueNow = selectDrainSegments(store.segmentsForDrain(), now(), homeInstanceId)
+                val dueNow = dueSegments(store, now(), homeInstanceId)
                 val postCalendar = if (dueNow.none { it.stream == CALENDAR_STREAM }) {
                     false
                 } else {

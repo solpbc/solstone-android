@@ -312,6 +312,7 @@ class HomeBarInEveryLanguageTest {
                 CONNECTED.copy(pendingCountKnown = false),
                 CONNECTED.copy(awaitingMarkConfirmation = true),
                 CONNECTED.copy(awaitingMarkConfirmation = true, pendingCount = 1_234),
+                offline.copy(pairingUnfinished = true),
                 CONNECTED.copy(refused = true),
                 CONNECTED.copy(refused = true, pendingCount = 1_234),
                 CONNECTED.copy(paired = false),

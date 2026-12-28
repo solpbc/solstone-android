@@ -381,6 +381,23 @@ class HarnessSnapshotReadTest {
         assertFalse(uncertainStatus.calendarHeldForJournal)
         assertEquals(2, uncertainStatus.pendingCount)
 
+        // A keyed pairing speaks for the journal only when there is certainly no older one.
+        val keyedReader = RealBacklogStatusReader(
+            dao = dao,
+            plStatus = { HarnessPlStatus.Reachable(200) },
+            identityStore = throwingIdentityStore,
+            coordinator = coordinator,
+            calendarCapability = { instance, _ -> if (instance == "inst-1") 0 else null },
+            publisher = pub,
+            keyedJournal = { "inst-1" to "sha256:ca-1" },
+        )
+        assertNull(keyedReader.read().journalVersion)
+        pub.snapshot = PairingGraphSnapshot.Absent(4L)
+        val keyedStatus = keyedReader.read()
+        assertEquals("0.9.9", keyedStatus.journalVersion?.version)
+        assertTrue(keyedStatus.calendarHeldForJournal)
+        assertEquals(0, keyedStatus.pendingCount)
+
         // Legacy null-publisher fallback still reads identityStore.
         val legacyStore = CountingIdentityStore(home(instanceId = "inst-1", caFp = "sha256:ca-1"))
         val legacyReader = RealBacklogStatusReader(

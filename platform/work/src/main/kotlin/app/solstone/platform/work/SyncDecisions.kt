@@ -25,6 +25,7 @@ import app.solstone.platform.persistence.room.SegmentFileRow
 import app.solstone.platform.persistence.room.SegmentRow
 import app.solstone.platform.persistence.room.SyncStateRow
 import app.solstone.platform.persistence.room.isSealedQueuedWaitingSegment
+import app.solstone.platform.persistence.room.isUnfixableFailedSegment
 
 fun isRetryDue(
     state: QueueState,
@@ -34,13 +35,13 @@ fun isRetryDue(
     lastError: String? = null,
     now: Long,
 ): Boolean {
-    if (lastError == "removed_in_journal" || lastError == "calendar_note_invalid" || lastError == "obsidian_note_invalid" || lastError in SCREENSHOT_TERMINAL) return false
+    if (lastError in FINISHED_ERRORS) return false
     return when (state) {
         QueueState.SEALED,
         QueueState.UPLOADING -> true
         QueueState.FAILED -> {
             // A day the journal has not reached yet is a hold, not a refusal of the bytes.
-            val decision = if (lastError == "screenshot_ahead") {
+            val decision = if (lastError == "screenshot_ahead" || lastError == "obsidian_note_ahead") {
                 RetryDecision.RETRY
             } else {
                 classify(lastStatusCode, ioError = lastStatusCode == null)
@@ -71,41 +72,62 @@ fun retryBackoffMs(attemptCount: Int, decision: RetryDecision): Long =
  * went to, so a FAILED row whose last attempt went to any other journal (or to none this version
  * recorded) is due at once: the journal the device is paired with now gets its own first try,
  * and no journal the owner has left decides when it comes.
+ *
+ * [latestObsidian] is the newest Obsidian window that journal already has.
  */
-fun selectDrainSegments(segments: List<SegmentRow>, now: Long, homeInstanceId: String? = null): List<SegmentRow> {
+fun selectDrainSegments(
+    segments: List<SegmentRow>,
+    now: Long,
+    homeInstanceId: String? = null,
+    latestObsidian: SegmentRow? = null,
+): List<SegmentRow> {
     // Only the oldest undelivered Obsidian window can run. Backoff on that window
     // holds later changes; otherwise a later edit can make an earlier rename stale.
+    // A window the journal refused holds nothing while it waits, and once the journal
+    // has a later one it stays put: sending it then would undo the later change.
     val obsidianHead = segments.filter { it.stream == OBSIDIAN_STREAM &&
         it.state in setOf(QueueState.SEALED, QueueState.UPLOADING, QueueState.FAILED) &&
-        it.lastError !in setOf("removed_in_journal", "obsidian_note_invalid") }
-        .minWithOrNull(compareBy({ it.day }, { it.segment }, { it.sealedAt }, { it.id }))?.id
+        it.lastError !in FINISHED_ERRORS }
+        .sortedWith(OBSIDIAN_ORDER)
+        .firstOrNull {
+            !isUnfixableFailedSegment(it, homeInstanceId) ||
+                isDue(it, now, homeInstanceId) && (latestObsidian == null || OBSIDIAN_ORDER.compare(it, latestObsidian) > 0)
+        }?.id
     return segments.filter {
         it.stream in DELIVERY_STREAMS && it.stream != WATCH_STREAM && (it.stream != OBSIDIAN_STREAM || it.id == obsidianHead) &&
-            (isRetryDue(it.state, it.attemptCount, it.lastAttemptAt, it.lastStatusCode, it.lastError, now) ||
-                failedAtAnotherJournal(it, homeInstanceId))
+            isDue(it, now, homeInstanceId)
     }
 }
 
-fun selectWatchDrainSegments(segments: List<SegmentRow>, now: Long, homeInstanceId: String? = null): List<SegmentRow> =
-    segments.filter { it.stream == WATCH_STREAM }
+/** What a drain can take from [store] now. */
+internal fun dueSegments(store: DrainStore, now: Long, homeInstanceId: String?): List<SegmentRow> =
+    selectDrainSegments(store.segmentsForDrain(), now, homeInstanceId, store.latestDelivered(OBSIDIAN_STREAM, homeInstanceId))
+
+fun selectWatchDrainSegments(segments: List<SegmentRow>, now: Long, homeInstanceId: String? = null): List<SegmentRow> {
+    val (refused, waiting) = segments.filter { it.stream == WATCH_STREAM && it.lastError !in FINISHED_ERRORS }
         .sortedWith(compareBy({ it.sealedAt }, { it.id }))
-        .takeWhile {
-            // A retrying head holds back every younger segment from this source.
-            isRetryDue(it.state, it.attemptCount, it.lastAttemptAt, it.lastStatusCode, it.lastError, now) ||
-                failedAtAnotherJournal(it, homeInstanceId)
-        }
+        .partition { isUnfixableFailedSegment(it, homeInstanceId) }
+    // A retrying head holds back every younger segment from this source. One that can't be fixed
+    // holds nothing back, and takes its own slow retry after the rest.
+    return waiting.takeWhile { isDue(it, now, homeInstanceId) } + refused.filter { isDue(it, now, homeInstanceId) }
+}
+
+private val OBSIDIAN_ORDER = compareBy<SegmentRow>({ it.day }, { it.segment }, { it.sealedAt }, { it.id })
 
 /** The attempt count a new attempt at [homeInstanceId] records: back-off starts over at a new journal. */
 fun nextAttemptCount(segment: SegmentRow, homeInstanceId: String?): Int =
     if (segment.homeInstanceId == homeInstanceId) segment.attemptCount + 1 else 1
 
-private fun failedAtAnotherJournal(segment: SegmentRow, homeInstanceId: String?): Boolean =
-    segment.state == QueueState.FAILED &&
-        segment.lastError != "removed_in_journal" &&
-        segment.lastError != "calendar_note_invalid" &&
-        segment.lastError != "obsidian_note_invalid" &&
-        segment.lastError !in SCREENSHOT_TERMINAL &&
-        segment.homeInstanceId != homeInstanceId
+private fun isDue(segment: SegmentRow, now: Long, homeInstanceId: String?): Boolean =
+    if (segment.state == QueueState.FAILED && segment.homeInstanceId != homeInstanceId) {
+        segment.lastError !in FINISHED_ERRORS && !failedOnThisPhone(segment.lastError)
+    } else {
+        isRetryDue(segment.state, segment.attemptCount, segment.lastAttemptAt, segment.lastStatusCode, segment.lastError, now)
+    }
+
+/** What went wrong with the phone's own copy goes wrong at every journal. */
+private fun failedOnThisPhone(error: String?): Boolean =
+    error == "payload missing" || error == "payload unreadable" || error?.startsWith("local copy unproven:") == true
 
 fun reconstructManifest(
     segment: SegmentRow,
@@ -270,6 +292,9 @@ private fun SegmentSyncResult.severityRank(): Int =
     }
 
 private val SCREENSHOT_TERMINAL = setOf("screenshot_invalid", "multipart_part_too_large")
+
+/** Never sent again, and never in the way of anything else. */
+private val FINISHED_ERRORS = SCREENSHOT_TERMINAL + setOf("removed_in_journal", "calendar_note_invalid", "obsidian_note_invalid")
 
 private fun calendarNoteInvalid(root: Map<*, *>): Boolean {
     val fields = listOf("detail", "reason_code").mapNotNull { key ->

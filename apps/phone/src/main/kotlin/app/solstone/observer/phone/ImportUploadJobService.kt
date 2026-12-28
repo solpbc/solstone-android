@@ -45,19 +45,7 @@ import java.util.concurrent.atomic.AtomicReference
  * runner can own any upload offset at a time.
  */
 class ImportUploadJobService : JobService() {
-    @Volatile
-    private var lastNetwork: Network? = null
-
-    @Volatile
-    private var currentParams: JobParameters? = null
-
-    @Volatile
-    private var currentControl: ResumableImportSessionControl? = null
-
-    @Volatile
-    private var hasRemainingWork: Boolean = true
-
-    private var progressListener: ((ImportUploadProgressEvent) -> Unit)? = null
+    private val runs = ImportUploadRuns<Network>()
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = applicationContext
@@ -70,13 +58,7 @@ class ImportUploadJobService : JobService() {
             return false
         }
         ImportUploadNotification.cancelStandalone(app)
-        currentParams = params
-        currentControl = control
-        hasRemainingWork = true
         startedUidtJobCountForTests.incrementAndGet()
-        if (Build.VERSION.SDK_INT >= 28) {
-            lastNetwork = params.network
-        }
 
         // Post the mandatory UIDT notification synchronously on main thread with zero Room I/O;
         // the background worker updates it immediately with confirmed progress once started.
@@ -108,8 +90,10 @@ class ImportUploadJobService : JobService() {
                 )
             }
         }
-        progressListener = listener
         ImportCustodyStore.addProgressListener(listener)
+        val run = runs.start(control, if (Build.VERSION.SDK_INT >= 28) params.network else null) {
+            ImportCustodyStore.removeProgressListener(listener)
+        }
 
         jobExecutor.execute {
             var reschedule = false
@@ -139,13 +123,10 @@ class ImportUploadJobService : JobService() {
                     },
                 )
                 reschedule = outcome == ResumableImportRunOutcome.RESCHEDULE
-                hasRemainingWork = reschedule
+                run.hasRemainingWork = reschedule
             } finally {
-                ImportCustodyStore.removeProgressListener(listener)
-                progressListener = null
+                run.release()
                 activeControl.compareAndSet(control, null)
-                currentControl = null
-                currentParams = null
                 finishedRunsCountForTests.incrementAndGet()
                 runCatching { jobFinished(params, reschedule) }
             }
@@ -154,26 +135,16 @@ class ImportUploadJobService : JobService() {
     }
 
     override fun onNetworkChanged(params: JobParameters) {
-        currentParams = params
-        if (Build.VERSION.SDK_INT >= 28) {
-            val nextNetwork = params.network
-            val switched = nextNetwork != null && lastNetwork != null && nextNetwork != lastNetwork
-            lastNetwork = nextNetwork
-            currentControl?.signalNetworkChange(interruptActiveConnection = switched)
-        } else {
-            currentControl?.signalNetworkChange(interruptActiveConnection = false)
-        }
+        runs.networkChanged(if (Build.VERSION.SDK_INT >= 28) params.network else null)
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        val control = currentControl
-        control?.requestStop()
-        activeControl.compareAndSet(control, null)
-        progressListener?.let { ImportCustodyStore.removeProgressListener(it) }
-        progressListener = null
-        currentParams = null
+        val run = runs.latest ?: return true
+        run.control.requestStop()
+        activeControl.compareAndSet(run.control, null)
+        run.release()
         // Let JobScheduler reschedule the UIDT job when constraints recover if work remains.
-        return hasRemainingWork
+        return run.hasRemainingWork
     }
 
     private fun postJobNotification(
@@ -344,6 +315,36 @@ class ImportUploadJobService : JobService() {
             }
             return true
         }
+    }
+}
+
+/**
+ * The job runs one service instance has started. A stopped run can take a while to end, and by then
+ * the next may be going, so each run ends by changing its own state and nothing else.
+ */
+internal class ImportUploadRuns<N : Any> {
+    @Volatile
+    var latest: Run<N>? = null
+        private set
+
+    fun start(control: ResumableImportSessionControl, network: N?, release: () -> Unit): Run<N> =
+        Run(control, network, release).also { latest = it }
+
+    fun networkChanged(network: N?) {
+        val run = latest ?: return
+        val switched = network != null && run.network != null && network != run.network
+        run.network = network
+        run.control.signalNetworkChange(interruptActiveConnection = switched)
+    }
+
+    class Run<N : Any>(
+        val control: ResumableImportSessionControl,
+        @Volatile internal var network: N?,
+        val release: () -> Unit,
+    ) {
+        /** Whether stopping this run should ask for another. */
+        @Volatile
+        var hasRemainingWork: Boolean = true
     }
 }
 

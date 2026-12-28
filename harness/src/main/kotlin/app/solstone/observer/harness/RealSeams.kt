@@ -691,24 +691,29 @@ class RealBacklogStatusReader(
     private val present: ((Int, Boolean) -> PresentedStatus)? = null,
     private val publisher: PairingPublisher? = null,
     private val currentJournalId: () -> String? = { null },
+    /** The keyed pairing's journal and its CA fingerprint, read only when there is no older pairing. */
+    private val keyedJournal: () -> Pair<String, String>? = { null },
 ) : BacklogStatusReader {
     override fun read(): HarnessBacklogStatus {
         val status = plStatus()
+        val snapshot = publisher?.currentSnapshot()
         val identity = if (publisher != null) {
-            (publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.home
+            (snapshot as? PairingGraphSnapshot.Committed)?.home
         } else {
             identityStore?.load()
         }
-        val journalVersion = if (identity != null && coordinator != null) {
-            coordinator.currentReading(identity.instanceId, identity.caChainFingerprint)
+        val journal = identity?.let { it.instanceId to it.caChainFingerprint }
+            ?: if (snapshot == null || snapshot is PairingGraphSnapshot.Absent) keyedJournal() else null
+        val journalVersion = if (journal != null && coordinator != null) {
+            coordinator.currentReading(journal.first, journal.second)
         } else {
             null
         }
         val importBacklog = imports?.let { runCatching(it).getOrNull() }
         val instance = identity?.instanceId ?: currentJournalId()
         val rawCalendarPending = dao.pendingCount(CALENDAR_STREAM, instance)
-        val calendarHeldForJournal = identity != null &&
-            calendarCapability(identity.instanceId, identity.caChainFingerprint) == 0 &&
+        val calendarHeldForJournal = journal != null &&
+            calendarCapability(journal.first, journal.second) == 0 &&
             rawCalendarPending > 0
         val calendarPending = if (calendarHeldForJournal) 0 else rawCalendarPending
         val obsidianSupported = obsidianCapability() != false

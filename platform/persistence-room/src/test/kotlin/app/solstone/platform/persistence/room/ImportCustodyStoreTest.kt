@@ -1512,4 +1512,65 @@ class ImportCustodyStoreTest {
             attentionInstanceId = null,
             attentionJournalVersion = null,
         )
+
+    @Test
+    fun anUploadUnderWayHoldsTheRestOnlyForAnotherJournal() {
+        val root = Files.createTempDirectory("import-same-journal")
+        try {
+            val dao = InMemoryImportDao()
+            val store = ImportCustodyStore(root, dao)
+            val id = publishFile(store, root, 1024)
+            assertEquals(ImportChange.DONE, store.beginExchange(id, "here", "2.1.0"))
+            try {
+                // Sent whole, it has no saved upload to say which journal it is with.
+                assertTrue(store.prepareForJournal("here"))
+                assertFalse(store.prepareForJournal("elsewhere"))
+                assertTrue(store.recordUploadProgress(id, "upl", "here", 256L))
+                assertTrue(store.prepareForJournal("here"))
+                assertFalse(store.prepareForJournal("elsewhere"))
+                assertEquals("upl", dao.byId(id)!!.uploadId)
+                assertEquals(256L, dao.byId(id)!!.uploadOffset)
+            } finally {
+                store.endExchange(id)
+            }
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun recordingARetryNeverPutsBackAnOlderUploadOffset() {
+        val root = Files.createTempDirectory("import-retry-race")
+        try {
+            val rows = InMemoryImportDao()
+            val betweenReadAndWrite = java.util.concurrent.atomic.AtomicReference<(() -> Unit)?>(null)
+            val dao = object : ImportDao by rows {
+                override fun byId(id: String): ImportItemRow? =
+                    rows.byId(id).also { betweenReadAndWrite.getAndSet(null)?.invoke() }
+            }
+            val store = ImportCustodyStore(root, dao)
+            val id = publishFile(store, root, 1024)
+            assertTrue(store.recordUploadProgress(id, "upl", "here", 256L))
+
+            lateinit var upload: Thread
+            betweenReadAndWrite.set {
+                upload = thread { store.recordUploadProgress(id, "upl", "here", 512L) }
+                // Time enough for the offset to land here if nothing holds it back.
+                upload.join(500)
+            }
+            assertTrue(store.markRetry(id, "here", 10_000L))
+            upload.join(5_000)
+
+            assertEquals(512L, rows.byId(id)!!.uploadOffset)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    private fun publishFile(store: ImportCustodyStore, root: Path, size: Int): String {
+        val id = store.begin("file")!!
+        Files.write(root.resolve(".staging").resolve(id).resolve("payload"), ByteArray(size))
+        assertTrue(store.publish(id, "file.bin", "application/octet-stream", size.toLong()))
+        return id
+    }
 }

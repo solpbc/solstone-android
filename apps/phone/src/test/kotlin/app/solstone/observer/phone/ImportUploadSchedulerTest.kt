@@ -3,7 +3,11 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.platform.work.ResumableImportSessionControl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImportUploadSchedulerTest {
@@ -124,5 +128,25 @@ class ImportUploadSchedulerTest {
                 isResumeOnly = false,
             ),
         )
+    }
+
+    @Test
+    fun aStoppedRunThatEndsLateLeavesTheNextOneAlone() {
+        val runs = ImportUploadRuns<String>()
+        val released = mutableListOf<String>()
+        val first = runs.start(ResumableImportSessionControl(), "wifi") { released += "first" }
+        first.control.requestStop()
+        val second = runs.start(ResumableImportSessionControl(), "wifi") { released += "second" }
+
+        first.hasRemainingWork = false
+        first.release()
+
+        assertSame(second, runs.latest)
+        assertTrue("Stopping the second run must still ask for another", second.hasRemainingWork)
+        assertEquals(listOf("first"), released)
+        runs.networkChanged("cell")
+        assertEquals("A network change must reach the run that is going", "cell", second.network)
+        assertEquals("wifi", first.network)
+        assertFalse(second.control.isStopped)
     }
 }

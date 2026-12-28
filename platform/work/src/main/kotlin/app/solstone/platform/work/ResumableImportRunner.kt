@@ -5,12 +5,15 @@ package app.solstone.platform.work
 
 import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.JournalConfirmationPolicy
+import app.solstone.core.identity.JournalVersionRecord
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.confirmedFor
 import app.solstone.core.pl.JournalAttempt
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.TransferTrackingPlHttpClient
+import app.solstone.core.pl.parseJournalVersionCurrent
+import app.solstone.core.pl.readSystemStatus
 import app.solstone.core.queue.resumableChunkRetryDelayMs
 import app.solstone.platform.persistence.room.ImportCustodyStore
 import app.solstone.platform.pl.transport.conscrypt.RelayDialWaitingException
@@ -142,7 +145,7 @@ fun runResumableImportUploadLoop(
         }
         val legacySnapshot = if (keyedAcquire != null) stores.publisher.currentSnapshot() else null
         val instanceId: String
-        val journalVersion: String
+        val known: ImportJournalVersion
         val stageOutcome: ImportStageResult
         val progressBefore: Map<String, Long>
         if (keyedAcquire != null && legacySnapshot !is PairingGraphSnapshot.Committed) {
@@ -161,10 +164,8 @@ fun runResumableImportUploadLoop(
                 val keyed = stores.activeKeyedJournal() ?: return ResumableImportRunOutcome.FINISHED
                 if (keyed.observed.value === KeyedJournal.Empty) {
                     val stored = keyed.confirmedPairing() ?: return ResumableImportRunOutcome.FINISHED
-                    val rec = stores.journalVersionStore.load()
-                    val ver = rec?.version.orEmpty()
-                    val preGate = importVersionGate(rec, stored.pairing.instanceId, stored.caFingerprint)
-                    if (preGate != ImportVersionGate.SUPPORTED || !hasDeliverableImports(importStore, stored.pairing.instanceId, ver, now())) {
+                    val saved = savedImportVersion(stores, stored.pairing.instanceId, stored.caFingerprint)
+                    if (!saved.hasWork(importStore, stored.pairing.instanceId, now())) {
                         return ResumableImportRunOutcome.FINISHED
                     }
                 }
@@ -202,23 +203,18 @@ fun runResumableImportUploadLoop(
                         importStore.clearRetrySchedule()
                         continue
                     }
-                    val record = stores.journalVersionStore.load()
-                    journalVersion = record?.version.orEmpty()
-                    val gate = importVersionGate(record, instanceId, admission.caFingerprint)
-                    if (gate != ImportVersionGate.SUPPORTED) {
+                    known = savedImportVersion(stores, instanceId, admission.caFingerprint)
+                    if (!known.hasWork(importStore, instanceId, now())) {
                         return ResumableImportRunOutcome.FINISHED
                     }
-                    if (!hasDeliverableImports(importStore, instanceId, journalVersion, now())) {
-                        return ResumableImportRunOutcome.FINISHED
-                    }
-                    progressBefore = snapshotConfirmedBytes(importStore, instanceId, journalVersion)
+                    progressBefore = snapshotConfirmedBytes(importStore, instanceId, known.version)
                     stageOutcome = executeKeyedImportPass(
                         admission = admission,
                         alive = alive,
                         retriedItems = retriedItems,
                         deliveryStore = deliveryStore,
-                        journalVersion = journalVersion,
-                        gate = gate,
+                        stores = stores,
+                        known = known,
                         control = control,
                         onObservedThreshold = onObservedThreshold,
                         now = now,
@@ -257,25 +253,19 @@ fun runResumableImportUploadLoop(
             importStore.resetReviewItemsForInstanceChange(instanceId)
             importStore.resetUploadSessionsForInstanceChange(instanceId)
 
-            val record = stores.journalVersionStore.load()
-            journalVersion = record?.version.orEmpty()
-            val gate = importVersionGate(record, instanceId, credentials.identity.caChainFingerprint)
-            if (gate != ImportVersionGate.SUPPORTED) {
-                return ResumableImportRunOutcome.FINISHED
-            }
-            if (!hasDeliverableImports(importStore, instanceId, journalVersion, now())) {
+            known = savedImportVersion(stores, instanceId, credentials.identity.caChainFingerprint)
+            if (!known.hasWork(importStore, instanceId, now())) {
                 return ResumableImportRunOutcome.FINISHED
             }
 
-            progressBefore = snapshotConfirmedBytes(importStore, instanceId, journalVersion)
+            progressBefore = snapshotConfirmedBytes(importStore, instanceId, known.version)
             stageOutcome = executeSingleImportPass(
                 stores = stores,
                 retriedItems = retriedItems,
                 credentials = credentials,
                 attemptPairing = attemptPairing,
                 importStore = importStore,
-                journalVersion = journalVersion,
-                gate = gate,
+                known = known,
                 control = control,
                 onObservedThreshold = onObservedThreshold,
                 openClient = openClient,
@@ -284,11 +274,11 @@ fun runResumableImportUploadLoop(
                 log = log,
             )
         }
-        val progressAfter = snapshotConfirmedBytes(importStore, instanceId, journalVersion)
+        val progressAfter = snapshotConfirmedBytes(importStore, instanceId, known.version)
         val madeProgress = progressAfter != progressBefore
 
         if (control.isStopped) {
-            val stillHasWork = hasDeliverableImports(importStore, instanceId, journalVersion, now())
+            val stillHasWork = known.hasWork(importStore, instanceId, now())
             return if (stillHasWork) ResumableImportRunOutcome.RESCHEDULE else ResumableImportRunOutcome.FINISHED
         }
 
@@ -305,7 +295,7 @@ fun runResumableImportUploadLoop(
 
             ImportStageResult.CLEAN -> {
                 retryAttempt = 0
-                if (!hasDeliverableImports(importStore, instanceId, journalVersion, now())) {
+                if (!known.hasWork(importStore, instanceId, now())) {
                     return ResumableImportRunOutcome.FINISHED
                 }
             }
@@ -334,13 +324,57 @@ fun runResumableImportUploadLoop(
     return ResumableImportRunOutcome.RESCHEDULE
 }
 
+/**
+ * What a run knows of the journal's version. Not knowing it yet is no reason to hold imports back:
+ * the pass asks for it on the connection it opens.
+ */
+private class ImportJournalVersion(var version: String, var gate: ImportVersionGate) {
+    fun hasWork(store: ImportCustodyStore, instanceId: String, now: Long): Boolean = when (gate) {
+        ImportVersionGate.TOO_OLD -> false
+        // The journal that answers may take any of them, one with a caption included.
+        ImportVersionGate.UNKNOWN -> store.eligible(instanceId, version, now, 1).isNotEmpty()
+        ImportVersionGate.SUPPORTED -> hasDeliverableImports(store, instanceId, version, now)
+    }
+}
+
+private fun savedImportVersion(stores: SyncStores, instanceId: String, caFingerprint: String): ImportJournalVersion {
+    val record = stores.journalVersionStore.load()
+    val gate = importVersionGate(record, instanceId, caFingerprint)
+    return ImportJournalVersion(if (gate == ImportVersionGate.UNKNOWN) "" else record?.version.orEmpty(), gate)
+}
+
+/** Ask an open connection for the version when it isn't known yet. Null means imports can go. */
+private fun learnImportVersion(
+    known: ImportJournalVersion,
+    client: PlHttpClient,
+    stores: SyncStores,
+    pairing: PairingGeneration,
+    caFingerprint: String,
+    current: () -> Boolean,
+): ImportStageResult? {
+    if (known.gate != ImportVersionGate.UNKNOWN) return null
+    val answer = readSystemStatus(client, pairing.clientCertFingerprint)
+    if (!current()) return ImportStageResult.PAIRING_LEFT
+    when (answer.status) {
+        200 -> Unit
+        401, 403 -> return ImportStageResult.AUTH_STOP
+        408, 425, 429, in 500..599 -> return ImportStageResult.RETRY
+        else -> return ImportStageResult.HELD
+    }
+    val version = parseJournalVersionCurrent(answer.bodyText()) ?: return ImportStageResult.HELD
+    runCatching { stores.journalVersionCoordinator.recordObservedVersion(pairing.instanceId, caFingerprint, version) }
+    known.version = version
+    known.gate = importVersionGate(JournalVersionRecord(pairing.instanceId, caFingerprint, version), pairing.instanceId, caFingerprint)
+    return if (known.gate == ImportVersionGate.SUPPORTED) null else ImportStageResult.HELD
+}
+
 private fun executeKeyedImportPass(
     admission: KeyedJournal.Admission,
     alive: () -> Boolean,
     retriedItems: MutableSet<String>,
     deliveryStore: ImportCustodyStore,
-    journalVersion: String,
-    gate: ImportVersionGate,
+    stores: SyncStores,
+    known: ImportJournalVersion,
     control: ResumableImportSessionControl,
     onObservedThreshold: ((Long) -> Unit)?,
     now: () -> Long,
@@ -371,13 +405,17 @@ private fun executeKeyedImportPass(
                 }
                 else -> return@use ImportStageResult.RETRY
             }
+            learnImportVersion(known, client, stores, admission.pairing, admission.caFingerprint, alive)?.let {
+                if (it == ImportStageResult.AUTH_STOP) admission.result()
+                return@use it
+            }
             val stage = deliverImports(
                 http = client,
                 store = deliveryStore,
                 run = importRun,
                 instanceId = admission.pairing.instanceId,
-                journalVersion = journalVersion,
-                gate = gate,
+                journalVersion = known.version,
+                gate = known.gate,
                 pairingCurrent = alive,
                 now = now,
                 log = log,
@@ -409,8 +447,7 @@ private fun executeSingleImportPass(
     credentials: SyncCredentials.Ready,
     attemptPairing: PairingGeneration,
     importStore: ImportCustodyStore,
-    journalVersion: String,
-    gate: ImportVersionGate,
+    known: ImportJournalVersion,
     control: ResumableImportSessionControl,
     onObservedThreshold: ((Long) -> Unit)?,
     openClient: ((SyncTransport, ClientCredential) -> PlHttpClient)?,
@@ -469,13 +506,17 @@ private fun executeSingleImportPass(
                         }
                         else -> return@use ImportStageResult.RETRY
                     }
+                    learnImportVersion(known, client, stores, attemptPairing, credentials.identity.caChainFingerprint, pairingCurrent)?.let {
+                        if (it == ImportStageResult.AUTH_STOP) stores.pairingRefusalStore?.markRefused(attemptPairing)
+                        return@use it
+                    }
                     val stage = deliverImports(
                         http = client,
                         store = importStore,
                         run = importRun,
                         instanceId = credentials.identity.instanceId,
-                        journalVersion = journalVersion,
-                        gate = gate,
+                        journalVersion = known.version,
+                        gate = known.gate,
                         pairingCurrent = pairingCurrent,
                         now = now,
                         log = log,

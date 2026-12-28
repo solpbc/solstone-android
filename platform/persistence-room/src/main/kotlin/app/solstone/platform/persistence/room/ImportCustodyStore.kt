@@ -279,10 +279,10 @@ private val kindMap = ConcurrentHashMap<String, String>()
 private const val MAX_HANDOFF_RECEIPTS = 256
 
 /**
- * Items in the middle of a journal exchange, in process memory: the sync worker and the screens
- * run in one process, and a process death ends every exchange, so nothing is persisted.
+ * Items in the middle of an exchange, and the journal each is with. Kept in process memory: the sync worker and the
+ * screens run in one process, and a process death ends every exchange, so nothing is persisted.
  */
-private val inFlight: MutableSet<String> = ConcurrentHashMap.newKeySet()
+private val inFlight: MutableMap<String, String> = ConcurrentHashMap()
 private val livePhases = ConcurrentHashMap<String, String>()
 private val resumingItems: MutableSet<String> = ConcurrentHashMap.newKeySet()
 private val cancelRequested: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -541,9 +541,9 @@ class ImportCustodyStore(
         return try { dao.update(updated) > 0 } catch (_: Exception) { false }
     }
 
-    fun markRetry(id: String, instance: String, now: Long, jitterUnit: Double = 0.5): Boolean {
-        val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return false
-        if (row.state != "pending") return false
+    fun markRetry(id: String, instance: String, now: Long, jitterUnit: Double = 0.5): Boolean = ImportRootLock.withLock(root) {
+        val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return@withLock false
+        if (row.state != "pending") return@withLock false
         val count = if (row.backoffInstanceId == instance) row.attemptCount + 1 else 1
         val delayMs = if (row.uploadResumable) {
             app.solstone.core.queue.resumableChunkRetryDelayMs(count, jitterUnit)
@@ -556,7 +556,7 @@ class ImportCustodyStore(
             attemptCount = count,
             nextAttemptAt = nextAttempt,
         )
-        return try { dao.update(updated) > 0 } catch (_: Exception) { false }
+        try { dao.update(updated) > 0 } catch (_: Exception) { false }
     }
 
     /**
@@ -828,7 +828,7 @@ class ImportCustodyStore(
             cancelRequested.remove(key)
             livePhases.remove(key)
             resumingItems.remove(key)
-            inFlight.add(key)
+            inFlight[key] = instance
             ImportChange.DONE
         }
 
@@ -1030,6 +1030,7 @@ class ImportCustodyStore(
 
     // The reset counts are best effort. Only a successful inventory can show
     // that no pending item still carries another journal's review or upload.
+    // An exchange under way with this same journal is no reason to wait.
     fun prepareForJournal(instanceId: String): Boolean = ImportRootLock.withLock(root) {
         try {
             resetReviewItemsForInstanceChange(instanceId)
@@ -1038,7 +1039,7 @@ class ImportCustodyStore(
                 if (row.state == IMPORT_STATE_DELIVERED) return@none false
                 val reviewing = row.state == IMPORT_STATE_READY_TO_REVIEW || row.state == IMPORT_STATE_REVIEW_EXPIRED
                 val uploading = row.uploadId != null || row.uploadResumable || row.uploadOffset != 0L
-                isInFlight(row.id) || (reviewing && row.reviewInstanceId != instanceId) ||
+                (inFlight[kindKey(root, row.id)] ?: instanceId) != instanceId || (reviewing && row.reviewInstanceId != instanceId) ||
                     (uploading && row.uploadInstanceId != instanceId)
             }
         } catch (_: Exception) {

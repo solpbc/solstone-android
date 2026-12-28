@@ -44,6 +44,13 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
         return 1
     }
 
+    override fun latestDelivered(stream: String, homeInstanceId: String?): SegmentRow? =
+        latestDeliveredOf(
+            listOf(QueueState.UPLOADED, QueueState.EVICTED, QueueState.FAILED).flatMap(::segmentsByState),
+            stream,
+            homeInstanceId,
+        )
+
     override fun pendingSegmentSourcePairs(stream: String, homeInstanceId: String?): List<PendingSegmentSourcePair> =
         segmentsForDrain(stream)
             .filter { row ->
@@ -127,3 +134,14 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
         return 1
     }
 }
+
+/** [SegmentDao.latestDelivered] over rows already in memory. */
+fun latestDeliveredOf(rows: List<SegmentRow>, stream: String, homeInstanceId: String?): SegmentRow? =
+    rows.filter {
+        it.stream == stream && it.homeInstanceId == homeInstanceId && when (it.state) {
+            QueueState.UPLOADED -> true
+            QueueState.EVICTED -> it.lastError != SEGMENT_DISCARDED_LOCALLY
+            QueueState.FAILED -> it.lastError?.startsWith("local copy unproven:") == true
+            else -> false
+        }
+    }.maxWithOrNull(compareBy({ it.day }, { it.segment }, { it.sealedAt }, { it.id }))

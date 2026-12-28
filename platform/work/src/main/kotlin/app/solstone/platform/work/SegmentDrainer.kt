@@ -53,6 +53,9 @@ interface DrainStore {
     fun pendingCount(stream: String, homeInstanceId: String? = null): Int
     fun upsertSyncState(row: SyncStateRow)
     fun segmentRow(id: String): SegmentRow? = null
+
+    /** The newest [stream] segment the journal [homeInstanceId] already has, by recording time. */
+    fun latestDelivered(stream: String, homeInstanceId: String?): SegmentRow?
 }
 
 class RoomDrainStore(private val dao: SegmentDao) : DrainStore {
@@ -69,6 +72,8 @@ class RoomDrainStore(private val dao: SegmentDao) : DrainStore {
     override fun pendingCount(stream: String, homeInstanceId: String?): Int = dao.pendingCount(stream, homeInstanceId)
     override fun upsertSyncState(row: SyncStateRow) = dao.upsertSyncState(row)
     override fun segmentRow(id: String): SegmentRow? = dao.segmentById(id)
+    override fun latestDelivered(stream: String, homeInstanceId: String?): SegmentRow? =
+        dao.latestDelivered(stream, homeInstanceId)
 }
 
 internal fun drainSegments(
@@ -107,7 +112,7 @@ internal fun drainSegments(
     val held = mutableSetOf<String>()
     var dueRemaining = false
     while (!halted && !failedThisRun && !pairingLeft) {
-        val due = selectDrainSegments(store.segmentsForDrain(), now(), homeInstanceId)
+        val due = dueSegments(store, now(), homeInstanceId)
             .filter { it.id !in taken && it.id !in held }
             .filter { postCalendar || it.stream != CALENDAR_STREAM }
             .filter { it.stream != OBSIDIAN_STREAM || (postObsidian && obsidianCurrent()) }

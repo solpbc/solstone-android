@@ -328,6 +328,15 @@ private fun PhonePairedStatusSummary(
             Text(phoneText("android.status.confirm.mark"))
         }
     }
+    if (copy.finishPairing) {
+        // The same step as confirming: both reopen the pairing where it stopped.
+        TextButton(
+            onClick = onConfirmMark,
+            modifier = Modifier.startsOnPageEdge().testTag("statusFinishPairing"),
+        ) {
+            Text(phoneText("android.migration.try.again"))
+        }
+    }
     if (copy.pairAgain) {
         TextButton(
             onClick = onPairAgain,

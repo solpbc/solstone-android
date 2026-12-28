@@ -197,6 +197,10 @@ fun buildObserverFlavor(
         activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
         present = controller::presentConnection,
         publisher = stores.publisher,
+        keyedJournal = {
+            stores.displayPairing(includeOfflineKeyed = true)?.takeIf { it.keyed }
+                ?.let { it.pairing.instanceId to it.caChainFingerprint }
+        },
     )
     return SharedObserverFlavor(
         controller = controller,

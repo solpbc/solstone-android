@@ -495,6 +495,7 @@ class PhonePseudoLocaleTest {
                 "offline3" to baseModel.copy(online = false, pendingCount = 3, hasContentPending = true, networkPresent = true, journalAnswered = false),
                 "held0" to baseModel.copy(awaitingMarkConfirmation = true),
                 "held2" to baseModel.copy(awaitingMarkConfirmation = true, pendingCount = 2, hasContentPending = true),
+                "unfinished" to baseModel.copy(online = false, pairingUnfinished = true),
                 "syncing2" to baseModel.copy(pendingCount = 2, hasContentPending = true, activelyTransferring = true),
                 "linger" to baseModel.copy(pendingCount = 0, syncingLingers = true),
                 "waiting3" to baseModel.copy(pendingCount = 3, hasContentPending = true),
