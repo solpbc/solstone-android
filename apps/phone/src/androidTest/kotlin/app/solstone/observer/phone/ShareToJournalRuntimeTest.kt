@@ -59,6 +59,15 @@ class ShareToJournalRuntimeTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    private fun awaitSaved() {
+        runCatching { compose.waitUntil(10_000) { store.items(null, null).isNotEmpty() } }
+            .onFailure { throw AssertionError(whyNotSaved(), it) }
+    }
+
+    /** The app has reasons to refuse, a nearly full device among them. */
+    private fun whyNotSaved(): String =
+        "intake: ${ImportIntake.get(context).state.value}, ${context.filesDir.usableSpace} bytes free"
+
     private fun share(uri: Uri, mime: String, extraFlags: Int = 0): Intent =
         Intent(context, ShareToJournalActivity::class.java)
             .setAction(Intent.ACTION_SEND)
@@ -76,7 +85,7 @@ class ShareToJournalRuntimeTest {
             assertTrue("nothing is staged before add", stagingIsEmpty())
 
             compose.onNodeWithTag("shareSheet-add").performClick()
-            compose.waitUntil(10_000) { store.items(null, null).isNotEmpty() }
+            awaitSaved()
             // The item is saved before the sheet publishes its done line, so wait for the line.
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("shareSheet-done").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("shareSheet-done").assertExists()
@@ -124,7 +133,7 @@ class ShareToJournalRuntimeTest {
             compose.onNodeWithTag("shareSheet-add").performClick()
             compose.waitUntil(10_000) { runCatching { compose.onNodeWithTag("shareSheet-done").assertExists() }.isSuccess }
         }
-        assertEquals(2, store.items(null, null).size)
+        assertEquals(whyNotSaved(), 2, store.items(null, null).size)
         val finished = ImportIntake.get(context).state.value as IntakeState.Finished
         assertEquals(2, finished.outcome.accepted)
         assertEquals(1, finished.outcome.refused.size)
@@ -138,7 +147,7 @@ class ShareToJournalRuntimeTest {
             awaitReview("shareSheet-add")
             compose.onNodeWithTag("shareSheet-itemRefused").assertDoesNotExist()
             compose.onNodeWithTag("shareSheet-add").performClick()
-            compose.waitUntil(10_000) { store.items(null, null).isNotEmpty() }
+            awaitSaved()
         }
         val item = store.items(null, null).single()
         assertEquals(String(bytes), String(store.item(item.id)!!.payloadPath.toFile().readBytes()))
