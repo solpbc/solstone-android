@@ -717,19 +717,15 @@ private fun encode(rows: List<GapNoticeRow>): ByteArray = encodeGapRows(rows)
 internal fun pruneGapRows(rows: List<GapNoticeRow>, nowEpochMs: Long, zone: ZoneId): List<GapNoticeRow> {
     val today = localDate(nowEpochMs, zone)
     val ageCutoff = today.minusDays(30)
-    fun protected(row: GapNoticeRow): Boolean =
-        row.kind == "loss" && !row.seen && gapFoundInWindow(row.foundEpochMs, nowEpochMs, zone)
     val aged = rows.filter { row ->
-        protected(row) || !localDate(row.lastEpochMs, zone).isBefore(ageCutoff)
+        !localDate(row.lastEpochMs, zone).isBefore(ageCutoff)
     }
-    val protectedRows = aged.filter(::protected)
-    val otherLosses = aged.filter { it.kind == "loss" && !protected(it) }
+    val losses = aged.filter { it.kind == "loss" }
     val others = aged.filter { it.kind != "loss" }
-    val lossRoom = (500 - protectedRows.size).coerceAtLeast(0)
     val byAge = compareBy<GapNoticeRow> { it.firstEpochMs }.thenBy { it.id }
-    val keptLosses = if (otherLosses.size > lossRoom) otherLosses.sortedWith(byAge).takeLast(lossRoom) else otherLosses
+    val keptLosses = if (losses.size > 500) losses.sortedWith(byAge).takeLast(500) else losses
     val keptOthers = if (others.size > 1000) others.sortedWith(byAge).takeLast(1000) else others
-    val keep = (protectedRows + keptLosses + keptOthers).map { it.id }.toSet()
+    val keep = (keptLosses + keptOthers).map { it.id }.toSet()
     return aged.filter { it.id in keep }
 }
 

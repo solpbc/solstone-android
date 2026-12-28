@@ -37,11 +37,9 @@ import app.solstone.core.push.parsePushCatalog
 import app.solstone.core.screenshots.HistoryChoice
 import app.solstone.core.screenshots.confirmLabel
 import app.solstone.core.spool.GapConversionState
-import app.solstone.core.spool.GapDayLoss
 import app.solstone.core.spool.GapNoticeRow
 import app.solstone.core.spool.formatGapTechnicalDetails
 import app.solstone.core.spool.formatGapTechnicalRow
-import app.solstone.core.spool.gapDayLine
 import app.solstone.core.watch.courier.WatchSourcePageModel
 import app.solstone.observer.formfactor.shared.pairLinkDispatchText
 import app.solstone.observer.formfactor.shared.pairStatusText
@@ -371,12 +369,6 @@ class PhonePseudoLocaleTest {
 
             // 4. core/spool: GapNotice
             scenarios += "core.spool.gap_notice"
-            for (daysAgo in 0L..8L) {
-                val losses = listOf(GapDayLoss(now - daysAgo * 86_400_000L, now, false))
-                checkText("core.spool.gap_notice:day:$daysAgo", gapDayLine(losses, now, zone))
-            }
-            checkText("core.spool.gap_notice:undated", gapDayLine(listOf(GapDayLoss(null, now, false)), now, zone))
-            checkText("core.spool.gap_notice:since", gapDayLine(listOf(GapDayLoss(now - 86_400_000L, now, false), GapDayLoss(now, now, false)), now, zone))
             val gapRowNullCaptured = GapNoticeRow("g1", "FixtureKind", "FixtureSource", "FixtureGapReason", "FixtureMaterial", null, now, false, 2, now, now, now)
             checkText("core.spool.gap_notice:row_null_captured", formatGapTechnicalRow(gapRowNullCaptured, zone))
             checkText("core.spool.gap_notice:details_not_run", formatGapTechnicalDetails(emptyList(), GapConversionState.NotRun, now, zone))
@@ -483,7 +475,6 @@ class PhonePseudoLocaleTest {
             val baseModel = PhoneStatusModel(
                 paired = true, online = true, pendingCount = 0, hasContentPending = false,
                 awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false,
-                gateOpen = true,
             )
             val statusMatrix = listOf(
                 "unpaired" to baseModel.copy(paired = false, online = false),
@@ -501,9 +492,7 @@ class PhonePseudoLocaleTest {
                 "waiting3" to baseModel.copy(pendingCount = 3, hasContentPending = true),
                 "recovery" to baseModel.copy(recoveryCompleted = false),
                 "custody" to baseModel.copy(audioAwaitingCustody = true),
-                "gap" to baseModel.copy(gapLosses = listOf(PhoneGapLoss("g1", now, now, false))),
-                "unknown_unseen" to baseModel.copy(unknownPresent = true, unknownUnseen = true, unseenUnknownKeys = listOf("u1")),
-                "unknown_seen" to baseModel.copy(unknownPresent = true, unknownUnseen = false),
+                "unknown_present" to baseModel.copy(unknownPresent = true),
                 "import_attn" to baseModel.copy(importsNeedAttention = true),
                 "import_review" to baseModel.copy(importReviewCount = 2),
                 "cal_held" to baseModel.copy(calendarHeldForJournal = true),
@@ -520,7 +509,6 @@ class PhonePseudoLocaleTest {
             for ((name, m) in statusMatrix) {
                 checkText("phone.status_model:pill:$name", statusPillText(m, now, zone))
                 checkText("phone.status_model:linkFree:$name", linkFreeStatusLine(m, now, zone))
-                checkText("phone.status_model:gapDay:$name", gapDaySentence(m, now, zone))
                 audioCustodyLines(m, now, zone).forEach { checkText("phone.status_model:custody:$name", it) }
                 val pane = statusPaneCopy(m, now, zone)
                 if (pane != null) {

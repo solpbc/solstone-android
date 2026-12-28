@@ -630,22 +630,19 @@ class PhoneObserverScreenTest {
 
     @Test
     fun liveRegionAndStateDescriptionEqualTheVisibleSentence() {
-        val now = System.currentTimeMillis()
-        val notice = PhoneStatusModel(
+        val awaitingMark = PhoneStatusModel(
             paired = true,
             online = true,
             pendingCount = 0,
             hasContentPending = false,
-            awaitingMarkConfirmation = false,
+            awaitingMarkConfirmation = true,
             recoveryCompleted = true,
             audioAwaitingCustody = false,
-            gapLosses = listOf(PhoneGapLoss("loss", now, now, false)),
-            gateOpen = true,
         )
-        var model by mutableStateOf(notice)
+        var model by mutableStateOf(awaitingMark)
         composeRule.setContent { PhoneStatusPill(model = model, onClick = {}) }
         composeRule.waitForIdle()
-        assertLiveSentence("there's a gap in your journal")
+        assertLiveSentence("confirm the mark")
         composeRule.onNodeWithTag("statusDot", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("statusPulse").assertDoesNotExist()
 

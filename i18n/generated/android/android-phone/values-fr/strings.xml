@@ -412,27 +412,13 @@
     <item quantity="other">"terminé ⁨%1$s⁩"</item>
   </plurals>
   <string name="m616e64726f69642e6761702e6661696c65642e636f6e76657273696f6e2e726561736f6e">"échec ⁨%1$s⁩"</string>
-  <string name="m616e64726f69642e6761702e667269646179">"vendredi"</string>
   <string name="m616e64726f69642e6761702e6c6f636174696f6e">"localisation"</string>
   <string name="m616e64726f69642e6761702e6d61726b65642e666f726d61746761706c6f63616c74696d652e7a6f6e652e6578616374">" repère ⁨%1$s⁩"</string>
-  <string name="m616e64726f69642e6761702e6d6f6e646179">"lundi"</string>
   <string name="m616e64726f69642e6761702e6e6f742e72756e">"non exécuté"</string>
-  <string name="m616e64726f69642e6761702e7361747572646179">"samedi"</string>
   <string name="m616e64726f69642e6761702e7365656e">"vu"</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e6469646e2e74">"une partie de ce que tu as partagé n’est pas arrivée dans ton journal."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e7765656b6461796e616d65">"une partie de ce que tu as partagé depuis ⁨%1$s⁩ n’est pas arrivée dans ton journal."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179">"une partie de ce que tu as partagé depuis hier n’est pas arrivée dans ton journal."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e746f6461792e6469646e">"une partie de ce que tu as partagé aujourd’hui n’est pas arrivée dans ton journal."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179">"une partie de ce que tu as partagé ⁨%1$s⁩ n’est pas arrivée dans ton journal."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7965737465726461792e6469646e">"une partie de ce que tu as partagé hier n’est pas arrivée dans ton journal."</string>
-  <string name="m616e64726f69642e6761702e73756e646179">"dimanche"</string>
-  <string name="m616e64726f69642e6761702e74686572652e732e6761702e6a6f75726e616c">"il y a un intervalle manquant dans ton journal"</string>
-  <string name="m616e64726f69642e6761702e7468757273646179">"jeudi"</string>
-  <string name="m616e64726f69642e6761702e74756573646179">"mardi"</string>
   <string name="m616e64726f69642e6761702e756e6b6e6f776e">"inconnu"</string>
   <string name="m616e64726f69642e6761702e756e7365656e">"non vu"</string>
   <string name="m616e64726f69642e6761702e76616c75652e726f772e6b696e642e726f772e736f75726365">"⁨%1$s⁩ ⁨%2$s⁩ ⁨%3$s⁩ ⁨%4$s⁩ ⁨%5$s⁩ capturé ⁨%6$s⁩ ⁨%7$s⁩ nombre ⁨%8$s⁩⁨%9$s⁩"</string>
-  <string name="m616e64726f69642e6761702e7765646e6573646179">"mercredi"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e636c6f73652e61313179">"désactiver la caméra"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e66726f6e742e61313179">"caméra avant"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e726561722e61313179">"caméra arrière"</string>
@@ -1394,7 +1380,6 @@
     <item quantity="other">"⁨%1$s⁩ à examiner"</item>
   </plurals>
   <string name="m616e64726f69642e7374617475732e73796e63696e672e6a6f75726e616c">"synchronisation vers ton journal en cours…"</string>
-  <string name="m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265">"impossible de vérifier un élément inachevé"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"en attente de ta confirmation de la marque de ton journal"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"en attente de synchronisation"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c657465">"supprimer"</string>

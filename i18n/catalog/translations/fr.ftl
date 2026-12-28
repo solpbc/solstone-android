@@ -265,39 +265,26 @@ android.gap.complete.conversion.count = { $count ->
 
 android.gap.failed.conversion.reason = échec { $reason }
 
-android.gap.friday = vendredi
 
 android.gap.location = localisation
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }repère { $zone }
 
-android.gap.monday = lundi
 
 android.gap.not.run = non exécuté
 
-android.gap.saturday = samedi
 
 android.gap.seen = vu
 
-android.gap.some.what.shared.didn.t = une partie de ce que tu as partagé n’est pas arrivée dans ton journal.
 
-android.gap.some.what.shared.since.weekdayname = une partie de ce que tu as partagé depuis { $earliest } n’est pas arrivée dans ton journal.
 
-android.gap.some.what.shared.since.yesterday = une partie de ce que tu as partagé depuis hier n’est pas arrivée dans ton journal.
 
-android.gap.some.what.shared.today.didn = une partie de ce que tu as partagé aujourd’hui n’est pas arrivée dans ton journal.
 
-android.gap.some.what.shared.weekdayname.day = une partie de ce que tu as partagé { $day } n’est pas arrivée dans ton journal.
 
-android.gap.some.what.shared.yesterday.didn = une partie de ce que tu as partagé hier n’est pas arrivée dans ton journal.
 
-android.gap.sunday = dimanche
 
-android.gap.there.s.gap.journal = il y a un intervalle manquant dans ton journal
 
-android.gap.thursday = jeudi
 
-android.gap.tuesday = mardi
 
 android.gap.unknown = inconnu
 
@@ -305,7 +292,6 @@ android.gap.unseen = non vu
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } capturé { $captured } { $seen } nombre { $count }{ $marked }
 
-android.gap.wednesday = mercredi
 
 android.import.add.journal = ajouter à ton journal ?
 
@@ -1486,7 +1472,6 @@ android.status.reading.version.last.known = { $freshness ->
 
 android.status.syncing.journal = synchronisation vers ton journal en cours…
 
-android.status.unfinished.item.couldn.t.be = impossible de vérifier un élément inachevé
 
 android.status.waiting.confirm.journal.s.mark = en attente de ta confirmation de la marque de ton journal
 

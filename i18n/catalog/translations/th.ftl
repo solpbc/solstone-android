@@ -428,39 +428,26 @@ android.gap.complete.conversion.count = { $count ->
 
 android.gap.failed.conversion.reason = ไม่สำเร็จ { $reason }
 
-android.gap.friday = วันศุกร์
 
 android.gap.location = ตำแหน่ง
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }เวลาทำเครื่องหมาย { $zone }
 
-android.gap.monday = วันจันทร์
 
 android.gap.not.run = ยังไม่ได้ทำงาน
 
-android.gap.saturday = วันเสาร์
 
 android.gap.seen = พบแล้ว
 
-android.gap.some.what.shared.didn.t = บางส่วนที่คุณแชร์ส่งไปไม่ถึง
 
-android.gap.some.what.shared.since.weekdayname = บางส่วนที่คุณแชร์ตั้งแต่ { $earliest } ส่งไปไม่ถึง
 
-android.gap.some.what.shared.since.yesterday = บางส่วนที่คุณแชร์ตั้งแต่เมื่อวานส่งไปไม่ถึง
 
-android.gap.some.what.shared.today.didn = บางส่วนที่คุณแชร์วันนี้ส่งไปไม่ถึง
 
-android.gap.some.what.shared.weekdayname.day = บางส่วนที่คุณแชร์เมื่อ { $day } ส่งไปไม่ถึง
 
-android.gap.some.what.shared.yesterday.didn = บางส่วนที่คุณแชร์เมื่อวานส่งไปไม่ถึง
 
-android.gap.sunday = วันอาทิตย์
 
-android.gap.there.s.gap.journal = ข้อมูลใน journal ของคุณขาดช่วง
 
-android.gap.thursday = วันพฤหัสบดี
 
-android.gap.tuesday = วันอังคาร
 
 android.gap.unknown = ไม่ทราบ
 
@@ -468,7 +455,6 @@ android.gap.unseen = ยังไม่พบ
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } เวลารับข้อมูล { $captured } { $seen } จำนวน { $count }{ $marked }
 
-android.gap.wednesday = วันพุธ
 
 android.import.add.journal = เพิ่มใน journal ของคุณไหม?
 
@@ -1677,7 +1663,6 @@ android.status.ready.to.review.pill = { $count ->
 
 android.status.syncing.journal = กำลังซิงก์ไปยัง journal ของคุณ…
 
-android.status.unfinished.item.couldn.t.be = ตรวจรายการที่ยังไม่เสร็จไม่ได้
 
 android.status.waiting.confirm.journal.s.mark = รอให้คุณยืนยันเครื่องหมายของ journal ของคุณ
 

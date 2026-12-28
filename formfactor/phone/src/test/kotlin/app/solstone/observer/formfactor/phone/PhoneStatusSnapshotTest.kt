@@ -241,7 +241,6 @@ class PhoneStatusSnapshotTest {
 
     @Test
     fun passesThroughRecoveryAndCustodyFacts() {
-        val loss = PhoneGapLoss("loss", 1_700_000_000_000L, 1_700_000_000_000L, false)
         val snapshot = phoneStatusSnapshotOf(
             backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), pendingCount = 0, pendingSourceIds = emptyList()),
             registered = emptyList(),
@@ -249,21 +248,13 @@ class PhoneStatusSnapshotTest {
             recoveryCompleted = false,
             audioAwaitingCustody = true,
             gaps = PhoneGapStatus(
-                losses = listOf(loss),
                 unknownPresent = true,
-                unknownUnseen = true,
-                unseenUnknownKeys = listOf("draft/leaf"),
-                gateOpen = true,
                 technicalDetails = "complete 1",
             ),
         )
         assertFalse(snapshot.status.recoveryCompleted)
         assertTrue(snapshot.status.audioAwaitingCustody)
-        assertEquals(listOf(loss), snapshot.status.gapLosses)
         assertTrue(snapshot.status.unknownPresent)
-        assertTrue(snapshot.status.unknownUnseen)
-        assertEquals(listOf("draft/leaf"), snapshot.status.unseenUnknownKeys)
-        assertTrue(snapshot.status.gateOpen)
         assertEquals("complete 1", snapshot.status.gapTechnicalDetails)
     }
 

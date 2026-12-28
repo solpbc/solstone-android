@@ -184,7 +184,6 @@ class PhoneAppPseudoLocaleTest {
             val onlineStatus = PhoneStatusModel(
                 paired = true, online = true, pendingCount = 0, hasContentPending = false,
                 awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false,
-                gateOpen = true,
             )
             for (relay in listOf(null, "https://link.solstone.app", "https://fixture-host.example")) {
                 val home = PairedHome(

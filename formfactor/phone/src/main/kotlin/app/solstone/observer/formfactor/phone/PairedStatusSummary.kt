@@ -37,12 +37,6 @@ fun pairedStatusSummary(
         subLine = true,
         action = false,
     )
-    StatusPillKind.NOTICE -> PairedStatusSummary(
-        lead = PairedStatusLead.CAUGHT_UP,
-        markLineFollowsCount = false,
-        subLine = true,
-        action = false,
-    )
     StatusPillKind.AWAITING_MARK_CONFIRMATION -> if (!showCount) {
         PairedStatusSummary(
             lead = PairedStatusLead.MARK_LINE,

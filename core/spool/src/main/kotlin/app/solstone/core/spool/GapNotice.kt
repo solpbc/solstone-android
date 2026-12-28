@@ -12,18 +12,12 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 const val GAP_LOSS_FACT = "gap-loss"
-
-val GAP_HEADLINE get() = phoneText("android.gap.there.s.gap.journal")
-val GAP_UNDATED get() = phoneText("android.gap.some.what.shared.didn.t")
-val GAP_TODAY get() = phoneText("android.gap.some.what.shared.today.didn")
-val GAP_YESTERDAY get() = phoneText("android.gap.some.what.shared.yesterday.didn")
 
 val GAP_REASONS: Set<String> = setOf(
     "uncommitted window",
@@ -144,65 +138,6 @@ fun screenIndexHasRealSample(indexText: String): Boolean {
         val flags = parts[2].toIntOrNull() ?: return@any false
         flags and (1 shl 2) == 0
     }
-}
-
-/** Found local date is today or one of the previous 6 local dates. Not 6 times 24 hours. */
-fun gapFoundInWindow(foundEpochMs: Long, nowEpochMs: Long, zone: ZoneId): Boolean {
-    val today = localDate(nowEpochMs, zone)
-    val found = localDate(foundEpochMs, zone)
-    return !found.isAfter(today) && !found.isBefore(today.minusDays(6))
-}
-
-/** Local midnight at the start of [foundEpochMs]'s date plus 7 days. */
-fun gapWindowEndMillis(foundEpochMs: Long, zone: ZoneId): Long =
-    localDate(foundEpochMs, zone).plusDays(7).atStartOfDay(zone).toInstant().toEpochMilli()
-
-/** A failed sweep leaves the gate shut unless this install already opened it. */
-fun gapPassCompleted(sweepSucceeded: Boolean, opened: Boolean): Boolean = sweepSucceeded || opened
-
-data class GapDayLoss(
-    val capturedEpochMs: Long?,
-    val foundEpochMs: Long,
-    val seen: Boolean,
-)
-
-/**
- * Day line from unseen in-window losses only. An unseen loss outside the window does not change it.
- */
-fun gapDayLine(losses: List<GapDayLoss>, nowEpochMs: Long, zone: ZoneId): String? {
-    val inWindow = losses.filter { !it.seen && gapFoundInWindow(it.foundEpochMs, nowEpochMs, zone) }
-    if (inWindow.isEmpty()) return null
-    val today = localDate(nowEpochMs, zone)
-    val captureDates = inWindow.map { loss -> loss.capturedEpochMs?.let { localDate(it, zone) } }
-    if (captureDates.any { it == null || it.isBefore(today.minusDays(6)) }) return GAP_UNDATED
-    val days = captureDates.filterNotNull().toSortedSet()
-    if (days.size == 1) {
-        val day = days.first()
-        return when {
-            day == today -> GAP_TODAY
-            day == today.minusDays(1) -> GAP_YESTERDAY
-            !day.isBefore(today.minusDays(6)) && day.isBefore(today) ->
-                phoneText("android.gap.some.what.shared.weekdayname.day" , "day" to (weekdayName(day)))
-            else -> GAP_UNDATED
-        }
-    }
-    val earliest = days.first()
-    return when {
-        earliest == today.minusDays(1) -> phoneText("android.gap.some.what.shared.since.yesterday")
-        !earliest.isBefore(today.minusDays(6)) && earliest.isBefore(today) ->
-            phoneText("android.gap.some.what.shared.since.weekdayname" , "earliest" to (weekdayName(earliest)))
-        else -> GAP_UNDATED
-    }
-}
-
-fun weekdayName(day: LocalDate): String = when (day.dayOfWeek) {
-    DayOfWeek.MONDAY -> phoneText("android.gap.monday")
-    DayOfWeek.TUESDAY -> phoneText("android.gap.tuesday")
-    DayOfWeek.WEDNESDAY -> phoneText("android.gap.wednesday")
-    DayOfWeek.THURSDAY -> phoneText("android.gap.thursday")
-    DayOfWeek.FRIDAY -> phoneText("android.gap.friday")
-    DayOfWeek.SATURDAY -> phoneText("android.gap.saturday")
-    DayOfWeek.SUNDAY -> phoneText("android.gap.sunday")
 }
 
 data class GapNoticeRow(

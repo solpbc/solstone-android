@@ -137,8 +137,6 @@ fun PhoneObserverScreen(
     version: String = "",
     captureWidthDp: Int? = null,
     onConfirmMark: () -> Unit,
-    paneStatus: PhoneStatusModel? = status,
-    onStatusContentVisible: (Boolean) -> Unit = {},
     onDashboardLock: (() -> Unit)? = null,
     journalRests: Boolean = false,
     journalAsked: Long = 0,
@@ -221,8 +219,6 @@ fun PhoneObserverScreen(
             currentWindowAdaptiveInfo(supportLargeAndXLargeWidth = true).windowPosture
         },
         onConfirmMark = onConfirmMark,
-        paneStatus = paneStatus,
-        onStatusContentVisible = onStatusContentVisible,
         journalRests = journalRests,
         journalAsked = journalAsked,
         onJournalRest = onJournalRest,
@@ -304,8 +300,6 @@ internal fun PhoneObserverScreen(
     posture: Posture,
     captureWidthDp: Int? = null,
     onConfirmMark: () -> Unit,
-    paneStatus: PhoneStatusModel? = status,
-    onStatusContentVisible: (Boolean) -> Unit = {},
     onDashboardLock: (() -> Unit)? = null,
     journalRests: Boolean = false,
     journalAsked: Long = 0,
@@ -400,8 +394,6 @@ internal fun PhoneObserverScreen(
                 initialStatusOpen = initialStatusOpen,
                 version = version,
                 onConfirmMark = onConfirmMark,
-                paneStatus = paneStatus,
-                onStatusContentVisible = onStatusContentVisible,
                 onDashboardLock = onDashboardLock,
                 journalRests = journalRests,
                 journalAsked = journalAsked,
@@ -484,8 +476,6 @@ private fun PhoneObserverSides(
     initialStatusOpen: Boolean,
     version: String,
     onConfirmMark: () -> Unit,
-    paneStatus: PhoneStatusModel?,
-    onStatusContentVisible: (Boolean) -> Unit,
     onDashboardLock: (() -> Unit)?,
     journalRests: Boolean,
     journalAsked: Long,
@@ -625,7 +615,6 @@ private fun PhoneObserverSides(
     val homeHidden = two && memory.homeHidden
     val statusOpen = paneStates.isOpen(PhonePane.STATUS)
     val shelfOpen = paneStates.isOpen(PhonePane.SHELF)
-    val paneModel = paneStatus ?: status
     val top = detailStack.toList().lastOrNull()
     val webTile = tiles.open?.takeIf { two }
     val onTop = two && (!pages.isEmpty || webTile != null)
@@ -704,18 +693,6 @@ private fun PhoneObserverSides(
     val hasImportWaiting = importState.rows.isNotEmpty() || importState.interrupted
     val statusAtRest = !(defaultDetailStatus is PhoneDefaultDetailStatus.Unpaired &&
         !defaultDetailStatus.hasWaiting && !hasImportWaiting)
-    val statusContentVisible = phoneStatusContentVisible(
-        sheetOpen = statusOpen && (!two || top == null),
-        pairingOpen = pairingOpen,
-        splitDrawn = two && !journalRests && webTile == null,
-        statusDetailForeground = pages.isEmpty && (
-            defaultDetailStatus is PhoneDefaultDetailStatus.Paired ||
-                (defaultDetailStatus is PhoneDefaultDetailStatus.Unpaired && (defaultDetailStatus.hasWaiting || hasImportWaiting))
-            ),
-    )
-    LaunchedEffect(statusContentVisible) {
-        onStatusContentVisible(statusContentVisible)
-    }
     val deckPaneOpen = !two && (statusOpen || shelfOpen)
     // Over Home the journal gives focus back to its pill as it closes. At rest it never closes.
     val journalOverHome = journalSheetOpen && !two && !leavingJournal
@@ -1018,7 +995,7 @@ private fun PhoneObserverSides(
                         statusPill(model)
                         if (statusOpen && !two && !pairingOpen) {
                             PhoneStatusPane(
-                                model = paneModel ?: model,
+                                model = model,
                                 onCreateJournal = {
                                     paneStates = paneStates.close(PhonePane.STATUS)
                                     onSetOneUp()

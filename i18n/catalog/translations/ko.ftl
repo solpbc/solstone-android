@@ -654,39 +654,26 @@ android.gap.complete.conversion.count =
 
 android.gap.failed.conversion.reason = 실패: { $reason }
 
-android.gap.friday = 금요일
 
 android.gap.location = 위치
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }표시한 시각 { $zone }
 
-android.gap.monday = 월요일
 
 android.gap.not.run = 실행하지 않음
 
-android.gap.saturday = 토요일
 
 android.gap.seen = 확인함
 
-android.gap.some.what.shared.didn.t = 공유한 것 중 일부가 저널에 도착하지 않았습니다.
 
-android.gap.some.what.shared.since.weekdayname = { $earliest }부터 공유한 것 중 일부가 저널에 도착하지 않았습니다.
 
-android.gap.some.what.shared.since.yesterday = 어제부터 공유한 것 중 일부가 저널에 도착하지 않았습니다.
 
-android.gap.some.what.shared.today.didn = 오늘 공유한 것 중 일부가 저널에 도착하지 않았습니다.
 
-android.gap.some.what.shared.weekdayname.day = { $day }에 공유한 것 중 일부가 저널에 도착하지 않았습니다.
 
-android.gap.some.what.shared.yesterday.didn = 어제 공유한 것 중 일부가 저널에 도착하지 않았습니다.
 
-android.gap.sunday = 일요일
 
-android.gap.there.s.gap.journal = 내 저널에 빈 구간이 있습니다
 
-android.gap.thursday = 목요일
 
-android.gap.tuesday = 화요일
 
 android.gap.unknown = 알 수 없음
 
@@ -694,7 +681,6 @@ android.gap.unseen = 확인하지 않음
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } 받은 시각 { $captured } { $seen } 개수 { $count }{ $marked }
 
-android.gap.wednesday = 수요일
 
 android.glow.camera.close.a11y = 카메라 끄기
 
@@ -2386,7 +2372,6 @@ android.status.ready.to.review.pill =
 
 android.status.syncing.journal = 내 저널에 동기화하는 중…
 
-android.status.unfinished.item.couldn.t.be = 끝나지 않은 항목을 확인하지 못했습니다
 
 android.status.waiting.confirm.journal.s.mark = 내 저널의 표식 확인을 기다리는 중
 

@@ -5,16 +5,12 @@ package app.solstone.core.spool
 
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GapClassifiersTest {
-    private val zone = ZoneId.of("America/New_York")
-
     @Test
     fun gapSourceForMapsKnownCaptureIdsAndWatchAudio() {
         assertEquals("audio", gapSourceFor("audio"))
@@ -24,14 +20,6 @@ class GapClassifiersTest {
         assertEquals("metadata", gapSourceFor("metadata"))
         assertEquals("watch-audio", gapSourceFor("watch-audio"))
         assertEquals("other", gapSourceFor("unrecognized"))
-    }
-
-    @Test
-    fun aFailedSweepLeavesTheGateShutUnlessTheInstallAlreadyOpenedIt() {
-        assertTrue(gapPassCompleted(sweepSucceeded = true, opened = false))
-        assertTrue(gapPassCompleted(sweepSucceeded = true, opened = true))
-        assertTrue(gapPassCompleted(sweepSucceeded = false, opened = true))
-        assertFalse(gapPassCompleted(sweepSucceeded = false, opened = false))
     }
 
     @Test
@@ -74,62 +62,6 @@ class GapClassifiersTest {
         assertFalse(screenIndexHasRealSample("10,20,5\n"))
         assertTrue(payloadBytesExisted(12))
     }
-
-    @Test
-    fun inWindowUsesLocalDatesAcrossADaylightSavingGap() {
-        val now = zoned(2026, 11, 7, 0, 30).toInstant().toEpochMilli()
-        val found = zoned(2026, 11, 1, 0, 30).toInstant().toEpochMilli()
-        assertTrue(gapFoundInWindow(found, now, zone))
-        val hours = (now - found) / 3_600_000
-        assertTrue(hours > 6 * 24, "calendar window is wider than 6*24 hours: $hours")
-        val outside = zoned(2026, 10, 31, 23, 0).toInstant().toEpochMilli()
-        assertFalse(gapFoundInWindow(outside, now, zone))
-        val withinHoursButNextLocalDate = zoned(2026, 11, 8, 0, 0).toInstant().toEpochMilli()
-        assertFalse(gapFoundInWindow(withinHoursButNextLocalDate, now, zone))
-    }
-
-    @Test
-    fun windowEndIsLocalMidnightSevenDaysAfterTheFoundDate() {
-        val found = zoned(2026, 10, 25, 15, 0).toInstant().toEpochMilli()
-        val end = gapWindowEndMillis(found, zone)
-        assertEquals(zoned(2026, 11, 1, 0, 0).toInstant().toEpochMilli(), end)
-    }
-
-    @Test
-    fun dayLineSentences() {
-        val now = zoned(2026, 10, 25, 12, 0).toInstant().toEpochMilli()
-        assertEquals(GAP_UNDATED, line(now, loss(captured = null, found = now)))
-        assertEquals(GAP_TODAY, line(now, loss(captured = now, found = now)))
-        val yesterday = zoned(2026, 10, 24, 9, 0).toInstant().toEpochMilli()
-        assertEquals(GAP_YESTERDAY, line(now, loss(captured = yesterday, found = now)))
-        val monday = zoned(2026, 10, 19, 9, 0).toInstant().toEpochMilli()
-        assertEquals("some of what you shared on monday didn't reach it.", line(now, loss(captured = monday, found = now)))
-        val nineDays = zoned(2026, 10, 16, 9, 0).toInstant().toEpochMilli()
-        assertEquals(GAP_UNDATED, line(now, loss(captured = nineDays, found = now)))
-        assertEquals(
-            "some of what you shared since yesterday didn't reach it.",
-            line(now, loss(captured = yesterday, found = now), loss(captured = now, found = now)),
-        )
-        assertEquals(
-            "some of what you shared since monday didn't reach it.",
-            line(now, loss(captured = monday, found = now), loss(captured = yesterday, found = now)),
-        )
-        val outside = zoned(2026, 10, 18, 9, 0).toInstant().toEpochMilli()
-        assertEquals(
-            GAP_TODAY,
-            line(now, loss(captured = now, found = now), loss(captured = outside, found = outside)),
-        )
-        assertNull(line(now, loss(captured = outside, found = outside)))
-        assertNull(line(now, loss(captured = now, found = now, seen = true)))
-    }
-
-    private fun line(now: Long, vararg losses: GapDayLoss): String? = gapDayLine(losses.toList(), now, zone)
-
-    private fun loss(captured: Long?, found: Long, seen: Boolean = false) =
-        GapDayLoss(capturedEpochMs = captured, foundEpochMs = found, seen = seen)
-
-    private fun zoned(year: Int, month: Int, day: Int, hour: Int, minute: Int): ZonedDateTime =
-        ZonedDateTime.of(year, month, day, hour, minute, 0, 0, zone)
 
     private fun adts(frameLength: Int, protectionAbsent: Boolean): ByteArray {
         val header = if (protectionAbsent) 7 else 9

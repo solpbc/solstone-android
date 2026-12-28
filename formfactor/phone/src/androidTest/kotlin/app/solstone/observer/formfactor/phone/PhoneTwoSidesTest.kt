@@ -86,7 +86,6 @@ class PhoneTwoSidesTest {
     private var sentClosesJournal = false
     private var place: PhoneJournalPlace? = null
     private var pagesMade = 0
-    private var statusSeen = false
     private var leaves = 0
     private var rests = 0
     private var restOpensIt = true
@@ -148,7 +147,6 @@ class PhoneTwoSidesTest {
             journalPaired = paired,
             journalSheetOpen = journalOpen,
             posture = posture,
-            onStatusContentVisible = { statusSeen = it },
             onOpenJournal = { asked++ },
             journalRests = paired,
             journalAsked = asked,
@@ -223,7 +221,6 @@ class PhoneTwoSidesTest {
         tag("phoneOnTop").assertDoesNotExist()
         assertEquals(364f, widthDp("phoneHomeSide"), 1f)
         assertEquals(436f, widthDp("phoneRightSide"), 1f)
-        assertFalse("nothing on screen shows a gap in the record", statusSeen)
         assertTrue(place is PhoneJournalPlace.Resting)
     }
 
@@ -320,18 +317,6 @@ class PhoneTwoSidesTest {
             tag("phoneCloseTop").performClick()
             tag("words").assertExists()
         }
-    }
-
-    @Test
-    fun aGapInTheRecordCountsAsSeenOnlyWhileStatusIsShowing() {
-        start()
-        assertFalse(statusSeen)
-        tag("statusPill").performClick()
-        composeRule.waitForIdle()
-        assertTrue(statusSeen)
-        tag("importTile").performClick()
-        composeRule.waitForIdle()
-        assertFalse(statusSeen)
     }
 
     @Test

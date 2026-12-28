@@ -24,7 +24,7 @@ import app.solstone.core.i18n.phoneText
  * survives at the smallest size is the worst signal:
  * - a fault puts the header first, then its diagnosis: the verdict and its reason;
  * - otherwise the sync text goes first. The switch already shows on or off, and the sync text
- *   carries the facts nothing else on the widget can (held, offline, not paired, a gap).
+ *   carries the facts nothing else on the widget can (held, offline, not paired).
  *
  * Notices are lead and sub-line pairs, so once one does not fit, none after it is shown: a sub-line
  * never appears without its lead. Everything the widget drops is in the status pane, one tap away.

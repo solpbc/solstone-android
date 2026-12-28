@@ -259,39 +259,26 @@ android.gap.complete.conversion.count =
 
 android.gap.failed.conversion.reason = မအောင်မြင် { $reason }
 
-android.gap.friday = သောကြာ
 
 android.gap.location = တည်နေရာ
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }မှတ်ထားချိန် { $zone }
 
-android.gap.monday = တနင်္လာ
 
 android.gap.not.run = မလုပ်ဆောင်ခဲ့ပါ
 
-android.gap.saturday = စနေ
 
 android.gap.seen = တွေ့ရှိ
 
-android.gap.some.what.shared.didn.t = မျှဝေခဲ့သည့် အရာအချို့ ဂျာနယ်ထဲ မရောက်ခဲ့ပါ။
 
-android.gap.some.what.shared.since.weekdayname = { $earliest } မှစ၍ မျှဝေခဲ့သည့် အရာအချို့ ဂျာနယ်ထဲ မရောက်ခဲ့ပါ။
 
-android.gap.some.what.shared.since.yesterday = မနေ့ကတည်းက မျှဝေခဲ့သည့် အရာအချို့ ဂျာနယ်ထဲ မရောက်ခဲ့ပါ။
 
-android.gap.some.what.shared.today.didn = ယနေ့ မျှဝေခဲ့သည့် အရာအချို့ ဂျာနယ်ထဲ မရောက်ခဲ့ပါ။
 
-android.gap.some.what.shared.weekdayname.day = { $day } နေ့က မျှဝေခဲ့သည့် အရာအချို့ ဂျာနယ်ထဲ မရောက်ခဲ့ပါ။
 
-android.gap.some.what.shared.yesterday.didn = မနေ့က မျှဝေခဲ့သည့် အရာအချို့ ဂျာနယ်ထဲ မရောက်ခဲ့ပါ။
 
-android.gap.sunday = တနင်္ဂနွေ
 
-android.gap.there.s.gap.journal = ဂျာနယ်တွင် လစ်နေသည့် အချိန်ပိုင်း ရှိသည်
 
-android.gap.thursday = ကြာသပတေး
 
-android.gap.tuesday = အင်္ဂါ
 
 android.gap.unknown = မသိရသေးပါ
 
@@ -299,7 +286,6 @@ android.gap.unseen = မတွေ့ရှိသေး
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } ရယူချိန် { $captured } { $seen } အရေအတွက် { $count }{ $marked }
 
-android.gap.wednesday = ဗုဒ္ဓဟူး
 
 android.import.add.journal = ဂျာနယ်ထဲ ထည့်မည်လား။
 
@@ -1454,7 +1440,6 @@ android.status.reading.version.last.known =
 
 android.status.syncing.journal = ဂျာနယ်ထဲ ပို့နေသည်…
 
-android.status.unfinished.item.couldn.t.be = မပြီးသေးသည့်အရာတစ်ခုကို မစစ်ဆေးနိုင်ခဲ့ပါ
 
 android.status.waiting.confirm.journal.s.mark = ဂျာနယ်အမှတ်အသား အတည်ပြုရန် စောင့်နေသည်
 

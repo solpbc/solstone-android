@@ -263,39 +263,26 @@ android.gap.complete.conversion.count =
 
 android.gap.failed.conversion.reason = విఫలం { $reason }
 
-android.gap.friday = శుక్రవారం
 
 android.gap.location = లొకేషన్
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }గుర్తించిన { $zone }
 
-android.gap.monday = సోమవారం
 
 android.gap.not.run = నడవలేదు
 
-android.gap.saturday = శనివారం
 
 android.gap.seen = చూశారు
 
-android.gap.some.what.shared.didn.t = మీరు పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
-android.gap.some.what.shared.since.weekdayname = మీరు { $earliest } నుంచి పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
-android.gap.some.what.shared.since.yesterday = మీరు నిన్న నుండి పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
-android.gap.some.what.shared.today.didn = మీరు ఈ రోజు పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
-android.gap.some.what.shared.weekdayname.day = మీరు { $day } రోజున పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
-android.gap.some.what.shared.yesterday.didn = మీరు నిన్న పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
-android.gap.sunday = ఆదివారం
 
-android.gap.there.s.gap.journal = మీ జర్నల్‌లో ఖాళీ ఉంది
 
-android.gap.thursday = గురువారం
 
-android.gap.tuesday = మంగళవారం
 
 android.gap.unknown = తెలియదు
 
@@ -303,7 +290,6 @@ android.gap.unseen = చూడలేదు
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } తీసిన { $captured } { $seen } సంఖ్య { $count }{ $marked }
 
-android.gap.wednesday = బుధవారం
 
 android.import.add.journal = మీ జర్నల్‌కు చేర్చాలా?
 
@@ -1458,7 +1444,6 @@ android.status.reading.version.last.known =
 
 android.status.syncing.journal = మీ జర్నల్‌కు సింక్ అవుతోంది…
 
-android.status.unfinished.item.couldn.t.be = పూర్తి కాని అంశాన్ని తనిఖీ చేయలేకపోయింది
 
 android.status.waiting.confirm.journal.s.mark = మీ జర్నల్ మార్క్‌ను మీరు నిర్ధారించేందుకు వేచి ఉంది
 

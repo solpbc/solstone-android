@@ -74,69 +74,31 @@ class PhoneDefaultDetailPaneTest {
     }
 
     @Test
-    fun anUnseenGapReplacesAllCaughtUpAndStillSaysConnected() {
-        val now = System.currentTimeMillis()
-        val snapshot = snapshot(
-            paired = true,
-            online = true,
-            pendingCount = 0,
-            gapLosses = listOf(PhoneGapLoss("loss", now, now, false)),
-            gateOpen = true,
-        )
-        setWideContent(status = snapshot.status, detailStatus = PhoneDefaultDetailStatus.Paired(snapshot))
-        assertTextShown("there's a gap in your journal")
-        assertTextShown("some of what you shared today didn't reach it.")
-        composeRule.onNodeWithText("all caught up").assertDoesNotExist()
-        assertTextShown("connected")
-    }
-
-    @Test
-    fun unseenUnknownNeverDrawsAllCaughtUp() {
+    fun unknownPresentShowsNothingWaitingToSyncWithoutAllCaughtUp() {
         val snapshot = snapshot(
             paired = true,
             online = true,
             pendingCount = 0,
             unknownPresent = true,
-            gateOpen = true,
         )
         setWideContent(status = snapshot.status, detailStatus = PhoneDefaultDetailStatus.Paired(snapshot))
-        assertTextShown("an unfinished item couldn't be checked")
-        assertTextShown("on this device")
+        assertTextShown("nothing waiting to sync")
         composeRule.onNodeWithText("all caught up").assertDoesNotExist()
+        composeRule.onNodeWithText("everything is in your journal").assertDoesNotExist()
         assertTextShown("connected")
     }
 
     @Test
-    fun calendarHeldShowsTheGapBesideTheJournalUpdate() {
-        val now = System.currentTimeMillis()
+    fun calendarHeldShowsJournalUpdateWithoutAllCaughtUp() {
         val snapshot = snapshot(
             paired = true,
             online = true,
             pendingCount = 0,
-            gapLosses = listOf(PhoneGapLoss("loss", now, now, false)),
-            gateOpen = true,
             calendarHeldForJournal = true,
         )
         setWideContent(status = snapshot.status, detailStatus = PhoneDefaultDetailStatus.Paired(snapshot))
         assertTextShown("connected")
         assertTextShown("journal needs an update")
-        assertTextShown("there's a gap in your journal")
-        composeRule.onNodeWithText("all caught up").assertDoesNotExist()
-    }
-
-    @Test
-    fun aPendingCountStillShowsTheGap() {
-        val now = System.currentTimeMillis()
-        val snapshot = snapshot(
-            paired = true,
-            online = true,
-            pendingCount = 3,
-            gapLosses = listOf(PhoneGapLoss("loss", now, now, false)),
-            gateOpen = true,
-        )
-        setWideContent(status = snapshot.status, detailStatus = PhoneDefaultDetailStatus.Paired(snapshot))
-        assertTextShown("3")
-        assertTextShown("there's a gap in your journal")
         composeRule.onNodeWithText("all caught up").assertDoesNotExist()
     }
 
@@ -399,9 +361,7 @@ private fun snapshot(
     pendingCount: Int,
     waiting: List<SourceStatus> = emptyList(),
     awaitingMarkConfirmation: Boolean = false,
-    gapLosses: List<PhoneGapLoss> = emptyList(),
     unknownPresent: Boolean = false,
-    gateOpen: Boolean = false,
     calendarHeldForJournal: Boolean = false,
 ): PhoneStatusSnapshot = PhoneStatusSnapshot(
     status = PhoneStatusModel(
@@ -412,10 +372,7 @@ private fun snapshot(
         awaitingMarkConfirmation = awaitingMarkConfirmation,
         recoveryCompleted = true,
         audioAwaitingCustody = false,
-        gapLosses = gapLosses,
         unknownPresent = unknownPresent,
-        unknownUnseen = unknownPresent,
-        gateOpen = gateOpen,
         calendarHeldForJournal = calendarHeldForJournal,
     ),
     waiting = waiting,

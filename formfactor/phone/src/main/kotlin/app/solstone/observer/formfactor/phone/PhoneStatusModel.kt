@@ -8,11 +8,6 @@ import app.solstone.core.i18n.phoneText
 import app.solstone.core.pl.JournalVersionFreshness
 import app.solstone.core.pl.JournalVersionReading
 import app.solstone.core.pl.UnknownJournalSighting
-import app.solstone.core.spool.GAP_HEADLINE
-import app.solstone.core.spool.GapDayLoss
-import app.solstone.core.spool.gapDayLine
-import app.solstone.core.spool.gapFoundInWindow
-import app.solstone.core.spool.gapWindowEndMillis
 import java.time.ZoneId
 
 fun PhoneStatusModel.withAdmission(
@@ -54,23 +49,11 @@ enum class StatusPillKind {
     REFUSED,
     AWAITING_MARK_CONFIRMATION,
     PAIRING_UNFINISHED,
-    NOTICE,
     UNAVAILABLE,
 }
 
-data class PhoneGapLoss(
-    val id: String,
-    val capturedEpochMs: Long?,
-    val foundEpochMs: Long,
-    val seen: Boolean,
-)
-
 data class PhoneGapStatus(
-    val losses: List<PhoneGapLoss> = emptyList(),
     val unknownPresent: Boolean = false,
-    val unknownUnseen: Boolean = false,
-    val unseenUnknownKeys: List<String> = emptyList(),
-    val gateOpen: Boolean = false,
     val technicalDetails: String = phoneText("android.gap.not.run"),
 )
 
@@ -82,11 +65,7 @@ data class PhoneStatusModel(
     val awaitingMarkConfirmation: Boolean,
     val recoveryCompleted: Boolean,
     val audioAwaitingCustody: Boolean,
-    val gapLosses: List<PhoneGapLoss> = emptyList(),
     val unknownPresent: Boolean = false,
-    val unknownUnseen: Boolean = false,
-    val unseenUnknownKeys: List<String> = emptyList(),
-    val gateOpen: Boolean = false,
     val gapTechnicalDetails: String = phoneText("android.gap.not.run"),
     val wrist: WristShare = WristShare.Unknown,
     val journalVersion: JournalVersionReading? = null,
@@ -151,7 +130,6 @@ fun statusPillKind(
         model.awaitingMarkConfirmation -> StatusPillKind.AWAITING_MARK_CONFIRMATION
         model.pairingUnfinished -> StatusPillKind.PAIRING_UNFINISHED
         model.audioAwaitingCustody -> StatusPillKind.WAITING
-        gapPill(model, nowEpochMs, zone) != GapPill.NONE -> StatusPillKind.NOTICE
         else -> StatusPillKind.CONNECTING
     }
     !model.online && model.connecting -> StatusPillKind.CONNECTING
@@ -173,14 +151,12 @@ fun statusPillKind(
     model.pendingCount == 0 && model.syncingLingers -> StatusPillKind.SYNCING
     model.pendingCount > 0 -> StatusPillKind.WAITING
     model.audioAwaitingCustody || !model.recoveryCompleted -> StatusPillKind.WAITING
-    gapPill(model, nowEpochMs, zone) != GapPill.NONE -> StatusPillKind.NOTICE
     model.importsNeedAttention -> StatusPillKind.IMPORT_ATTENTION
     model.importReviewCount > 0 -> StatusPillKind.IMPORT_REVIEW
     else -> StatusPillKind.CONNECTED
 }
 
 val STATUS_CONNECTING get() = phoneText("android.journalmark.connecting")
-val STATUS_UNKNOWN_RECOVERY_LEAD get() = phoneText("android.status.unfinished.item.couldn.t.be")
 val STATUS_WAITING_TO_SYNC_LEAD get() = phoneText("android.status.waiting.sync")
 val STATUS_ON_THIS_DEVICE get() = phoneText("android.import.device")
 val STATUS_REFUSED_LEAD get() = phoneText("android.status.journalstoppedacceptingdevice")
@@ -194,57 +170,11 @@ private val CALENDAR_HELD_SUB get() = phoneText("android.status.calendar.notes.s
 private val GLOWS_HELD_SUB get() = phoneText("android.status.glows.stay.phone.until")
 private val IMPORTS_HELD_SUB get() = phoneText("android.import.imports.wait.until.journal.updated")
 
-private enum class GapPill { NONE, UNKNOWN, GAP }
-
-private fun gapPill(model: PhoneStatusModel, nowEpochMs: Long, zone: ZoneId): GapPill = when {
-    !model.gateOpen -> GapPill.NONE
-    model.unknownUnseen -> GapPill.UNKNOWN
-    unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal && !model.glowsHeldForJournal && !model.importsHeldForJournal -> GapPill.GAP
-    else -> GapPill.NONE
-}
-
-fun unseenGapInWindow(model: PhoneStatusModel, nowEpochMs: Long, zone: ZoneId): Boolean =
-    model.gapLosses.any { !it.seen && gapFoundInWindow(it.foundEpochMs, nowEpochMs, zone) }
-
-fun displayedGapLossIds(model: PhoneStatusModel, nowEpochMs: Long, zone: ZoneId): Set<String> =
-    model.gapLosses.filter { !it.seen && gapFoundInWindow(it.foundEpochMs, nowEpochMs, zone) }.map { it.id }.toSet()
-
-fun gapAlarmAt(model: PhoneStatusModel, nowEpochMs: Long, zone: ZoneId): Long? {
-    if (statusPillText(model, nowEpochMs, zone) != GAP_HEADLINE) return null
-    return model.gapLosses
-        .filter { !it.seen && gapFoundInWindow(it.foundEpochMs, nowEpochMs, zone) }
-        .minOfOrNull { gapWindowEndMillis(it.foundEpochMs, zone) }
-}
-
-fun interface GapWindowScheduler {
-    /** `null` cancels the one alarm. A millis value is the inexact window end. */
-    fun schedule(windowEndMillis: Long?)
-}
-
-fun syncGapAlarm(scheduler: GapWindowScheduler, model: PhoneStatusModel, nowEpochMs: Long, zone: ZoneId) {
-    scheduler.schedule(gapAlarmAt(model, nowEpochMs, zone))
-}
-
-private fun PhoneStatusModel.dayLosses(): List<GapDayLoss> =
-    gapLosses.map { GapDayLoss(it.capturedEpochMs, it.foundEpochMs, it.seen) }
-
-fun gapDaySentence(model: PhoneStatusModel, nowEpochMs: Long, zone: ZoneId): String? =
-    if (model.gateOpen) gapDayLine(model.dayLosses(), nowEpochMs, zone) else null
-
 fun audioCustodyLines(
     model: PhoneStatusModel,
     nowEpochMs: Long = statusWallNow(),
     zone: ZoneId = ZoneId.systemDefault(),
 ): List<String> = buildList {
-    if (model.gateOpen && model.unknownUnseen) {
-        add(STATUS_UNKNOWN_RECOVERY_LEAD)
-        add(STATUS_ON_THIS_DEVICE)
-    }
-    val day = gapDaySentence(model, nowEpochMs, zone)
-    if (day != null) {
-        add(GAP_HEADLINE)
-        add(day)
-    }
     if (model.audioAwaitingCustody) {
         add(STATUS_WAITING_TO_SYNC_LEAD)
         add(STATUS_ON_THIS_DEVICE)
@@ -286,8 +216,6 @@ fun statusPillText(
     model.pendingCount == 0 && model.syncingLingers -> phoneText("android.status.pill.syncing")
     model.pendingCount > 0 -> phoneText("android.status.model.pendingcount.waiting", "count" to (model.pendingCount))
     model.audioAwaitingCustody || !model.recoveryCompleted -> STATUS_WAITING_TO_SYNC_LEAD
-    gapPill(model, nowEpochMs, zone) == GapPill.UNKNOWN -> STATUS_UNKNOWN_RECOVERY_LEAD
-    gapPill(model, nowEpochMs, zone) == GapPill.GAP -> GAP_HEADLINE
     model.importsNeedAttention -> phoneText("android.source.connected")
     model.importReviewCount > 0 -> phoneText("android.status.ready.to.review.pill", "count" to (model.importReviewCount))
     else -> phoneText("android.source.connected")
@@ -295,7 +223,7 @@ fun statusPillText(
 }
 
 /**
- * A cold redraw knows pairing, custody, and the gap record. It does not know the link or the
+ * A cold redraw knows pairing and custody. It does not know the link or the
  * waiting count, so it does not invent a connection or a waiting number: until this process hears
  * the journal it is connecting, never a remembered connected.
  */
@@ -316,17 +244,11 @@ fun linkFreeStatusLine(
     model.awaitingMarkConfirmation -> phoneText("android.status.confirm.mark")
     model.pairingUnfinished -> PAIRING_UNFINISHED_LEAD
     model.audioAwaitingCustody -> STATUS_WAITING_TO_SYNC_LEAD
-    model.gateOpen && model.unknownUnseen -> STATUS_UNKNOWN_RECOVERY_LEAD
-    model.gateOpen && unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal && !model.glowsHeldForJournal && !model.importsHeldForJournal -> GAP_HEADLINE
     else -> null
 }
 
 fun PhoneStatusModel.clearedForSupport(): PhoneStatusModel = copy(
-    gapLosses = emptyList(),
     unknownPresent = false,
-    unknownUnseen = false,
-    unseenUnknownKeys = emptyList(),
-    gateOpen = false,
     importReviewCount = 0,
     importsNeedAttention = false,
     importsHeldForJournal = false,
@@ -351,10 +273,6 @@ fun statusPaneCopy(
     importsHeldForJournal: Boolean = false,
 ): StatusPaneCopy? {
     val summary = pairedStatusSummary(model, nowEpochMs, zone) ?: return null
-    val day = gapDaySentence(model, nowEpochMs, zone)
-    val showGap = day != null
-    val showUnknown = model.gateOpen && model.unknownUnseen
-    val notice = showGap || showUnknown
     val kind = statusPillKind(model, nowEpochMs, zone)
     val offlinePairAgain = kind == StatusPillKind.OFFLINE &&
         model.connectivityKnown &&
@@ -370,7 +288,6 @@ fun statusPaneCopy(
         effectiveImportsNeedYou -> phoneText("android.status.imports.need")
         effectiveImportsReview > 0 -> phoneText("android.status.ready.to.review.lead", "count" to (effectiveImportsReview))
         anyHeldForJournal -> phoneText("android.status.journal.needs.update")
-        notice -> null
         model.unknownPresent -> phoneText("android.status.nothing.waiting.sync")
         else -> phoneText("android.status.all.caught.up")
     }
@@ -386,12 +303,10 @@ fun statusPaneCopy(
         PairedStatusLead.CONNECTING -> STATUS_CONNECTING
         PairedStatusLead.UNAVAILABLE -> STATUS_UNAVAILABLE
     }
-    val replaced = summary.lead == PairedStatusLead.CAUGHT_UP && lead == null && notice
     if (summary.markLineFollowsCount) lines += MARK_LINE
     if (summary.subLine) {
         when (kind) {
             StatusPillKind.CONNECTED,
-            StatusPillKind.NOTICE,
             StatusPillKind.IMPORT_ATTENTION,
             StatusPillKind.IMPORT_REVIEW,
             -> when {
@@ -402,7 +317,6 @@ fun statusPaneCopy(
                     if (model.glowsHeldForJournal) lines += GLOWS_HELD_SUB
                     if (effectiveImportsHeldForJournal) lines += IMPORTS_HELD_SUB
                 }
-                notice -> Unit
                 model.unknownPresent -> Unit
                 else -> lines += phoneText("android.status.everything.journal")
             }
@@ -436,7 +350,6 @@ fun statusPaneCopy(
     }
     if (anyHeldForJournal && kind !in setOf(
             StatusPillKind.CONNECTED,
-            StatusPillKind.NOTICE,
             StatusPillKind.IMPORT_ATTENTION,
             StatusPillKind.IMPORT_REVIEW,
         )
@@ -446,38 +359,17 @@ fun statusPaneCopy(
         if (model.glowsHeldForJournal) lines += GLOWS_HELD_SUB
         if (effectiveImportsHeldForJournal) lines += IMPORTS_HELD_SUB
     }
-    val noticeLines = mutableListOf<String>()
-    if (showUnknown) {
-        noticeLines += STATUS_UNKNOWN_RECOVERY_LEAD
-        noticeLines += STATUS_ON_THIS_DEVICE
-    }
-    if (showGap) {
-        noticeLines += GAP_HEADLINE
-        noticeLines += day
-    }
-    if (model.paired && model.connectivityKnown && model.online && notice && phoneText("android.source.connected") !in lines) {
-        noticeLines += phoneText("android.source.connected")
-    }
     if (model.audioAwaitingCustody && kind != StatusPillKind.SYNCING && kind != StatusPillKind.WAITING) {
-        noticeLines += STATUS_WAITING_TO_SYNC_LEAD
-        noticeLines += STATUS_ON_THIS_DEVICE
+        lines += STATUS_WAITING_TO_SYNC_LEAD
+        lines += STATUS_ON_THIS_DEVICE
     }
-    return if (replaced && noticeLines.isNotEmpty()) {
-        StatusPaneCopy(
-            count = false,
-            lead = noticeLines.first(),
-            lines = noticeLines.drop(1) + lines,
-            confirm = summary.action,
-        )
-    } else {
-        StatusPaneCopy(
-            count = summary.lead == PairedStatusLead.COUNT,
-            lead = lead,
-            lines = lines + noticeLines,
-            confirm = summary.action,
-            pairAgain = kind == StatusPillKind.REFUSED || offlinePairAgain,
-            finishPairing = kind == StatusPillKind.PAIRING_UNFINISHED,
-            pulsingSyncLine = kind == StatusPillKind.SYNCING,
-        )
-    }
+    return StatusPaneCopy(
+        count = summary.lead == PairedStatusLead.COUNT,
+        lead = lead,
+        lines = lines,
+        confirm = summary.action,
+        pairAgain = kind == StatusPillKind.REFUSED || offlinePairAgain,
+        finishPairing = kind == StatusPillKind.PAIRING_UNFINISHED,
+        pulsingSyncLine = kind == StatusPillKind.SYNCING,
+    )
 }

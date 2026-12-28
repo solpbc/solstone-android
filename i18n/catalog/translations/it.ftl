@@ -155,39 +155,26 @@ android.gap.complete.conversion.count = { $count ->
 
 android.gap.failed.conversion.reason = non riuscito { $reason }
 
-android.gap.friday = venerdì
 
 android.gap.location = posizione
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }segnato { $zone }
 
-android.gap.monday = lunedì
 
 android.gap.not.run = non eseguito
 
-android.gap.saturday = sabato
 
 android.gap.seen = visto
 
-android.gap.some.what.shared.didn.t = parte di ciò che hai condiviso non è arrivata nel tuo diario.
 
-android.gap.some.what.shared.since.weekdayname = parte di ciò che hai condiviso da { $earliest } non è arrivata nel tuo diario.
 
-android.gap.some.what.shared.since.yesterday = parte di ciò che hai condiviso da ieri non è arrivata nel tuo diario.
 
-android.gap.some.what.shared.today.didn = parte di ciò che hai condiviso oggi non è arrivata nel tuo diario.
 
-android.gap.some.what.shared.weekdayname.day = parte di ciò che hai condiviso { $day } non è arrivata nel tuo diario.
 
-android.gap.some.what.shared.yesterday.didn = parte di ciò che hai condiviso ieri non è arrivata nel tuo diario.
 
-android.gap.sunday = domenica
 
-android.gap.there.s.gap.journal = c'è una lacuna nel tuo diario
 
-android.gap.thursday = giovedì
 
-android.gap.tuesday = martedì
 
 android.gap.unknown = sconosciuto
 
@@ -195,7 +182,6 @@ android.gap.unseen = non visto
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } acquisito { $captured } { $seen } conteggio { $count }{ $marked }
 
-android.gap.wednesday = mercoledì
 
 android.import.add.journal = aggiungere al tuo diario?
 
@@ -1348,7 +1334,6 @@ android.status.ready.to.review.pill = { $count ->
 
 android.status.syncing.journal = sincronizzazione con il tuo diario in corso…
 
-android.status.unfinished.item.couldn.t.be = non è stato possibile controllare un elemento non finito
 
 android.status.waiting.confirm.journal.s.mark = in attesa che tu confermi la marca del tuo diario
 

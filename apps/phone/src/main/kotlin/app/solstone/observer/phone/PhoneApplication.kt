@@ -19,11 +19,9 @@ import app.solstone.core.model.SourceState
 import app.solstone.core.spool.GapNoticeStore
 import app.solstone.core.spool.ownerMaterialExists
 import app.solstone.core.spool.formatGapTechnicalDetails
-import app.solstone.observer.formfactor.phone.PhoneGapLoss
 import app.solstone.observer.formfactor.phone.PhoneGapStatus
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
 import app.solstone.observer.formfactor.phone.withAdmission
-import app.solstone.observer.formfactor.phone.syncGapAlarm
 import app.solstone.observer.harness.ObserverStatus
 import app.solstone.observer.harness.SourcesReadModel
 import app.solstone.platform.identity.file.CommitMarkerStatus
@@ -508,10 +506,6 @@ class PhoneApplication : ObserverApplication(
         }
     }
 
-    private val gapAlarmScheduler by lazy {
-        DeduplicatingGapWindowScheduler(PhoneGapWindowScheduler(this))
-    }
-
     private fun widgetPairing(status: PhoneStatusModel): PhoneStatusModel {
         if (!keyedSyncEnabled || AgeSignalGate.closed() || status.paired) return status
         val journal = syncStores(this).keyedJournal()
@@ -529,7 +523,6 @@ class PhoneApplication : ObserverApplication(
             awaitingMarkConfirmation = runCatching { phoneAwaitingMarkConfirmation(this) }.getOrDefault(false),
             refused = runCatching { storedRefusal() }.getOrDefault(false),
         )
-        syncGapAlarm(gapAlarmScheduler, status, now, zone)
         return renderPhoneObserverWidget(
             readModel = SourcesReadModel(
                 observer = ObserverStatus(SourceState.OFF, ReasonCode.NONE),
@@ -550,11 +543,6 @@ class PhoneApplication : ObserverApplication(
         val stores = syncStores(applicationContext)
         val pairing = stores.identityMutator.currentPairingGeneration() ?: return false
         return stores.pairingRefusalStore?.refusedFor(pairing) == true
-    }
-
-    internal fun refreshWidgetAfterGapSeen() {
-        gapAlarmScheduler.reset()
-        refreshWidgetAndUpdate()
     }
 
     internal fun intakeModel(): PhoneIntakeNotificationModel = cachedIntakeModel
@@ -1009,7 +997,6 @@ class PhoneApplication : ObserverApplication(
 
     private fun onContainerInitialized(container: ObserverRuntimeContainer) {
         inactiveNotificationRequested = false
-        gapAlarmScheduler.reset()
         widgetCoordinator.resetDedupe()
         sharedSources // Restore or retire the pairing-bound view before showing the shell.
         sourcesCatalog // Subscribe to pairing/confirmation changes before showing the shell.
@@ -1104,7 +1091,7 @@ class PhoneApplication : ObserverApplication(
                     awaitingMarkConfirmation = phoneAwaitingMarkConfirmation(applicationContext),
                     recoveryCompleted = initialized.recoveryCompleted,
                     audioAwaitingCustody = phoneAudioAwaitingCustody(applicationContext, initialized),
-                    gaps = phoneGapStatus(applicationContext, initialized.noticesMayShow, now, zone),
+                    gaps = phoneGapStatus(applicationContext, now, zone),
                 ).status
             }
         }
@@ -1134,13 +1121,6 @@ class PhoneApplication : ObserverApplication(
             sharedSources.update(online, advertised)
             tilePins.onConnectivityChanged(online)
         }
-        // The alarm follows the line the widget shows, which leaves the link out with no service running.
-        syncGapAlarm(
-            gapAlarmScheduler,
-            if (fgsLive) statusModel else statusModel.copy(connectivityKnown = false),
-            now,
-            zone,
-        )
         val notice = audioOffNotices.read()
         val presentedReadModel = presentAudioOffNotice(readModel, notice)
         cachedWidgetModel = renderPhoneObserverWidget(
@@ -1232,19 +1212,9 @@ internal fun audioAttemptStillWaiting(dir: File): Boolean {
 
 internal fun phoneGapStatus(
     context: Context,
-    noticesMayShow: Boolean,
     nowEpochMs: Long = System.currentTimeMillis(),
     zone: ZoneId = ZoneId.systemDefault(),
-): PhoneGapStatus = liveGapStatus(context.filesDir, noticesMayShow, nowEpochMs, zone)
-
-internal fun phoneMarkGapSeen(context: Context, lossIds: Set<String>, unknownKeys: Set<String>): Boolean {
-    val directory = context.filesDir.resolve("gap").toPath()
-    return GapNoticeStore(
-        directory = directory,
-        listener = phoneGapListener,
-        materialExists = ownerMaterialExists(directory),
-    ).markSeen(lossIds, unknownKeys)
-}
+): PhoneGapStatus = liveGapStatus(context.filesDir, nowEpochMs, zone)
 
 internal fun coldPhoneStatus(filesDir: File, cacheDir: File, nowEpochMs: Long, zone: ZoneId): PhoneStatusModel {
     val gaps = coldGapStatus(filesDir, nowEpochMs, zone)
@@ -1257,11 +1227,7 @@ internal fun coldPhoneStatus(filesDir: File, cacheDir: File, nowEpochMs: Long, z
         awaitingMarkConfirmation = false,
         recoveryCompleted = false,
         audioAwaitingCustody = audioAwaitingCustody(cacheDir, filesDir, emptySet()),
-        gapLosses = gaps.losses,
         unknownPresent = gaps.unknownPresent,
-        unknownUnseen = gaps.unknownUnseen,
-        unseenUnknownKeys = gaps.unseenUnknownKeys,
-        gateOpen = gaps.gateOpen,
         gapTechnicalDetails = gaps.technicalDetails,
         connectivityKnown = false,
     )
@@ -1273,40 +1239,19 @@ internal fun coldPaired(filesDir: File): Boolean {
     return marker?.status == CommitMarkerStatus.COMMITTED
 }
 
-internal fun liveGapStatus(filesDir: File, noticesMayShow: Boolean, nowEpochMs: Long, zone: ZoneId): PhoneGapStatus {
-    val snapshot = gapStore(filesDir).snapshot(zone) ?: return PhoneGapStatus(technicalDetails = "unreadable")
+internal fun liveGapStatus(filesDir: File, nowEpochMs: Long, zone: ZoneId): PhoneGapStatus {
+    val snapshot = gapStore(filesDir).snapshot(zone)
+        ?: return PhoneGapStatus(unknownPresent = true, technicalDetails = "unreadable")
     val technical = formatGapTechnicalDetails(snapshot.rows, snapshot.conversion, nowEpochMs, zone) +
-        if (snapshot.unknownItems.isEmpty()) "" else "\nunknown items kept=${snapshot.unknownItems.size} unseen=${snapshot.unknownItems.count { it !in snapshot.unknownSeen }}"
-    if (!noticesMayShow || !snapshot.opened) return PhoneGapStatus(technicalDetails = technical)
-    return gapStatusOf(snapshot, technical, gateOpen = true)
-}
-
-private fun coldGapStatus(filesDir: File, nowEpochMs: Long, zone: ZoneId): PhoneGapStatus {
-    val snapshot = gapStore(filesDir).snapshot(zone) ?: return PhoneGapStatus(technicalDetails = "unreadable")
-    val technical = formatGapTechnicalDetails(snapshot.rows, snapshot.conversion, nowEpochMs, zone) +
-        if (snapshot.unknownItems.isEmpty()) "" else "\nunknown items kept=${snapshot.unknownItems.size} unseen=${snapshot.unknownItems.count { it !in snapshot.unknownSeen }}"
-    if (!snapshot.opened) return PhoneGapStatus(technicalDetails = technical)
-    return gapStatusOf(snapshot, technical, gateOpen = true)
-}
-
-private fun gapStatusOf(
-    snapshot: app.solstone.core.spool.GapSnapshot,
-    technical: String,
-    gateOpen: Boolean,
-): PhoneGapStatus {
-    val losses = snapshot.rows.filter { it.kind == "loss" }.map { row ->
-        PhoneGapLoss(row.id, row.capturedEpochMs, row.foundEpochMs, row.seen)
-    }
-    val unseenUnknown = snapshot.unknownItems.filter { it !in snapshot.unknownSeen }
+        if (snapshot.unknownItems.isEmpty()) "" else "\nunknown items kept=${snapshot.unknownItems.size}"
     return PhoneGapStatus(
-        losses = losses,
         unknownPresent = snapshot.unknownItems.isNotEmpty(),
-        unknownUnseen = unseenUnknown.isNotEmpty(),
-        unseenUnknownKeys = unseenUnknown,
-        gateOpen = gateOpen,
         technicalDetails = technical,
     )
 }
+
+private fun coldGapStatus(filesDir: File, nowEpochMs: Long, zone: ZoneId): PhoneGapStatus =
+    liveGapStatus(filesDir, nowEpochMs, zone)
 
 private fun gapStore(filesDir: File): GapNoticeStore {
     val directory = filesDir.resolve("gap").toPath()
@@ -1317,6 +1262,6 @@ private fun gapStore(filesDir: File): GapNoticeStore {
     )
 }
 
-private val phoneGapListener: (String, String, String, String) -> Unit = { kind, source, reason, material ->
+internal val phoneGapListener: (String, String, String, String) -> Unit = { kind, source, reason, material ->
     PhoneDiagLog.emit(DiagEvent.GapRow(kind, source, reason, material))
 }

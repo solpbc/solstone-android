@@ -654,39 +654,26 @@ android.gap.complete.conversion.count =
 
 android.gap.failed.conversion.reason = gagal { $reason }
 
-android.gap.friday = Jumat
 
 android.gap.location = lokasi
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }ditandai { $zone }
 
-android.gap.monday = Senin
 
 android.gap.not.run = tidak dijalankan
 
-android.gap.saturday = Sabtu
 
 android.gap.seen = terlihat
 
-android.gap.some.what.shared.didn.t = sebagian dari yang Anda bagikan tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.since.weekdayname = sebagian dari yang Anda bagikan sejak hari { $earliest } tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.since.yesterday = sebagian dari yang Anda bagikan sejak kemarin tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.today.didn = sebagian dari yang Anda bagikan hari ini tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.weekdayname.day = sebagian dari yang Anda bagikan pada hari { $day } tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.yesterday.didn = sebagian dari yang Anda bagikan kemarin tidak sampai ke jurnal Anda.
 
-android.gap.sunday = Minggu
 
-android.gap.there.s.gap.journal = ada bagian yang kosong di jurnal Anda
 
-android.gap.thursday = Kamis
 
-android.gap.tuesday = Selasa
 
 android.gap.unknown = tidak diketahui
 
@@ -694,7 +681,6 @@ android.gap.unseen = belum terlihat
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } diterima { $captured } { $seen } jumlah { $count }{ $marked }
 
-android.gap.wednesday = Rabu
 
 android.glow.camera.close.a11y = nonaktifkan kamera
 
@@ -2377,7 +2363,6 @@ android.status.ready.to.review.pill =
 
 android.status.syncing.journal = menyinkronkan ke jurnal Anda…
 
-android.status.unfinished.item.couldn.t.be = item yang belum selesai tidak dapat diperiksa
 
 android.status.waiting.confirm.journal.s.mark = menunggu Anda mengonfirmasi tanda jurnal Anda
 

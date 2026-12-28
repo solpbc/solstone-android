@@ -453,39 +453,26 @@ android.gap.complete.conversion.count = { $count ->
 
 android.gap.failed.conversion.reason = fehlgeschlagen { $reason }
 
-android.gap.friday = Freitag
 
 android.gap.location = Ort
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }markiert { $zone }
 
-android.gap.monday = Montag
 
 android.gap.not.run = nicht ausgeführt
 
-android.gap.saturday = Samstag
 
 android.gap.seen = gesehen
 
-android.gap.some.what.shared.didn.t = nicht alles kam im Journal an.
 
-android.gap.some.what.shared.since.weekdayname = seit { $earliest } kam nicht alles im Journal an.
 
-android.gap.some.what.shared.since.yesterday = einiges, was du seit gestern geteilt hast, kam nicht in deinem Journal an.
 
-android.gap.some.what.shared.today.didn = heute kam nicht alles im Journal an.
 
-android.gap.some.what.shared.weekdayname.day = einiges, was du am { $day } geteilt hast, kam nicht in deinem Journal an.
 
-android.gap.some.what.shared.yesterday.didn = gestern kam nicht alles im Journal an.
 
-android.gap.sunday = Sonntag
 
-android.gap.there.s.gap.journal = in deinem Journal ist eine Lücke
 
-android.gap.thursday = Donnerstag
 
-android.gap.tuesday = Dienstag
 
 android.gap.unknown = unbekannt
 
@@ -493,7 +480,6 @@ android.gap.unseen = ungesehen
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } aufgenommen { $captured } { $seen } Anzahl { $count }{ $marked }
 
-android.gap.wednesday = Mittwoch
 
 android.import.add.journal = zu deinem Journal hinzufügen?
 
@@ -1736,7 +1722,6 @@ android.status.ready.to.review.pill = { $count ->
 
 android.status.syncing.journal = wird mit deinem Journal abgeglichen…
 
-android.status.unfinished.item.couldn.t.be = ein unfertiges Element konnte nicht geprüft werden
 
 android.status.waiting.confirm.journal.s.mark = wartet darauf, dass du die mark deines Journals bestätigst
 

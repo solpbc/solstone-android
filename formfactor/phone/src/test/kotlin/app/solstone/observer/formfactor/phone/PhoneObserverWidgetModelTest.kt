@@ -380,34 +380,31 @@ class PhoneObserverWidgetModelTest {
         )
 
     @Test
-    fun widgetSyncDetailSurfacesTheGapAndCustody() {
-        val now = System.currentTimeMillis()
-        val gap = status(losses = listOf(PhoneGapLoss("loss", now, now, false)), gateOpen = true)
-        val interrupted = renderPhoneObserverWidget(
-            readModel = PhoneObserverWidgetHarnessFixture().snapshot(true, SilencedFact.NOT_SILENCED),
-            statusModel = gap,
-            startOutcome = PhoneWidgetStartOutcome.None,
-        )
-        assertEquals(app.solstone.core.spool.GAP_HEADLINE, interrupted.syncText)
-        assertEquals(app.solstone.core.spool.GAP_TODAY, interrupted.syncDetail)
-
+    fun widgetSyncDetailSurfacesCustodyOnly() {
         val custody = renderPhoneObserverWidget(
             readModel = PhoneObserverWidgetHarnessFixture().snapshot(true, SilencedFact.NOT_SILENCED),
             statusModel = status(audioAwaitingCustody = true),
             startOutcome = PhoneWidgetStartOutcome.None,
         )
+        assertEquals("waiting to sync", custody.syncText)
         assertEquals("on this device", custody.syncDetail)
 
-        val both = renderPhoneObserverWidget(
+        val unknownPresent = renderPhoneObserverWidget(
             readModel = PhoneObserverWidgetHarnessFixture().snapshot(true, SilencedFact.NOT_SILENCED),
-            statusModel = gap.copy(audioAwaitingCustody = true),
+            statusModel = status(unknownPresent = true),
             startOutcome = PhoneWidgetStartOutcome.None,
         )
-        assertEquals("waiting to sync", both.syncText)
-        assertEquals(
-            "there's a gap in your journal\nsome of what you shared today didn't reach it.\non this device",
-            both.syncDetail,
+        assertEquals("connected", unknownPresent.syncText)
+        assertEquals(null, unknownPresent.syncDetail)
+
+        val unknownUnattended = renderPhoneObserverWidget(
+            readModel = PhoneObserverWidgetHarnessFixture().snapshot(true, SilencedFact.NOT_SILENCED),
+            statusModel = status(unknownPresent = true),
+            startOutcome = PhoneWidgetStartOutcome.None,
+            keptCurrent = false,
         )
+        assertEquals(null, unknownUnattended.syncText)
+        assertEquals(null, unknownUnattended.syncDetail)
 
         val connected = renderPhoneObserverWidget(
             readModel = PhoneObserverWidgetHarnessFixture().snapshot(true, SilencedFact.NOT_SILENCED),
@@ -446,8 +443,7 @@ class PhoneObserverWidgetModelTest {
         awaitingMarkConfirmation: Boolean = false,
         recoveryCompleted: Boolean = true,
         audioAwaitingCustody: Boolean = false,
-        losses: List<PhoneGapLoss> = emptyList(),
-        gateOpen: Boolean = false,
+        unknownPresent: Boolean = false,
     ): PhoneStatusModel =
         PhoneStatusModel(
             paired = true,
@@ -457,7 +453,6 @@ class PhoneObserverWidgetModelTest {
             awaitingMarkConfirmation = awaitingMarkConfirmation,
             recoveryCompleted = recoveryCompleted,
             audioAwaitingCustody = audioAwaitingCustody,
-            gapLosses = losses,
-            gateOpen = gateOpen,
+            unknownPresent = unknownPresent,
         )
 }

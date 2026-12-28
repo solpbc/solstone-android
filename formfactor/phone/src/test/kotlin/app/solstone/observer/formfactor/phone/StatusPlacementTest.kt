@@ -88,13 +88,9 @@ class StatusPlacementTest {
             awaitingMarkConfirmation = false,
             recoveryCompleted = true,
             audioAwaitingCustody = false,
-            gateOpen = true,
             importReviewCount = 12,
-            gapLosses = listOf(PhoneGapLoss("one", null, now, seen = false)),
         )
-        val seen = after.copy(gapLosses = emptyList())
-        val shownAfter = listOf(after, seen).map { statusPillText(it, now, zone) }
-        assertEquals(2, shownAfter.toSet().size)
+        val shownAfter = listOf(statusPillText(after, now, zone))
         for (during in listOf(
             after.copy(pendingCount = 888, activelyTransferring = true),
             after.copy(syncingLingers = true),

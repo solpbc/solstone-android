@@ -19,7 +19,6 @@ import app.solstone.core.spool.RecoveryPass
 import app.solstone.core.spool.RecoveryScanner
 import app.solstone.core.spool.applyRecoveryActions
 import app.solstone.core.spool.emitDroppedRecoveryEvents
-import app.solstone.core.spool.gapPassCompleted
 import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.confirmedFor
 import app.solstone.platform.identity.file.CommitMarkerStatus
@@ -68,7 +67,6 @@ interface ObserverRuntimeContainer {
     val sources: SourceRegistry
     val backlogStatus: BacklogStatusReader
     val recoveryCompleted: Boolean
-    val noticesMayShow: Boolean get() = false
     val inFlightAudioIds: Set<String> get() = emptySet()
     fun setBackgroundStatusRefreshListener(listener: (() -> Unit)?)
     fun rehydrateInBackground()
@@ -251,8 +249,6 @@ class ObserverAppContainer(
         permissionAskedElsewhere = { sourceId -> spec.permissionAskedElsewhere(context, sourceId) },
     )
     @Volatile override var recoveryCompleted: Boolean = false
-        private set
-    @Volatile override var noticesMayShow: Boolean = false
         private set
     @Volatile private var recoveryClosed = false
     override val inFlightAudioIds: Set<String>
@@ -509,20 +505,11 @@ class ObserverAppContainer(
                         }.reconcile()
                     },
                     { gaps?.dropGoneSeenMaterials() },
+                    { gaps?.sweepMilestone(unknown.toList()) },
                 ),
-                openNotices = {
-                    val store = gaps
-                    if (store == null) {
-                        false
-                    } else {
-                        val swept = runCatching { store.sweepMilestone(unknown.toList()) }.getOrDefault(false)
-                        gapPassCompleted(swept, runCatching { store.isOpened() }.getOrDefault(false))
-                    }
-                },
             )
             if (!pass.passEnded) return@execute
             recoveryCompleted = true
-            noticesMayShow = pass.noticesMayShow
             journalCacheCoordinator.requestImmediatePass()
             ObserverHarnessRuntime.hooks?.onRecoveryComplete?.invoke()
             deferredStart.run()

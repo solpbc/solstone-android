@@ -38,7 +38,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.solstone.core.i18n.PhoneText
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
-import app.solstone.observer.formfactor.phone.PhoneGapLoss
 import app.solstone.observer.formfactor.phone.PhoneObserverScreen
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
 import app.solstone.observer.formfactor.phone.statusPillText
@@ -282,7 +281,6 @@ class HomeBarInEveryLanguageTest {
             awaitingMarkConfirmation = false,
             recoveryCompleted = true,
             audioAwaitingCustody = false,
-            gateOpen = true,
         )
 
         /**
@@ -302,8 +300,6 @@ class HomeBarInEveryLanguageTest {
                 offline.copy(pendingCountKnown = false),
             )
             val behindASync = listOf(
-                CONNECTED.copy(gapLosses = listOf(PhoneGapLoss("one", null, System.currentTimeMillis(), seen = false))),
-                CONNECTED.copy(unknownUnseen = true),
                 CONNECTED.copy(importReviewCount = 12),
             ).map { listOf(it, it.copy(pendingCount = 888, activelyTransferring = true), it.copy(syncingLingers = true)) }
             val rarer = listOf(

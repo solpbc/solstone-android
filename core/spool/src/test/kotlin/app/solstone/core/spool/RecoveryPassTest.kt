@@ -19,33 +19,24 @@ class RecoveryPassTest {
                 { error("gap store") },
                 { ran += "three" },
             ),
-            openNotices = { false },
         )
         assertEquals(listOf("one", "three"), ran)
         assertTrue(pass.passEnded)
-        assertFalse(pass.noticesMayShow)
     }
 
     @Test
-    fun noticesOpenOnlyWhenThePassFinishesAndTheOpeningSucceeds() {
-        val opened = RecoveryPass()
-        opened.run(steps = emptyList(), openNotices = { true })
-        assertTrue(opened.passEnded)
-        assertTrue(opened.noticesMayShow)
+    fun emptyAndFailingPassesStillEnd() {
+        val empty = RecoveryPass()
+        empty.run(steps = emptyList())
+        assertTrue(empty.passEnded)
 
-        val failedOpen = RecoveryPass()
-        failedOpen.run(steps = emptyList(), openNotices = { error("sweep") })
-        assertTrue(failedOpen.passEnded)
-        assertFalse(failedOpen.noticesMayShow)
-
-        val glasses = RecoveryPass()
-        glasses.run(steps = listOf { error("gap store") })
-        assertTrue(glasses.passEnded)
-        assertFalse(glasses.noticesMayShow)
+        val failing = RecoveryPass()
+        failing.run(steps = listOf { error("gap store") })
+        assertTrue(failing.passEnded)
     }
 
     @Test
-    fun cancellationStopsThePassAndSetsNeitherFlag() {
+    fun cancellationStopsThePassAndLeavesPassEndedFalse() {
         var cancelled = false
         val ran = mutableListOf<String>()
         val pass = RecoveryPass { cancelled }
@@ -54,10 +45,8 @@ class RecoveryPassTest {
                 { ran += "one"; cancelled = true },
                 { ran += "two" },
             ),
-            openNotices = { ran += "open"; true },
         )
         assertEquals(listOf("one"), ran)
         assertFalse(pass.passEnded)
-        assertFalse(pass.noticesMayShow)
     }
 }

@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- home, status and the home-screen widget no longer show the "there's a gap in your journal" or "an unfinished item couldn't be checked" notices. technical details still includes that history.
+
 ### Fixed
 
 - if you'd stopped intake and then tapped "start intake" on the notification, the app could add to your journal while home and the widget still said it was paused. now they match.

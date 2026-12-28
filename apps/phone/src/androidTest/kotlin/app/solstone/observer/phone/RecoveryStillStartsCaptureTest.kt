@@ -73,7 +73,6 @@ class RecoveryStillStartsCaptureTest {
         )
         try {
             assertTrue(waitForRecovery(container))
-            assertFalse(container.noticesMayShow)
             assertTrue(heard.get() > 0)
             container.captureAuthority.acquire()
             assertTrue(container.controller.start())
@@ -121,7 +120,6 @@ class RecoveryStillStartsCaptureTest {
         try {
             assertTrue(waitForRecovery(container))
             assertTrue(marker.isFile)
-            assertFalse(container.noticesMayShow)
             container.captureAuthority.acquire()
             assertTrue(container.controller.start())
             val deadline = System.currentTimeMillis() + 5_000L

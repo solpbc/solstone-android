@@ -622,39 +622,26 @@ android.gap.complete.conversion.count = { $count ->
 
 android.gap.failed.conversion.reason = 失敗: { $reason }
 
-android.gap.friday = 金曜日
 
 android.gap.location = 位置情報
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }マーカー: { $zone }
 
-android.gap.monday = 月曜日
 
 android.gap.not.run = 未実行
 
-android.gap.saturday = 土曜日
 
 android.gap.seen = 確認済み
 
-android.gap.some.what.shared.didn.t = 共有したものの一部が、ジャーナルに届きませんでした。
 
-android.gap.some.what.shared.since.weekdayname = { $earliest }以降に共有したものの一部が、ジャーナルに届きませんでした。
 
-android.gap.some.what.shared.since.yesterday = 昨日以降に共有したものの一部が、ジャーナルに届きませんでした。
 
-android.gap.some.what.shared.today.didn = 今日共有したものの一部が、ジャーナルに届きませんでした。
 
-android.gap.some.what.shared.weekdayname.day = { $day }に共有したものの一部が、ジャーナルに届きませんでした。
 
-android.gap.some.what.shared.yesterday.didn = 昨日共有したものの一部が、ジャーナルに届きませんでした。
 
-android.gap.sunday = 日曜日
 
-android.gap.there.s.gap.journal = ジャーナルに空白の時間があります
 
-android.gap.thursday = 木曜日
 
-android.gap.tuesday = 火曜日
 
 android.gap.unknown = 不明
 
@@ -662,7 +649,6 @@ android.gap.unseen = 未確認
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } 受け取り: { $captured } { $seen } 回数: { $count }{ $marked }
 
-android.gap.wednesday = 水曜日
 
 android.glow.camera.close.a11y = カメラをオフにする
 
@@ -2307,7 +2293,6 @@ android.status.ready.to.review.pill = { $count ->
 
 android.status.syncing.journal = ジャーナルに同期しています…
 
-android.status.unfinished.item.couldn.t.be = 未完了の項目を確認できませんでした
 
 android.status.waiting.confirm.journal.s.mark = ジャーナルのしるしの確認を待っています
 

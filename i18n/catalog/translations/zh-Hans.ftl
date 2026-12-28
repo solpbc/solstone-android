@@ -255,39 +255,26 @@ android.gap.complete.conversion.count =
 
 android.gap.failed.conversion.reason = 失败 { $reason }
 
-android.gap.friday = 星期五
 
 android.gap.location = 位置
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }已标记 { $zone }
 
-android.gap.monday = 星期一
 
 android.gap.not.run = 未运行
 
-android.gap.saturday = 星期六
 
 android.gap.seen = 已看到
 
-android.gap.some.what.shared.didn.t = 你分享的内容有一部分没有送到 journal。
 
-android.gap.some.what.shared.since.weekdayname = 自 { $earliest } 以来，你分享的内容有一部分没有送到 journal。
 
-android.gap.some.what.shared.since.yesterday = 自昨天以来，你分享的内容有一部分没有送到 journal。
 
-android.gap.some.what.shared.today.didn = 你今天分享的内容有一部分没有送到 journal。
 
-android.gap.some.what.shared.weekdayname.day = 你在{ $day }分享的内容有一部分没有送到 journal。
 
-android.gap.some.what.shared.yesterday.didn = 你昨天分享的内容有一部分没有送到 journal。
 
-android.gap.sunday = 星期日
 
-android.gap.there.s.gap.journal = 你的 journal 有一段内容缺失
 
-android.gap.thursday = 星期四
 
-android.gap.tuesday = 星期二
 
 android.gap.unknown = 未知
 
@@ -295,7 +282,6 @@ android.gap.unseen = 未看到
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } 取得 { $captured } { $seen } 数量 { $count }{ $marked }
 
-android.gap.wednesday = 星期三
 
 android.import.add.journal = 添加到你的 journal？
 
@@ -1450,7 +1436,6 @@ android.status.reading.version.last.known =
 
 android.status.syncing.journal = 正在同步到你的 journal…
 
-android.status.unfinished.item.couldn.t.be = 一项未完成的内容无法检查
 
 android.status.waiting.confirm.journal.s.mark = 正在等你确认你的 journal 标记
 

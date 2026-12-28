@@ -125,9 +125,7 @@ internal fun statusesBehindASync(model: PhoneStatusModel, nowEpochMs: Long, zone
         audioAwaitingCustody = false,
         recoveryCompleted = true,
     )
-    // A gap comes before imports to review, which show once it was seen.
-    return listOf(settled, settled.copy(gapLosses = emptyList(), unknownUnseen = false))
-        .map { statusPillText(it, nowEpochMs, zone) }
+    return listOf(statusPillText(settled, nowEpochMs, zone))
 }
 
 /** Null on one side, where the bar has the whole width. */

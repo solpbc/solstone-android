@@ -379,27 +379,13 @@
     <item quantity="other">"vollständig ⁨%1$s⁩"</item>
   </plurals>
   <string name="m616e64726f69642e6761702e6661696c65642e636f6e76657273696f6e2e726561736f6e">"fehlgeschlagen ⁨%1$s⁩"</string>
-  <string name="m616e64726f69642e6761702e667269646179">"Freitag"</string>
   <string name="m616e64726f69642e6761702e6c6f636174696f6e">"Ort"</string>
   <string name="m616e64726f69642e6761702e6d61726b65642e666f726d61746761706c6f63616c74696d652e7a6f6e652e6578616374">" markiert ⁨%1$s⁩"</string>
-  <string name="m616e64726f69642e6761702e6d6f6e646179">"Montag"</string>
   <string name="m616e64726f69642e6761702e6e6f742e72756e">"nicht ausgeführt"</string>
-  <string name="m616e64726f69642e6761702e7361747572646179">"Samstag"</string>
   <string name="m616e64726f69642e6761702e7365656e">"gesehen"</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e6469646e2e74">"nicht alles kam im Journal an."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e7765656b6461796e616d65">"seit ⁨%1$s⁩ kam nicht alles im Journal an."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179">"einiges, was du seit gestern geteilt hast, kam nicht in deinem Journal an."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e746f6461792e6469646e">"heute kam nicht alles im Journal an."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179">"einiges, was du am ⁨%1$s⁩ geteilt hast, kam nicht in deinem Journal an."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7965737465726461792e6469646e">"gestern kam nicht alles im Journal an."</string>
-  <string name="m616e64726f69642e6761702e73756e646179">"Sonntag"</string>
-  <string name="m616e64726f69642e6761702e74686572652e732e6761702e6a6f75726e616c">"in deinem Journal ist eine Lücke"</string>
-  <string name="m616e64726f69642e6761702e7468757273646179">"Donnerstag"</string>
-  <string name="m616e64726f69642e6761702e74756573646179">"Dienstag"</string>
   <string name="m616e64726f69642e6761702e756e6b6e6f776e">"unbekannt"</string>
   <string name="m616e64726f69642e6761702e756e7365656e">"ungesehen"</string>
   <string name="m616e64726f69642e6761702e76616c75652e726f772e6b696e642e726f772e736f75726365">"⁨%1$s⁩ ⁨%2$s⁩ ⁨%3$s⁩ ⁨%4$s⁩ ⁨%5$s⁩ aufgenommen ⁨%6$s⁩ ⁨%7$s⁩ Anzahl ⁨%8$s⁩⁨%9$s⁩"</string>
-  <string name="m616e64726f69642e6761702e7765646e6573646179">"Mittwoch"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e636c6f73652e61313179">"Kamera ausschalten"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e66726f6e742e61313179">"Frontkamera"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e726561722e61313179">"Rückkamera"</string>
@@ -1320,7 +1306,6 @@
     <item quantity="other">"⁨%1$s⁩ bereit zum Prüfen"</item>
   </plurals>
   <string name="m616e64726f69642e7374617475732e73796e63696e672e6a6f75726e616c">"wird mit deinem Journal abgeglichen…"</string>
-  <string name="m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265">"ein unfertiges Element konnte nicht geprüft werden"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"wartet darauf, dass du die mark deines Journals bestätigst"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"wartet auf den Abgleich"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c657465">"löschen"</string>

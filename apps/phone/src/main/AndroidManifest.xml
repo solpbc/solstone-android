@@ -273,9 +273,6 @@
             android:name=".PhoneObserverStopReceiver"
             android:exported="false" />
         <receiver
-            android:name=".PhoneGapWindowReceiver"
-            android:exported="false" />
-        <receiver
             android:name=".PhoneObserverWidgetReceiver"
             android:exported="true">
             <intent-filter>

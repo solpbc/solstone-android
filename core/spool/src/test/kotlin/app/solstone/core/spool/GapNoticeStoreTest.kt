@@ -167,11 +167,12 @@ class GapNoticeStoreTest {
     }
 
     @Test
-    fun pruneKeepsThirtyDaysAndCapsAndAnUnseenInWindowLoss() {
+    fun pruneKeepsThirtyDaysAndStrictlyCapsLossesAtFiveHundred() {
         val root = temp()
         val store = store(root)
         now = Instant.parse("2026-01-01T00:00:00Z").toEpochMilli()
         assertTrue(store.recordDiagnostic("spool", "delivered", "old", null))
+        assertTrue(store.recordLoss("audio", "undeliverable", "rec-expired", now))
         now = Instant.parse("2026-02-15T00:00:00Z").toEpochMilli()
         assertTrue(store.recordLoss("audio", "undeliverable", "rec-kept", 1L))
         val attempt = root.resolve("attempt")
@@ -180,26 +181,26 @@ class GapNoticeStoreTest {
         Files.write(root.resolve("segment.bin"), byteArrayOf(1))
         val rows = ready(store)
         assertTrue(rows.none { it.material == "old" })
+        assertTrue(rows.none { it.material == "rec-expired" })
         assertTrue(rows.any { it.material == "rec-kept" })
         assertTrue(Files.isRegularFile(attempt.resolve("gap-loss")))
         assertTrue(Files.isRegularFile(root.resolve("segment.bin")))
 
         val capped = store(temp())
         now = Instant.parse("2026-10-25T12:00:00Z").toEpochMilli()
-        val unseen = material(0)
-        assertTrue(capped.recordLoss("audio", "undeliverable", unseen, now))
-        val seenIds = mutableListOf<String>()
+        val oldest = material(0)
+        assertTrue(capped.recordLoss("audio", "undeliverable", oldest, now))
         repeat(500) { index ->
-            now += 1
+            now += 1_000
             val name = material(index + 1)
             assertTrue(capped.recordLoss("audio", "undeliverable", name, now))
-            seenIds += ready(capped).single { it.material == name }.id
         }
-        assertTrue(capped.markSeen(seenIds.toSet(), emptySet()))
         val after = ready(capped)
         val losses = after.filter { it.kind == "loss" }
-        assertTrue(losses.any { it.material == unseen && !it.seen })
-        assertTrue(losses.size <= 500)
+        assertEquals(500, losses.size)
+        assertTrue(losses.none { it.material == oldest })
+        assertTrue(losses.any { it.material == material(1) })
+        assertTrue(losses.any { it.material == material(500) })
 
         val floodedDir = temp()
         val legacyBase = Instant.parse("2026-10-01T00:00:00Z").toEpochMilli()
@@ -337,8 +338,8 @@ class GapNoticeStoreTest {
             assertTrue(store.rewriteUnknown(listOf(held)))
             assertTrue(store.markSeen(emptySet(), setOf(held)))
             val pass = RecoveryPass()
-            pass.run(listOf({ throw IOException("scan failed") }), { store.sweepMilestone(emptyList()) })
-            assertTrue(pass.noticesMayShow)
+            pass.run(listOf({ throw IOException("scan failed") }, { store.sweepMilestone(emptyList()) }))
+            assertTrue(pass.passEnded)
             assertEquals(listOf(held), store.snapshot(zone)?.unknownItems)
             val reopened = store(root)
             assertTrue(reopened.rewriteUnknown(emptyList()))

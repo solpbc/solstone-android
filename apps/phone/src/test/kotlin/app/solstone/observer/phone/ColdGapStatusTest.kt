@@ -5,13 +5,17 @@ package app.solstone.observer.phone
 
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
-import app.solstone.core.spool.GAP_HEADLINE
-import app.solstone.core.spool.GAP_TODAY
 import app.solstone.core.spool.GapNoticeStore
 import app.solstone.observer.formfactor.phone.PhoneWidgetStartOutcome
-import app.solstone.observer.formfactor.phone.renderPhoneObserverWidget
 import app.solstone.observer.formfactor.phone.STATUS_CONNECTING
+import app.solstone.observer.formfactor.phone.StatusPillKind
+import app.solstone.observer.formfactor.phone.phoneStatusSnapshotOf
+import app.solstone.observer.formfactor.phone.renderPhoneObserverWidget
+import app.solstone.observer.formfactor.phone.statusPaneCopy
+import app.solstone.observer.formfactor.phone.statusPillKind
 import app.solstone.observer.formfactor.phone.statusPillText
+import app.solstone.observer.harness.HarnessBacklogStatus
+import app.solstone.observer.harness.HarnessPlStatus
 import app.solstone.observer.harness.ObserverStatus
 import app.solstone.observer.harness.SourcesReadModel
 import app.solstone.platform.identity.file.CommitMarkerStatus
@@ -27,37 +31,76 @@ import kotlin.test.assertTrue
 
 class ColdGapStatusTest {
     @Test
-    fun coldAssemblyShowsAnInWindowLossAndDoesNotTreatAMissingReadAsAttention() {
-        val root = Files.createTempDirectory("cold-gap").toFile()
+    fun preUpgradeStoreSurfacesNoOwnerNoticeAndKeepsTechnicalDetailsAndDiag() {
+        val root = Files.createTempDirectory("cold-gap-retired").toFile()
         try {
-            val files = File(root, "files")
+            val files = File(root, "files").apply { mkdirs() }
             val cache = File(root, "cache")
             commit(files)
+            val sink = PhoneDiagLog.install(files)
             val now = System.currentTimeMillis()
             val zone = ZoneId.systemDefault()
-            val store = GapNoticeStore(File(files, "gap").toPath(), clock = { now }, zone = { zone })
+            val heldKey = "spool/.draft/2026-10-25/main/leaf"
+            File(files, heldKey).mkdirs()
+            val store = GapNoticeStore(
+                directory = File(files, "gap").toPath(),
+                clock = { now },
+                zone = { zone },
+                listener = phoneGapListener,
+            )
             assertTrue(store.recordLoss("audio", "undeliverable", "rec-1", now))
-            val closed = coldPhoneStatus(files, cache, now, zone)
-            assertFalse(closed.gateOpen)
-            assertFalse(statusPillText(closed, now, zone) == GAP_HEADLINE)
+            assertTrue(store.rewriteUnknown(listOf(heldKey)))
             File(files, "gap/opened").writeBytes(ByteArray(0))
-            val status = coldPhoneStatus(files, cache, now, zone)
-            assertTrue(status.paired)
-            assertFalse(status.connectivityKnown)
-            assertFalse(status.awaitingMarkConfirmation)
-            assertTrue(status.gateOpen)
-            val rendered = render(status)
-            assertEquals(GAP_HEADLINE, rendered.syncText)
-            assertEquals(GAP_TODAY, rendered.syncDetail)
-            assertFalse(rendered.needsAttention)
-            assertFalse(rendered.syncText == "on this device")
+            File(files, "gap/unknown-seen").writeText("spool/.draft/2026-10-24/main/old\n")
+            File(files, "gap/seen-materials").writeText("audio\trec-old\n")
+
+            val diag = sink.readAll()
+            assertTrue(diag.contains("kind=loss source=audio reason=undeliverable material=rec-1"))
+
+            val liveGaps = liveGapStatus(files, now, zone)
+            assertTrue(liveGaps.unknownPresent)
+            assertTrue(liveGaps.technicalDetails.contains("rec-1"))
+            assertTrue(liveGaps.technicalDetails.contains("unknown items kept=1"))
+            assertFalse(liveGaps.technicalDetails.contains("unseen="))
+
+            val liveStatus = phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+                gaps = liveGaps,
+            ).status
+            assertEquals(StatusPillKind.CONNECTED, statusPillKind(liveStatus, now, zone))
+            assertEquals("connected", statusPillText(liveStatus, now, zone))
+            val livePane = statusPaneCopy(liveStatus, now, zone)!!
+            assertEquals("nothing waiting to sync", livePane.lead)
+            assertTrue(livePane.lines.isEmpty())
+            assertFalse(livePane.lead.orEmpty().contains("gap"))
+            assertFalse(livePane.lead.orEmpty().contains("unfinished"))
+
+            val coldStatus = coldPhoneStatus(files, cache, now, zone)
+            assertTrue(coldStatus.paired)
+            assertFalse(coldStatus.connectivityKnown)
+            assertTrue(coldStatus.unknownPresent)
+            assertTrue(coldStatus.gapTechnicalDetails.contains("rec-1"))
+            assertTrue(coldStatus.gapTechnicalDetails.contains("unknown items kept=1"))
+            assertFalse(coldStatus.gapTechnicalDetails.contains("unseen="))
+            val coldWidget = render(coldStatus)
+            assertEquals(STATUS_CONNECTING, coldWidget.syncText)
+            assertNull(coldWidget.syncDetail)
+            assertFalse(coldWidget.needsAttention)
+            val unattendedWidget = render(coldStatus, keptCurrent = false)
+            assertNull(unattendedWidget.syncText)
+            assertNull(unattendedWidget.syncDetail)
+            assertFalse(unattendedWidget.needsAttention)
         } finally {
             root.deleteRecursively()
         }
     }
 
     @Test
-    fun noInWindowLossIsConnectedAndNotPairedOnlyWithoutACommit() {
+    fun coldStatusIsConnectingWhenPairedAndOnThisDeviceWithoutCommit() {
         val root = Files.createTempDirectory("cold-clean").toFile()
         try {
             val files = File(root, "files")
@@ -84,97 +127,109 @@ class ColdGapStatusTest {
             assertFalse(rendered.syncText == "connected")
             // Redrawn with no process behind it (a reboot, an app update), nothing is connecting,
             // and that word would stay up for as long as nothing else runs.
-            assertNull(
-                renderPhoneObserverWidget(
-                    readModel = SourcesReadModel(
-                        observer = ObserverStatus(SourceState.OFF, ReasonCode.NONE),
-                        sources = emptyList(),
-                    ),
-                    statusModel = clean,
-                    startOutcome = PhoneWidgetStartOutcome.None,
-                    keptCurrent = false,
-                ).syncText,
-            )
+            assertNull(render(clean, keptCurrent = false).syncText)
         } finally {
             root.deleteRecursively()
         }
     }
 
     @Test
-    fun theLiveGateReadsTheStoredOpeningAndAFailedConversionDoesNotHoldIt() {
-        val root = Files.createTempDirectory("live-gate").toFile()
+    fun unknownDraftClearsAfterSweepMilestoneAndReturnsToAllCaughtUp() {
+        val root = Files.createTempDirectory("live-unknown-clear").toFile()
         try {
-            val files = File(root, "files")
+            val files = File(root, "files").apply { mkdirs() }
             val now = System.currentTimeMillis()
             val zone = ZoneId.systemDefault()
+            val heldKey = "spool/.draft/2026-10-25/main/leaf"
+            val heldDir = File(files, heldKey).apply { mkdirs() }
             val store = GapNoticeStore(File(files, "gap").toPath(), clock = { now }, zone = { zone })
-            assertTrue(store.recordLoss("audio", "undeliverable", "rec-1", now))
-            assertTrue(store.rewriteUnknown(listOf("draft/leaf")))
-            val before = liveGapStatus(files, noticesMayShow = true, now, zone)
-            assertFalse(before.gateOpen)
-            assertTrue(before.losses.isEmpty())
-            assertFalse(before.unknownPresent)
-            assertTrue(before.technicalDetails.startsWith("not run"))
+            assertTrue(store.sweepMilestone(listOf(heldKey)))
 
-            File(files, "gap/opened").writeBytes(ByteArray(0))
-            val waiting = liveGapStatus(files, noticesMayShow = false, now, zone)
-            assertFalse(waiting.gateOpen)
-            assertTrue(waiting.losses.isEmpty())
+            val withUnknown = liveGapStatus(files, now, zone)
+            assertTrue(withUnknown.unknownPresent)
+            assertTrue(withUnknown.technicalDetails.contains("unknown items kept=1"))
+            assertFalse(withUnknown.technicalDetails.contains("unseen="))
+            val statusWithUnknown = phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+                gaps = withUnknown,
+            ).status
+            assertEquals(StatusPillKind.CONNECTED, statusPillKind(statusWithUnknown, now, zone))
+            val paneWithUnknown = statusPaneCopy(statusWithUnknown, now, zone)!!
+            assertEquals("nothing waiting to sync", paneWithUnknown.lead)
+            assertFalse("everything is in your journal" in paneWithUnknown.lines)
 
-            File(files, "gap/conversion").writeText("failed IOException\n")
-            val open = liveGapStatus(files, noticesMayShow = true, now, zone)
-            assertTrue(open.gateOpen)
-            assertEquals(1, open.losses.size)
-            assertFalse(open.losses.single().seen)
-            assertTrue(open.unknownPresent)
-            assertTrue(open.unknownUnseen)
-            assertEquals(listOf("draft/leaf"), open.unseenUnknownKeys)
-            assertTrue(open.technicalDetails.startsWith("failed IOException"))
+            assertTrue(heldDir.delete())
+            assertTrue(store.sweepMilestone(emptyList()))
+            val cleared = liveGapStatus(files, now, zone)
+            assertFalse(cleared.unknownPresent)
+            assertFalse(cleared.technicalDetails.contains("unknown items kept="))
+            val statusCleared = phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+                gaps = cleared,
+            ).status
+            assertEquals(StatusPillKind.CONNECTED, statusPillKind(statusCleared, now, zone))
+            val paneCleared = statusPaneCopy(statusCleared, now, zone)!!
+            assertEquals("all caught up", paneCleared.lead)
+            assertEquals(listOf("everything is in your journal"), paneCleared.lines)
         } finally {
             root.deleteRecursively()
         }
     }
 
     @Test
-    fun aColdRedrawIsConnectingUntilHeardAndDropsTheGapWhenTheWindowEnds() {
-        val root = Files.createTempDirectory("cold-remembered").toFile()
-        try {
-            val files = File(root, "files")
-            val cache = File(root, "cache")
-            commit(files)
-            val zone = ZoneId.of("UTC")
-            // Relative to the real clock: the store's reader prunes rows by the wall clock, so fixed
-            // dates here stop being "now" once they are more than 30 days old.
-            val now = System.currentTimeMillis()
-            val found = now - 8L * 24 * 60 * 60 * 1000
-            var clock = found
-            val store = GapNoticeStore(File(files, "gap").toPath(), clock = { clock }, zone = { zone })
-            assertTrue(store.recordLoss("audio", "undeliverable", "rec-old", found))
-            File(files, "gap/opened").writeBytes(ByteArray(0))
-            val later = coldPhoneStatus(files, cache, now, zone)
-            assertEquals(STATUS_CONNECTING, statusPillText(later, now, zone))
-
-            clock = now
-            assertTrue(store.recordLoss("audio", "undeliverable", "rec-new", now))
-            val during = coldPhoneStatus(files, cache, now, zone)
-            assertEquals(GAP_HEADLINE, statusPillText(during, now, zone))
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test
-    fun anUnreadableGapStoreSaysSoAndAMissingOneHasNotRun() {
+    fun unreadableGapStoreFailsClosedAndFreshInstallIsAllCaughtUp() {
         val root = Files.createTempDirectory("gap-unreadable").toFile()
         try {
             val files = File(root, "files").apply { mkdirs() }
             val now = System.currentTimeMillis()
             val zone = ZoneId.of("UTC")
             File(files, "gap").writeText("blocked")
-            assertEquals("unreadable", liveGapStatus(files, noticesMayShow = true, now, zone).technicalDetails)
-            assertEquals("unreadable", coldPhoneStatus(files, File(root, "cache"), now, zone).gapTechnicalDetails)
+
+            val unreadableLive = liveGapStatus(files, now, zone)
+            assertTrue(unreadableLive.unknownPresent)
+            assertEquals("unreadable", unreadableLive.technicalDetails)
+            val unreadableCold = coldPhoneStatus(files, File(root, "cache"), now, zone)
+            assertTrue(unreadableCold.unknownPresent)
+            assertEquals("unreadable", unreadableCold.gapTechnicalDetails)
+            val unreadableStatus = phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+                gaps = unreadableLive,
+            ).status
+            assertEquals(StatusPillKind.CONNECTED, statusPillKind(unreadableStatus, now, zone))
+            val unreadablePane = statusPaneCopy(unreadableStatus, now, zone)!!
+            assertEquals("nothing waiting to sync", unreadablePane.lead)
+            assertFalse("everything is in your journal" in unreadablePane.lines)
+
             val fresh = File(root, "fresh")
-            assertEquals("not run", liveGapStatus(fresh, noticesMayShow = true, now, zone).technicalDetails)
+            val freshLive = liveGapStatus(fresh, now, zone)
+            assertFalse(freshLive.unknownPresent)
+            assertEquals("not run", freshLive.technicalDetails)
+            val freshCold = coldPhoneStatus(fresh, File(root, "cache"), now, zone)
+            assertFalse(freshCold.unknownPresent)
+            assertEquals("not run", freshCold.gapTechnicalDetails)
+            val freshStatus = phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+                gaps = freshLive,
+            ).status
+            val freshPane = statusPaneCopy(freshStatus, now, zone)!!
+            assertEquals("all caught up", freshPane.lead)
+            assertEquals(listOf("everything is in your journal"), freshPane.lines)
         } finally {
             root.deleteRecursively()
         }
@@ -246,13 +301,16 @@ class ColdGapStatusTest {
         )
     }
 
-    private fun render(status: app.solstone.observer.formfactor.phone.PhoneStatusModel) =
-        renderPhoneObserverWidget(
-            readModel = SourcesReadModel(
-                observer = ObserverStatus(SourceState.OFF, ReasonCode.NONE),
-                sources = emptyList(),
-            ),
-            statusModel = status,
-            startOutcome = PhoneWidgetStartOutcome.None,
-        )
+    private fun render(
+        status: app.solstone.observer.formfactor.phone.PhoneStatusModel,
+        keptCurrent: Boolean = true,
+    ) = renderPhoneObserverWidget(
+        readModel = SourcesReadModel(
+            observer = ObserverStatus(SourceState.OFF, ReasonCode.NONE),
+            sources = emptyList(),
+        ),
+        statusModel = status,
+        startOutcome = PhoneWidgetStartOutcome.None,
+        keptCurrent = keptCurrent,
+    )
 }

@@ -353,14 +353,8 @@ class PhoneShellActivity : ComponentActivity() {
             }
         })
     }
-    private var activityStarted = false
     private var ageHeld = false
     private var recreatingForAgeClear = false
-    private val midnightTick = Runnable {
-        if (!activityStarted || !::statusViewModel.isInitialized) return@Runnable
-        statusViewModel.onNow(System.currentTimeMillis())
-        armMidnight()
-    }
     private val statusListener: (HarnessBacklogStatus) -> Unit = { backlog ->
         mainHandler.post { if (::statusViewModel.isInitialized) statusViewModel.publish(backlog) }
     }
@@ -1777,9 +1771,7 @@ class PhoneShellActivity : ComponentActivity() {
             awaitingMarkConfirmation = { phoneAwaitingMarkConfirmation(this@PhoneShellActivity) },
             recoveryCompleted = { container.recoveryCompleted },
             audioAwaitingCustody = { phoneAudioAwaitingCustody(this@PhoneShellActivity, container) },
-            gapStatus = { phoneGapStatus(this@PhoneShellActivity, container.noticesMayShow) },
-            markSeen = { lossIds, unknownKeys -> phoneMarkGapSeen(this@PhoneShellActivity, lossIds, unknownKeys) },
-            onGapSeen = { (application as? PhoneApplication)?.refreshWidgetAfterGapSeen() },
+            gapStatus = { phoneGapStatus(this@PhoneShellActivity) },
             unknownJournals = DialDiagnostics.sightings::current,
             capturedStatusState = capture.capturedStatusState,
         )
@@ -1874,10 +1866,7 @@ class PhoneShellActivity : ComponentActivity() {
             val admittedPairing = admittedInfo?.pairing
             val activeKeyedViewer = keyedSnapshot?.liveViewer
             val statusState = statusViewModel.statusState
-            val paneState = statusViewModel.paneState()
             val snapshot = (statusState as? LoadState.Loaded)?.value
-            val paneSnapshot = (paneState as? LoadState.Loaded)?.value
-            LaunchedEffect(statusState) { armMidnight() }
             var pairingSnapshot by remember { mutableStateOf(displayedSnapshot()) }
             val destination = segmentDestination(pairingSnapshot, live, confirmedKeyed?.pairing?.instanceId)
             LaunchedEffect(destination) {
@@ -2840,13 +2829,12 @@ class PhoneShellActivity : ComponentActivity() {
             }
             val hasPendingImports = importBinding.state.rows.isNotEmpty() || importBinding.state.interrupted
             val mergedStatus = snapshot?.status?.withMergedCatalogReviews()
-            val mergedPaneStatus = paneSnapshot?.status?.withMergedCatalogReviews()
-            val mergedDefaultDetailStatus = if (paneSnapshot != null && mergedPaneStatus != null) {
+            val mergedDefaultDetailStatus = if (snapshot != null && mergedStatus != null) {
                 phoneDefaultDetailStatusOf(
-                    LoadState.Loaded(paneSnapshot.copy(status = mergedPaneStatus)),
+                    LoadState.Loaded(snapshot.copy(status = mergedStatus)),
                     hasPendingImports = hasPendingImports,
                 )
-            } else phoneDefaultDetailStatusOf(paneState, hasPendingImports = hasPendingImports)
+            } else phoneDefaultDetailStatusOf(statusState, hasPendingImports = hasPendingImports)
             val calendarBinding = PhoneCalendarBinding(
                 state = calendarPaneState,
                 heldForJournal = snapshot?.status?.calendarHeldForJournal == true,
@@ -3170,8 +3158,6 @@ class PhoneShellActivity : ComponentActivity() {
                 loadState = sourcesViewModel.sourcesState,
                 extraSourceIds = if (watchPage != null) listOf(WatchCourierStrings.WATCH) else emptyList(),
                 status = heldWhileCovered(mergedStatus, covered = pairingOpen),
-                paneStatus = mergedPaneStatus,
-                onStatusContentVisible = statusViewModel::onStatusForeground,
                 aboutBlock = aboutBlock,
                 onAboutOpened = { aboutSnapshotEpoch++ },
                 waiting = snapshot?.waiting.orEmpty(),
@@ -4214,7 +4200,6 @@ class PhoneShellActivity : ComponentActivity() {
         if (ageHeld) return
         if (::dashboardLock.isInitialized) dashboardLock.onStart()
         webTiles().onShellStarted()
-        activityStarted = true
         container.onOwnerForeground(true, PhoneShellActivity::class.java.name)
         (application as? PhoneApplication)?.tilePins?.setForeground(true)
         (application as? PhoneApplication)?.addStatusListener(statusListener)
@@ -4227,18 +4212,6 @@ class PhoneShellActivity : ComponentActivity() {
         ScreenshotsRuntimes.current?.onForeground(true)
         FoldersRuntimes.current?.onForeground(true)
         NoticeLiveBridge.setForeground(true)
-        armMidnight()
-    }
-
-    private fun armMidnight() {
-        mainHandler.removeCallbacks(midnightTick)
-        if (!activityStarted || !::statusViewModel.isInitialized) return
-        val model = (statusViewModel.statusState as? LoadState.Loaded)?.value?.status ?: return
-        if (model.gapLosses.isEmpty() && !model.unknownPresent) return
-        val zone = java.time.ZoneId.systemDefault()
-        val next = java.time.LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        val delay = (next - System.currentTimeMillis()).coerceAtLeast(1L)
-        mainHandler.postDelayed(midnightTick, delay)
     }
 
     private fun requestCalendarPermission() {
@@ -4298,10 +4271,7 @@ class PhoneShellActivity : ComponentActivity() {
             }
             webTiles().onShellStopped()
         }
-        activityStarted = false
-        mainHandler.removeCallbacks(midnightTick)
         (application as? PhoneApplication)?.tilePins?.setForeground(false)
-        if (::statusHost.isInitialized) statusHost.onStop(isChangingConfigurations)
         if (!isChangingConfigurations) container.onOwnerForeground(false, PhoneShellActivity::class.java.name)
         (application as? PhoneApplication)?.removeStatusListener(statusListener)
         CalendarRuntimes.current?.setOnChanged {}
@@ -4471,8 +4441,6 @@ class PhoneShellActivity : ComponentActivity() {
         private val recoveryCompleted: () -> Boolean,
         private val audioAwaitingCustody: () -> Boolean,
         private val gapStatus: () -> app.solstone.observer.formfactor.phone.PhoneGapStatus,
-        private val markSeen: (Set<String>, Set<String>) -> Boolean,
-        private val onGapSeen: () -> Unit,
         private val unknownJournals: () -> List<app.solstone.core.pl.UnknownJournalSighting>,
         private val capturedStatusState: LoadState<PhoneStatusSnapshot>?,
     ) : ViewModelProvider.Factory {
@@ -4489,8 +4457,6 @@ class PhoneShellActivity : ComponentActivity() {
                         recoveryCompleted = recoveryCompleted,
                         audioAwaitingCustody = audioAwaitingCustody,
                         gapStatus = gapStatus,
-                        markSeen = markSeen,
-                        onGapSeen = onGapSeen,
                         unknownJournals = unknownJournals,
                         capturedStatusState = capturedStatusState,
                     ) as T

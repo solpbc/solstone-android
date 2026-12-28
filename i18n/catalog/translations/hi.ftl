@@ -258,39 +258,26 @@ android.gap.complete.conversion.count = { $count ->
 
 android.gap.failed.conversion.reason = पूरा नहीं हुआ { $reason }
 
-android.gap.friday = शुक्रवार
 
 android.gap.location = स्थान का डेटा
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }निशान लगाया { $zone }
 
-android.gap.monday = सोमवार
 
 android.gap.not.run = चला नहीं
 
-android.gap.saturday = शनिवार
 
 android.gap.seen = दिखा
 
-android.gap.some.what.shared.didn.t = आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
-android.gap.some.what.shared.since.weekdayname = { $earliest } से आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
-android.gap.some.what.shared.since.yesterday = बीते कल से आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
-android.gap.some.what.shared.today.didn = आज आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
-android.gap.some.what.shared.weekdayname.day = { $day } को आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
-android.gap.some.what.shared.yesterday.didn = बीते कल आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
-android.gap.sunday = रविवार
 
-android.gap.there.s.gap.journal = आपके जर्नल में कुछ डेटा नहीं पहुँचा
 
-android.gap.thursday = गुरुवार
 
-android.gap.tuesday = मंगलवार
 
 android.gap.unknown = मालूम नहीं
 
@@ -298,7 +285,6 @@ android.gap.unseen = नहीं दिखा
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } लिया गया { $captured } { $seen } गिनती { $count }{ $marked }
 
-android.gap.wednesday = बुधवार
 
 android.import.add.journal = अपने जर्नल में जोड़ें?
 
@@ -1450,7 +1436,6 @@ android.status.reading.version.last.known =
 
 android.status.syncing.journal = आपके जर्नल में सिंक हो रहा है…
 
-android.status.unfinished.item.couldn.t.be = एक अधूरे आइटम की जाँच नहीं हो सकी
 
 android.status.waiting.confirm.journal.s.mark = आपके जर्नल के निशान की पुष्टि का इंतज़ार है
 

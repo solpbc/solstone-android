@@ -120,7 +120,6 @@ internal fun PhoneStatusPill(
         StatusPillKind.REFUSED,
         StatusPillKind.AWAITING_MARK_CONFIRMATION,
         StatusPillKind.PAIRING_UNFINISHED,
-        StatusPillKind.NOTICE,
         StatusPillKind.IMPORT_ATTENTION,
         StatusPillKind.IMPORT_REVIEW,
         StatusPillKind.UNAVAILABLE,
@@ -137,7 +136,6 @@ internal fun PhoneStatusPill(
         StatusPillKind.REFUSED,
         StatusPillKind.AWAITING_MARK_CONFIRMATION,
         StatusPillKind.PAIRING_UNFINISHED,
-        StatusPillKind.NOTICE,
         StatusPillKind.IMPORT_ATTENTION,
         StatusPillKind.UNAVAILABLE,
         -> calm

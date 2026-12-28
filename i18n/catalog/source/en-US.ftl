@@ -211,27 +211,13 @@ android.gap.complete.conversion.count =
        *[other] complete { $count }
     }
 android.gap.failed.conversion.reason = failed { $reason }
-android.gap.friday = friday
 android.gap.location = location
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }marked { $zone }
-android.gap.monday = monday
 android.gap.not.run = not run
-android.gap.saturday = saturday
 android.gap.seen = seen
-android.gap.some.what.shared.didn.t = some of what you shared didn't reach it.
-android.gap.some.what.shared.since.weekdayname = some of what you shared since { $earliest } didn't reach it.
-android.gap.some.what.shared.since.yesterday = some of what you shared since yesterday didn't reach it.
-android.gap.some.what.shared.today.didn = some of what you shared today didn't reach it.
-android.gap.some.what.shared.weekdayname.day = some of what you shared on { $day } didn't reach it.
-android.gap.some.what.shared.yesterday.didn = some of what you shared yesterday didn't reach it.
-android.gap.sunday = sunday
-android.gap.there.s.gap.journal = there's a gap in your journal
-android.gap.thursday = thursday
-android.gap.tuesday = tuesday
 android.gap.unknown = unknown
 android.gap.unseen = unseen
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } captured { $captured } { $seen } count { $count }{ $marked }
-android.gap.wednesday = wednesday
 android.import.add.journal = add to your journal?
 android.import.add.journal.n2 = add to your journal
 android.import.adds.pdfs.audio.images.text = adds any file you choose here or share from other apps. your journal works out what it is.
@@ -1000,7 +986,6 @@ android.status.reading.version.last.known =
         *[current] { $version }
     }
 android.status.syncing.journal = syncing to your journal…
-android.status.unfinished.item.couldn.t.be = an unfinished item couldn't be checked
 android.status.waiting.confirm.journal.s.mark = waiting for you to confirm your journal's mark
 android.status.waiting.sync = waiting to sync
 android.unknownjournal.body.direct = something answered this device at { $address }, and it isn't the journal this device is paired with. this could be another device now using that address, or your journal, if its identity was reset. if the mark under "{ $heading }" matches the one your journal shows now, pair this device again.

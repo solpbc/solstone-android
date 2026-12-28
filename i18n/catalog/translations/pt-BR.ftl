@@ -657,39 +657,26 @@ android.gap.complete.conversion.count = { $count ->
 
 android.gap.failed.conversion.reason = falhou { $reason }
 
-android.gap.friday = sexta-feira
 
 android.gap.location = localização
 
 android.gap.marked.formatgaplocaltime.zone.exact = { $space }marcado { $zone }
 
-android.gap.monday = segunda-feira
 
 android.gap.not.run = não executada
 
-android.gap.saturday = sábado
 
 android.gap.seen = visto
 
-android.gap.some.what.shared.didn.t = parte do que você compartilhou não chegou até ele.
 
-android.gap.some.what.shared.since.weekdayname = parte do que você compartilhou desde { $earliest } não chegou até ele.
 
-android.gap.some.what.shared.since.yesterday = parte do que você compartilhou desde ontem não chegou até ele.
 
-android.gap.some.what.shared.today.didn = parte do que você compartilhou hoje não chegou até ele.
 
-android.gap.some.what.shared.weekdayname.day = parte do que você compartilhou { $day } não chegou até ele.
 
-android.gap.some.what.shared.yesterday.didn = parte do que você compartilhou ontem não chegou até ele.
 
-android.gap.sunday = domingo
 
-android.gap.there.s.gap.journal = há um intervalo em falta no seu diário
 
-android.gap.thursday = quinta-feira
 
-android.gap.tuesday = terça-feira
 
 android.gap.unknown = desconhecido
 
@@ -697,7 +684,6 @@ android.gap.unseen = não visto
 
 android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } capturado { $captured } { $seen } contagem { $count }{ $marked }
 
-android.gap.wednesday = quarta-feira
 
 android.glow.camera.close.a11y = desativar a câmera
 
@@ -2388,7 +2374,6 @@ android.status.ready.to.review.pill = { $count ->
 
 android.status.syncing.journal = sincronizando com o seu diário…
 
-android.status.unfinished.item.couldn.t.be = não foi possível conferir um item inacabado
 
 android.status.waiting.confirm.journal.s.mark = aguardando você confirmar a marca do seu diário
 
