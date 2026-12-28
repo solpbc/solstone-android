@@ -78,6 +78,10 @@ data class PendingPhotoWalk(
     val authEpoch: Long = 0L,
     /** Photos that are there and couldn't be read. */
     val unreadPhotos: List<String> = emptyList(),
+    val blockedPrefixes: Set<String> = emptySet(),
+    val plannedProbePaths: MutableSet<String> = HashSet(),
+    val completedProbePaths: MutableSet<String> = HashSet(),
+    val existingCandidateIdsBefore: MutableSet<String> = HashSet(),
 )
 
 /** Snapshot handed to out-of-lock photo wanted preparation. */
@@ -318,6 +322,7 @@ class FolderEngine(
     private val unreadPhotos: MutableSet<String> = HashSet()
     private val pendingPhotoWalks: MutableMap<String, PendingPhotoWalk> = LinkedHashMap()
     private val photoSettlingDeadlinesMs: MutableMap<String, Long> = LinkedHashMap()
+    private val softwarePackagesRechecking: MutableSet<String> = HashSet()
     private var nextPhotoWalkId: Long = 1L
     private var nextPhotoAuthEpoch: Long = 1L
 
@@ -356,6 +361,9 @@ class FolderEngine(
         if (!folder.sharedPhotoPathActive()) return false
         if (folder.mode != FolderMode.ON && folder.mode != FolderMode.PAUSED) return false
         val ps = photoStates[folderId] ?: return false
+        if ((requirePixelDelivery || requireScanMetadata) && folderId in softwarePackagesRechecking) {
+            return false
+        }
         if (requireScanMetadata && !requirePixelDelivery) {
             return folder.mode == FolderMode.ON && !appPaused && folder.attention == null
         }
@@ -889,6 +897,7 @@ class FolderEngine(
                 photoStates[folderId]?.let { ps ->
                     ps.pendingWanted.clear()
                     ps.attentionWantedRevisions.clear()
+                    ps.uncoveredSoftwarePrefixes.clear()
                     ps.runtimeCollection = null
                     ps.journalPaused = false
                     ps.settleHoldUntilMs = null
@@ -900,6 +909,7 @@ class FolderEngine(
             } else if (!wasPhotos && kinds.photos) {
                 pendingPhotoTurnOffs.remove(folderId)
                 val ps = photoStates.getOrPut(folderId) { newPhotoState() }
+                ps.uncoveredSoftwarePrefixes.clear()
                 ps.needsFullScan = true
                 ps.walkPending = true
                 ps.activateNextScan = true
@@ -937,7 +947,9 @@ class FolderEngine(
         if (idx < 0) return false
         val current = folders[idx]
         if (current.mode != FolderMode.SETTING_UP) {
-            val listing = runCatching { fs.walk(current.treeUri) }.getOrNull() as? WalkOutcome.Ok
+            val listing = runCatching {
+                fs.walk(current.treeUri, { false }, current.includesSoftwarePackages())
+            }.getOrNull() as? WalkOutcome.Ok
             val photos = listing?.let { it.files + it.photoPlaceholders }.orEmpty().filter {
                 isStillPhotoExt(it.metadata.extension) && current.files[it.relPath]?.kind != FileKind.SCREENSHOT
             }
@@ -1075,6 +1087,72 @@ class FolderEngine(
         return true
     }
 
+    fun setIncludeSoftwarePackages(folderId: String, enabled: Boolean): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
+        val idx = folders.indexOfFirst { it.id == folderId }
+        if (idx < 0) return false
+        val current = folders[idx]
+        if (current.includesSoftwarePackages() == enabled) return false
+
+        bumpPhotoAuthEpoch(folderId)
+        if (enabled) {
+            softwarePackagesRechecking.remove(folderId)
+            var nextSpanPrefixes = current.softwareSpanPrefixes
+            var nextInventory = current.inventory
+            if (current.mode == FolderMode.ON || current.mode == FolderMode.PAUSED) {
+                val uncovered = SoftwarePackages.mergePackagePrefixes(
+                    current.excludedPackages + current.silentExcludedPackages,
+                )
+                if (uncovered.isNotEmpty()) {
+                    nextSpanPrefixes = SoftwarePackages.mergePackagePrefixes(
+                        current.softwareSpanPrefixes + uncovered,
+                    ).toSet()
+                    nextInventory = current.inventory.copy(
+                        skipped = current.inventory.skipped + uncovered,
+                    )
+                    if (current.photoPathOptedIn == true && current.kinds.photos) {
+                        photoStates[folderId]?.let { ps ->
+                            ps.uncoveredSoftwarePrefixes.addAll(uncovered)
+                            savePhotoState(folderId)
+                        }
+                    }
+                }
+            }
+            folders[idx] = current.copy(
+                includeSoftwarePackages = true,
+                excludedPackages = emptyList(),
+                silentExcludedPackages = emptyList(),
+                softwareSpanPrefixes = nextSpanPrefixes,
+                inventory = nextInventory,
+                preview = null,
+            )
+        } else {
+            softwarePackagesRechecking.add(folderId)
+            val pendingPhotoUncovered = photoStates[folderId]?.uncoveredSoftwarePrefixes?.toList().orEmpty()
+            val carriedSilent = SoftwarePackages.mergePackagePrefixes(
+                current.silentExcludedPackages + current.softwareSpanPrefixes + pendingPhotoUncovered,
+            )
+            photoStates[folderId]?.let { ps ->
+                var photoChanged = ps.retireSoftwarePhotos(carriedSilent)
+                if (ps.uncoveredSoftwarePrefixes.isNotEmpty()) {
+                    ps.uncoveredSoftwarePrefixes.clear()
+                    photoChanged = true
+                }
+                if (photoChanged) {
+                    savePhotoState(folderId)
+                }
+            }
+            folders[idx] = current.copy(
+                includeSoftwarePackages = null,
+                silentExcludedPackages = carriedSilent,
+                softwareSpanPrefixes = emptySet(),
+                preview = null,
+            )
+        }
+        saveChoice(folderId)
+        return true
+    }
+
     fun setFacet(folderId: String, facet: FacetOption?): Boolean {
         readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
@@ -1120,9 +1198,10 @@ class FolderEngine(
             val isTaken = folders.any { it.treeUri == newTreeUri || (path != null && it.canonicalPath == path) }
             if (isTaken || !hasMovedTo(current, newTreeUri)) return false
         }
+        val treeChanged = newTreeUri != current.treeUri
         folders[idx] = current.copy(
             treeUri = newTreeUri,
-            inventory = if (newTreeUri == current.treeUri || (path != null && path == current.canonicalPath)) {
+            inventory = if (!treeChanged || (path != null && path == current.canonicalPath)) {
                 current.inventory
             } else FolderInventory(),
             canonicalPath = path ?: current.canonicalPath,
@@ -1130,8 +1209,11 @@ class FolderEngine(
             label = newLabel?.trim()?.takeIf(String::isNotBlank) ?: current.label,
             attention = null,
             unreadableStreak = 0,
+            excludedPackages = if (treeChanged) emptyList() else current.excludedPackages,
+            silentExcludedPackages = if (treeChanged) emptyList() else current.silentExcludedPackages,
         )
-        if (newTreeUri != current.treeUri) {
+        if (treeChanged) {
+            softwarePackagesRechecking.remove(folderId)
             bumpPhotoAuthEpoch(folderId)
         }
         photoStates[folderId]?.let { ps ->
@@ -1149,9 +1231,11 @@ class FolderEngine(
      * file unless the folder knows its path.
      */
     private fun hasMovedTo(folder: FolderRecord, treeUri: String): Boolean {
-        val walk = fs.walk(treeUri) as? WalkOutcome.Ok ?: return false
+        val walk = fs.walk(treeUri, { false }, folder.includesSoftwarePackages()) as? WalkOutcome.Ok ?: return false
         val there = walk.files.associateBy { it.relPath }
-        val known = folder.files.values.filter { it.sizeBytes > 0L }
+        val known = folder.files.values.filter {
+            it.sizeBytes > 0L && (folder.includesSoftwarePackages() || !it.excludedSoftwarePackage)
+        }
         val sameSize = known.mapNotNull { file ->
             there[file.relPath]?.takeIf { it.sizeBytes == file.sizeBytes }?.let { file to it }
         }
@@ -1199,12 +1283,28 @@ class FolderEngine(
 
         val nowStamp = clock.now()
         val fromMs = spanStartMs(span, nowStamp.epochMs, clock.zoneAt(nowStamp.epochMs))
-        val walk = fs.walk(folder.treeUri, ::stopsBeforeTheEnd)
+        val includeSoftware = folder.includesSoftwarePackages()
+        val isSettingUp = folder.mode == FolderMode.SETTING_UP
+        val walk = fs.walk(folder.treeUri, ::stopsBeforeTheEnd, includeSoftware)
         if (walk == WalkOutcome.Stopped) return null
         if (walk !is WalkOutcome.Ok) {
+            if (isSettingUp) softwarePackagesRechecking.remove(folderId)
             val failed = PreviewSummary(span = span, failed = true)
             folders[idx] = folder.copy(selectedSpan = span, preview = failed)
             return failed to emptyList()
+        }
+        val previewExcluded: List<String>
+        val previewSilent: List<String>
+        val effectiveWalk: WalkOutcome.Ok
+        if (!includeSoftware) {
+            val (mergedExcluded, mergedSilent, retire) = reconcileExcludedPackages(folder, walk)
+            previewExcluded = mergedExcluded
+            previewSilent = mergedSilent
+            effectiveWalk = filterWalkByRetirePrefixes(walk, retire)
+        } else {
+            previewExcluded = emptyList()
+            previewSilent = emptyList()
+            effectiveWalk = walk
         }
 
         var totalItems = 0L
@@ -1226,7 +1326,7 @@ class FolderEngine(
         val estimateItems = ArrayList<EstimateItem>()
 
         try {
-            for (file in walk.files) {
+            for (file in effectiveWalk.files) {
                 if (stopsBeforeTheEnd()) return null
                 if (file.metadata.modifiedMs < fromMs) continue
                 if (file.relPath in alreadyDelivered) continue
@@ -1337,8 +1437,28 @@ class FolderEngine(
                 fromJournal = false,
             ),
             failed = false,
+            excludedPackages = previewExcluded,
         )
-        folders[idx] = folder.copy(selectedSpan = span, preview = summary)
+        val nextExcluded = if (isSettingUp) {
+            if (includeSoftware) emptyList() else previewExcluded
+        } else {
+            folder.excludedPackages
+        }
+        val nextSilent = if (isSettingUp) {
+            if (includeSoftware) emptyList() else previewSilent
+        } else {
+            folder.silentExcludedPackages
+        }
+        val excludedChanged = isSettingUp &&
+            (folder.excludedPackages != nextExcluded || folder.silentExcludedPackages != nextSilent)
+        if (isSettingUp) softwarePackagesRechecking.remove(folderId)
+        folders[idx] = folder.copy(
+            selectedSpan = span,
+            preview = summary,
+            excludedPackages = nextExcluded,
+            silentExcludedPackages = nextSilent,
+        )
+        if (excludedChanged) save()
         return summary to estimateItems
     }
 
@@ -1371,9 +1491,11 @@ class FolderEngine(
         val nowStamp = clock.now()
         val nowMs = nowStamp.epochMs
         val fromMs = spanStartMs(span, nowMs, clock.zoneAt(nowMs))
-        val walk = fs.walk(folder.treeUri, ::stopsBeforeTheEnd)
+        val includeSoftware = folder.includesSoftwarePackages()
+        val walk = fs.walk(folder.treeUri, ::stopsBeforeTheEnd, includeSoftware)
         if (walk == WalkOutcome.Stopped) return ConfirmResult.Stopped
         if (walk !is WalkOutcome.Ok) {
+            softwarePackagesRechecking.remove(folderId)
             val att = when (walk) {
                 WalkOutcome.PermissionLost -> FolderAttention.PERMISSION_LOST
                 WalkOutcome.Missing -> FolderAttention.MISSING
@@ -1382,6 +1504,23 @@ class FolderEngine(
             folders[idx] = folder.copy(attention = att, lastCheckedMs = nowMs, lastWalkComplete = false)
             save()
             return ConfirmResult.Unreadable
+        }
+
+        val effectiveRetire: List<String>
+        val nextExcluded: List<String>
+        val nextSilent: List<String>
+        val filteredWalk: WalkOutcome.Ok
+        if (!includeSoftware) {
+            val (mergedExcluded, mergedSilent, retire) = reconcileExcludedPackages(folder, walk)
+            nextExcluded = mergedExcluded
+            nextSilent = mergedSilent
+            effectiveRetire = retire
+            filteredWalk = filterWalkByRetirePrefixes(walk, retire)
+        } else {
+            nextExcluded = emptyList()
+            nextSilent = emptyList()
+            effectiveRetire = emptyList()
+            filteredWalk = walk
         }
 
         val updated = folder.copy(
@@ -1394,10 +1533,16 @@ class FolderEngine(
             cantRead = walk.unreadable,
             spanFromMs = folder.spanFromMs?.let { minOf(it, fromMs) } ?: fromMs,
             lastWalkComplete = walk.complete,
+            excludedPackages = nextExcluded,
+            silentExcludedPackages = nextSilent,
             // Its own copies, so the folder is as it was if this stops part-way.
             files = LinkedHashMap(folder.files),
             pending = ArrayList(folder.pending),
         )
+        var retiredBackfill = 0L
+        if (!includeSoftware) {
+            retiredBackfill = retireSoftwarePackages(updated, effectiveRetire).second
+        }
 
         val wasSettingUp = folder.mode == FolderMode.SETTING_UP
         for (unread in updated.files.values.filter { it.sizeBytes == UNREAD_SIZE }) {
@@ -1415,15 +1560,17 @@ class FolderEngine(
             .mapTo(HashSet()) { it.relPath }
         val screenshotVerdicts = HashMap<String, Boolean>()
         val settlingPaths = HashSet<String>()
+        val deferredSpanPaths = HashSet<String>()
         var unreadable = walk.unreadable
         var queuedNow = 0L
         // The next look takes it in as a new one.
         fun leaveUnread(file: WalkedFile) {
             unreadable++
+            deferredSpanPaths.add(file.relPath)
             updated.files.remove(file.relPath)
         }
         try {
-            for (file in walk.files) {
+            for (file in filteredWalk.files) {
                 if (stopsBeforeTheEnd()) {
                     photoSettlingDeadlinesMs.remove(updated.id)
                     settlingBefore?.let { photoSettlingDeadlinesMs[updated.id] = it }
@@ -1438,12 +1585,20 @@ class FolderEngine(
                     continue
                 }
                 if (file.relPath in waitingPaths) continue
-                if (existing?.deliveredToJournal == true || (existing?.pendingRevisionSaveMs != null && existing.sizeBytes == file.sizeBytes && existing.modifiedMs == file.modifiedMs)) continue
+                if (existing?.deliveredToJournal == true || (existing?.pendingRevisionSaveMs != null && existing.sizeBytes == file.sizeBytes && existing.modifiedMs == file.modifiedMs)) {
+                    if (includeSoftware && existing.excludedSoftwarePackage) {
+                        updated.files[file.relPath] = existing.copy(excludedSoftwarePackage = false)
+                    }
+                    continue
+                }
 
                 val sight = folder.inventory.sight(file, nowMs, wasSettingUp || existing != null)
                 if (file.metadata.modifiedMs < fromMs) {
-                    // In a folder that is already on, one not seen before is new, whatever its time.
-                    if (existing == null && wasSettingUp) {
+                    // Hold out pre-span files on setup, or newly uncovered pre-span package files on
+                    // active-folder widening before `softwareSpanPrefixes` is cleared below.
+                    if (existing == null &&
+                        (wasSettingUp || (includeSoftware && SoftwarePackages.pathUnderPrefixes(file.relPath, updated.softwareSpanPrefixes)))
+                    ) {
                         updated.holdOutOlder(file.relPath, file.documentId, file.sizeBytes, file.modifiedMs)
                     }
                     continue
@@ -1527,7 +1682,7 @@ class FolderEngine(
             fs.flushScreenshotCache()
         }
         if (wasSettingUp) {
-            val unread = walk.unreadTimes + walk.photoPlaceholders.associate { it.relPath to it.modifiedMs }
+            val unread = filteredWalk.unreadTimes + filteredWalk.photoPlaceholders.associate { it.relPath to it.modifiedMs }
             for ((relPath, modifiedMs) in unread) {
                 if (relPath !in updated.files && (modifiedMs ?: Long.MIN_VALUE) < fromMs) {
                     updated.holdOutOlder(relPath, documentId = null, sizeBytes = UNREAD_SIZE, modifiedMs = fromMs)
@@ -1535,13 +1690,80 @@ class FolderEngine(
             }
         }
 
-        val finalRecord = updated.copy(
-            inventory = folder.inventory.recording(walk, updated, nowMs, firstSights),
-            cantRead = unreadable,
-            backfillTotal = if (queuedNow > 0L) updated.backfillDone + queuedNow else updated.backfillTotal,
+        val walkedPaths = filteredWalk.files.mapTo(HashSet()) { it.relPath }
+        val confirmClearableSpan = ArrayList<String>()
+        val confirmExtraSkipped: Set<String>
+        if (!includeSoftware) {
+            confirmExtraSkipped = effectiveRetire.toSet()
+        } else {
+            val kept = HashSet<String>()
+            for (prefix in updated.softwareSpanPrefixes) {
+                val blocked = filteredWalk.unreachablePrefixes.any { SoftwarePackages.prefixesOverlap(prefix, it) } ||
+                    filteredWalk.unreadTimes.keys.any { SoftwarePackages.pathInPrefix(it, prefix) } ||
+                    filteredWalk.photoPlaceholders.any { SoftwarePackages.pathInPrefix(it.relPath, prefix) } ||
+                    settlingPaths.any { SoftwarePackages.pathInPrefix(it, prefix) } ||
+                    deferredSpanPaths.any { SoftwarePackages.pathInPrefix(it, prefix) }
+                if (blocked) kept.add(prefix) else confirmClearableSpan.add(prefix)
+            }
+            confirmExtraSkipped = kept
+        }
+        var nextConfirmInventory = folder.inventory.recording(
+            filteredWalk, updated, nowMs, firstSights, extraSkipped = confirmExtraSkipped,
         )
+        var nextConfirmSpan = updated.softwareSpanPrefixes
+        val confirmPlaceholders = filteredWalk.photoPlaceholders.mapTo(HashSet()) { it.relPath }
+        if (includeSoftware && confirmClearableSpan.isNotEmpty()) {
+            val dropKeys = updated.files.entries
+                .filter { (rel, tracked) ->
+                    tracked.excludedSoftwarePackage &&
+                        rel !in walkedPaths &&
+                        rel !in filteredWalk.skippedPaths &&
+                        rel !in confirmPlaceholders &&
+                        rel !in filteredWalk.unreadTimes &&
+                        SoftwarePackages.pathUnderPrefixes(rel, confirmClearableSpan)
+                }
+                .map { it.key }
+            dropKeys.forEach { updated.files.remove(it) }
+            nextConfirmSpan = updated.softwareSpanPrefixes - confirmClearableSpan.toSet()
+            for (prefix in confirmClearableSpan) {
+                nextConfirmInventory = nextConfirmInventory.coverPrefix(prefix)
+            }
+        }
+        if (includeSoftware && filteredWalk.complete) {
+            val staleRetired = updated.files.entries
+                .filter { (rel, tracked) ->
+                    tracked.excludedSoftwarePackage &&
+                        rel !in walkedPaths &&
+                        rel !in filteredWalk.skippedPaths &&
+                        rel !in confirmPlaceholders &&
+                        rel !in filteredWalk.unreadTimes &&
+                        !SoftwarePackages.pathUnderPrefixes(rel, nextConfirmSpan) &&
+                        filteredWalk.unreachablePrefixes.none { SoftwarePackages.pathInPrefix(rel, it) }
+                }
+                .map { it.key }
+            staleRetired.forEach { updated.files.remove(it) }
+        }
+        val adjustedBackfillTotal = (updated.backfillTotal - retiredBackfill).coerceAtLeast(updated.backfillDone)
+        var finalRecord = updated.copy(
+            inventory = nextConfirmInventory,
+            softwareSpanPrefixes = nextConfirmSpan,
+            cantRead = unreadable,
+            backfillTotal = if (queuedNow > 0L) updated.backfillDone + queuedNow else adjustedBackfillTotal,
+        )
+        if (!includeSoftware || retiredBackfill > 0L) {
+            finalRecord = finalRecord.endImportIfDone()
+        }
         val isBrandNewSetup = wasSettingUp && !folder.returning
+        softwarePackagesRechecking.remove(folderId)
         folders[idx] = finalRecord
+        if (!includeSoftware && effectiveRetire.isNotEmpty()) {
+            photoStates[finalRecord.id]?.let { existingPs ->
+                if (existingPs.retireSoftwarePhotos(effectiveRetire)) {
+                    bumpPhotoAuthEpoch(finalRecord.id)
+                    savePhotoState(finalRecord.id)
+                }
+            }
+        }
         if (finalRecord.photoPathOptedIn == true && finalRecord.kinds.photos) {
             // Made even while the journal can't be asked, so one that is missing later was lost.
             val ps = photoStates.getOrPut(finalRecord.id) {
@@ -1578,7 +1800,7 @@ class FolderEngine(
                 ps.retryAfterMs = null
             }
             savePhotoState(finalRecord.id)
-            recordPhotoWalk(finalRecord, walk, screenshotVerdicts, settlingPaths, nowMs)
+            recordPhotoWalk(finalRecord, filteredWalk, screenshotVerdicts, settlingPaths, nowMs)
         }
         saveChoice(folderId)
         return ConfirmResult.Ok
@@ -1645,10 +1867,13 @@ class FolderEngine(
             attention = null,
             unreadableStreak = 0,
             lastWalkComplete = false,
+            softwareSpanPrefixes = emptySet(),
             unreadPending = emptyList(),
         )
+        softwarePackagesRechecking.remove(folderId)
         pendingPhotoWalks.remove(folderId)
         photoSettlingDeadlinesMs.remove(folderId)
+        photoStates[folderId]?.uncoveredSoftwarePrefixes?.clear()
         bumpPhotoAuthEpoch(folderId)
         if (hadPhotoPath) {
             pendingPhotoTurnOffs.add(folderId)
@@ -1700,6 +1925,7 @@ class FolderEngine(
         if (idx < 0) return null
         val removed = folders.removeAt(idx)
         val hadPhotoPath = removed.photoPathOptedIn == true || photoStates.containsKey(folderId)
+        softwarePackagesRechecking.remove(folderId)
         pendingPhotoWalks.remove(folderId)
         photoSettlingDeadlinesMs.remove(folderId)
         bumpPhotoAuthEpoch(folderId)
@@ -1743,6 +1969,7 @@ class FolderEngine(
         pendingPhotoTurnOffs.clear()
         pendingPhotoWalks.clear()
         photoSettlingDeadlinesMs.clear()
+        softwarePackagesRechecking.clear()
         for (id in affected) {
             bumpPhotoAuthEpoch(id)
         }
@@ -1760,6 +1987,7 @@ class FolderEngine(
                     lastSentHash = null,
                     lastNoteText = null,
                     lastNoteMs = null,
+                    excludedSoftwarePackage = false,
                 )
             }
             folders[i] = f.copy(
@@ -1776,6 +2004,7 @@ class FolderEngine(
                 fallbackToDetails = 0L,
                 unreadableStreak = 0,
                 lastWalkComplete = false,
+                softwareSpanPrefixes = emptySet(),
                 files = resetFiles,
                 leftNames = LinkedHashMap(),
             )
@@ -1816,12 +2045,82 @@ class FolderEngine(
         return dirty
     }
 
+    private fun filterWalkByRetirePrefixes(
+        walk: WalkOutcome.Ok,
+        retirePrefixes: List<String>,
+    ): WalkOutcome.Ok {
+        if (retirePrefixes.isEmpty()) return walk
+        return walk.copy(
+            files = walk.files.filterNot { SoftwarePackages.pathUnderPrefixesCi(it.relPath, retirePrefixes) },
+            photoPlaceholders = walk.photoPlaceholders.filterNot {
+                SoftwarePackages.pathUnderPrefixesCi(it.relPath, retirePrefixes)
+            },
+            unreadTimes = walk.unreadTimes.filterKeys {
+                !SoftwarePackages.pathUnderPrefixesCi(it, retirePrefixes)
+            },
+            listedUnreadPhotos = walk.listedUnreadPhotos?.filterNot {
+                SoftwarePackages.pathUnderPrefixesCi(it.relPath, retirePrefixes)
+            },
+        )
+    }
+
+    private fun reconcileExcludedPackages(
+        folder: FolderRecord,
+        walk: WalkOutcome.Ok,
+    ): Triple<List<String>, List<String>, List<String>> {
+        val blocked = walk.unreachablePrefixes
+        val keptExcluded = folder.excludedPackages.filter { prefix ->
+            blocked.any { SoftwarePackages.prefixesOverlap(prefix, it) }
+        }
+        val keptSilent = folder.silentExcludedPackages.filter { prefix ->
+            blocked.any { SoftwarePackages.prefixesOverlap(prefix, it) }
+        }
+        val mergedExcluded = SoftwarePackages.mergePackagePrefixes(walk.excludedPackages + keptExcluded)
+        val mergedSilent = SoftwarePackages.mergePackagePrefixes(walk.silentExcludedPackages + keptSilent)
+            .filter { !SoftwarePackages.pathUnderPrefixes(it, mergedExcluded) }
+        val retire = SoftwarePackages.mergePackagePrefixes(mergedExcluded + mergedSilent)
+        return Triple(mergedExcluded, mergedSilent, retire)
+    }
+
+    private fun retireSoftwarePackages(folder: FolderRecord, retirePrefixes: List<String>): Pair<Boolean, Long> {
+        if (retirePrefixes.isEmpty()) return false to 0L
+        var changed = false
+        val removedBackfill = folder.pending.count { ev ->
+            ev.backfill && SoftwarePackages.pathUnderPrefixes(ev.relPath, retirePrefixes)
+        }.toLong()
+        if (folder.pending.removeAll { SoftwarePackages.pathUnderPrefixes(it.relPath, retirePrefixes) }) {
+            changed = true
+        }
+        val keys = folder.files.keys.toList()
+        for (rel in keys) {
+            if (!SoftwarePackages.pathUnderPrefixes(rel, retirePrefixes)) continue
+            val tracked = folder.files[rel] ?: continue
+            if (!tracked.deliveredToJournal) {
+                folder.files.remove(rel)
+                changed = true
+            } else if (!tracked.excludedSoftwarePackage ||
+                tracked.pendingRevisionSaveMs != null ||
+                tracked.pendingRevisionHash != null
+            ) {
+                folder.files[rel] = tracked.copy(
+                    excludedSoftwarePackage = true,
+                    pendingRevisionSaveMs = null,
+                    pendingRevisionHash = null,
+                )
+                changed = true
+            }
+        }
+        return changed to removedBackfill
+    }
+
     private fun scanOne(idx: Int, nowMs: Long, manual: Boolean = false): Boolean {
         readPhotosAgain(folders[idx].id, isChoice = false)
         val folder = folders[idx]
-        val walk = when (val result = fs.walk(folder.treeUri, ::stopsForAChoice)) {
+        val includeSoftware = folder.includesSoftwarePackages()
+        val walk = when (val result = fs.walk(folder.treeUri, ::stopsForAChoice, includeSoftware)) {
             WalkOutcome.Stopped -> return false
             is WalkOutcome.Ok -> {
+                softwarePackagesRechecking.remove(folder.id)
                 folders[idx] = folder.copy(
                     attention = null,
                     unreadableStreak = 0,
@@ -1832,6 +2131,7 @@ class FolderEngine(
                 result
             }
             WalkOutcome.PermissionLost -> {
+                softwarePackagesRechecking.remove(folder.id)
                 folders[idx] = folder.copy(
                     attention = FolderAttention.PERMISSION_LOST,
                     unreadableStreak = 0,
@@ -1841,6 +2141,7 @@ class FolderEngine(
                 return true
             }
             WalkOutcome.Missing -> {
+                softwarePackagesRechecking.remove(folder.id)
                 folders[idx] = folder.copy(
                     attention = FolderAttention.MISSING,
                     unreadableStreak = 0,
@@ -1849,13 +2150,25 @@ class FolderEngine(
                 )
                 return true
             }
+            WalkOutcome.DetectorError -> {
+                softwarePackagesRechecking.remove(folder.id)
+                folders[idx] = folder.copy(
+                    attention = FolderAttention.UNREADABLE,
+                    unreadableStreak = maxOf(folder.unreadableStreak + 1, BACKGROUND_UNREADABLE_THRESHOLD),
+                    lastCheckedMs = nowMs,
+                    lastWalkComplete = false,
+                )
+                return true
+            }
             WalkOutcome.Unreadable -> {
-                val nextStreak = if (manual) {
+                val wasRechecking = softwarePackagesRechecking.remove(folder.id)
+                val immediateAttention = manual || wasRechecking
+                val nextStreak = if (immediateAttention) {
                     maxOf(folder.unreadableStreak + 1, BACKGROUND_UNREADABLE_THRESHOLD)
                 } else {
                     folder.unreadableStreak + 1
                 }
-                val nextAttention = if (manual || nextStreak >= BACKGROUND_UNREADABLE_THRESHOLD) {
+                val nextAttention = if (immediateAttention || nextStreak >= BACKGROUND_UNREADABLE_THRESHOLD) {
                     FolderAttention.UNREADABLE
                 } else {
                     folder.attention
@@ -1870,21 +2183,69 @@ class FolderEngine(
             }
         }
 
+        val effectiveRetire: List<String>
+        val filteredWalk: WalkOutcome.Ok
+        var retiredBackfill = 0L
+        if (!includeSoftware) {
+            val (mergedExcluded, mergedSilent, retire) = reconcileExcludedPackages(folders[idx], walk)
+            effectiveRetire = retire
+            filteredWalk = filterWalkByRetirePrefixes(walk, retire)
+            if (folders[idx].excludedPackages != mergedExcluded ||
+                folders[idx].silentExcludedPackages != mergedSilent
+            ) {
+                folders[idx] = folders[idx].copy(
+                    excludedPackages = mergedExcluded,
+                    silentExcludedPackages = mergedSilent,
+                )
+            }
+            retiredBackfill = retireSoftwarePackages(folders[idx], effectiveRetire).second
+            if (effectiveRetire.isNotEmpty()) {
+                var retiredPhotos = false
+                photoStates[folder.id]?.let { ps ->
+                    if (ps.retireSoftwarePhotos(effectiveRetire)) {
+                        retiredPhotos = true
+                        savePhotoState(folder.id)
+                    }
+                }
+                val stalePendingWalk = pendingPhotoWalks[folder.id]?.let { pw ->
+                    pw.photoWalked.any { SoftwarePackages.pathUnderPrefixes(it.relPath, effectiveRetire) } ||
+                        pw.allWalked.any { SoftwarePackages.pathUnderPrefixes(it.relPath, effectiveRetire) } ||
+                        pw.unreadPhotos.any { SoftwarePackages.pathUnderPrefixes(it, effectiveRetire) }
+                } == true
+                if (retiredPhotos || stalePendingWalk) {
+                    bumpPhotoAuthEpoch(folder.id)
+                }
+            }
+        } else {
+            effectiveRetire = emptyList()
+            filteredWalk = walk
+            if (folders[idx].excludedPackages.isNotEmpty() || folders[idx].silentExcludedPackages.isNotEmpty()) {
+                folders[idx] = folders[idx].copy(
+                    excludedPackages = emptyList(),
+                    silentExcludedPackages = emptyList(),
+                )
+            }
+        }
+
         val current = folders[idx]
+        val spanPrefixes = if (includeSoftware) current.softwareSpanPrefixes else emptySet()
         val leavesPhotos = current.sharedPhotoPathActive() || current.holdsPhotos()
         photoSettlingDeadlinesMs.remove(current.id)
         var changed = true // lastCheckedMs updated
-        followNewIds(current, walk.files)
+        followNewIds(current, filteredWalk.files)
         dropLeftBehind(current)
-        val seenPaths = HashSet<String>(walk.files.size)
+        val seenPaths = HashSet<String>(filteredWalk.files.size)
         val newCandidates = ArrayList<WalkedFile>()
         val modifiedCandidates = ArrayList<WalkedFile>()
         val settlingPaths = HashSet<String>()
+        val unsettledPaths = HashSet<String>()
+        val deferredSpanPaths = HashSet<String>()
+        var queuedBackfill = 0L
         val unsettledNewIds = HashSet<String>()
         val firstSights = HashMap<String, FolderSight>()
         val screenshotVerdicts = HashMap<String, Boolean>()
 
-        for (file in walk.files) {
+        for (file in filteredWalk.files) {
             seenPaths.add(file.relPath)
             var tracked = current.files[file.relPath]
             // One that couldn't be read at setup has its time now.
@@ -1900,13 +2261,20 @@ class FolderEngine(
             if (isDelayedPhotoWrite(current, file, nowMs, knownShot)) {
                 if (tracked == null) firstSights[file.relPath] = current.inventory.sight(file, nowMs)
                 settlingPaths.add(file.relPath)
+                unsettledPaths.add(file.relPath)
                 recordSettleDeadline(current.id, file.metadata.modifiedMs)
                 continue
             }
             if (nowMs - file.metadata.modifiedMs < SETTLE_MS) {
                 if (tracked == null) firstSights[file.relPath] = current.inventory.sight(file, nowMs)
+                unsettledPaths.add(file.relPath)
                 if (tracked == null && file.documentId != null) unsettledNewIds.add(file.documentId)
                 continue
+            }
+            if (tracked != null && includeSoftware && tracked.excludedSoftwarePackage) {
+                tracked = tracked.copy(excludedSoftwarePackage = false)
+                current.files[file.relPath] = tracked
+                changed = true
             }
             if (tracked == null) {
                 newCandidates.add(file)
@@ -1922,8 +2290,30 @@ class FolderEngine(
             ?.events?.mapTo(HashSet()) { it.relPath }.orEmpty()
         val disappearedPaths = if (walk.complete) {
             val placeholders = walk.photoPlaceholders.mapTo(HashSet()) { it.relPath }
+            val reclaim = current.files.entries
+                .filter { (rel, tracked) ->
+                    tracked.excludedSoftwarePackage &&
+                        rel !in seenPaths &&
+                        !SoftwarePackages.pathUnderPrefixes(rel, effectiveRetire) &&
+                        !SoftwarePackages.pathUnderPrefixes(rel, current.softwareSpanPrefixes) &&
+                        rel !in placeholders &&
+                        rel !in walk.unreadTimes &&
+                        rel !in walk.skippedPaths &&
+                        walk.unreachablePrefixes.none { SoftwarePackages.pathInPrefix(rel, it) }
+                }
+                .map { it.key }
+            if (reclaim.isNotEmpty()) {
+                reclaim.forEach { current.files.remove(it) }
+                changed = true
+            }
             val (goneWhileSending, gone) = current.files.values
-                .filter { it.relPath !in seenPaths && !(it.sizeBytes == UNREAD_SIZE && it.relPath in placeholders) }
+                .filter {
+                    it.relPath !in seenPaths &&
+                        !it.excludedSoftwarePackage &&
+                        !SoftwarePackages.pathUnderPrefixes(it.relPath, effectiveRetire) &&
+                        walk.unreachablePrefixes.none { p -> SoftwarePackages.pathInPrefix(it.relPath, p) } &&
+                        !(it.sizeBytes == UNREAD_SIZE && it.relPath in placeholders)
+                }
                 .partition { it.relPath in sendingPaths }
             newCandidates.removeAll { file ->
                 goneWhileSending.any {
@@ -1989,6 +2379,7 @@ class FolderEngine(
                         (isCutShort || !fs.isReadRefused(current.treeUri, cand.documentId, cand.relPath))
                     ) {
                         if (!isCutShort) extraUnreadable++
+                        deferredSpanPaths.add(cand.relPath)
                         undecidedSizes.add(cand.sizeBytes)
                         continue
                     }
@@ -2151,8 +2542,16 @@ class FolderEngine(
                     isCutShort = true
                     break
                 }
+                val inSpanPrefix = spanPrefixes.isNotEmpty() &&
+                    SoftwarePackages.pathUnderPrefixes(file.relPath, spanPrefixes)
+                if (inSpanPrefix && current.spanFromMs != null && file.metadata.modifiedMs < current.spanFromMs) {
+                    current.holdOutOlder(file.relPath, file.documentId, file.sizeBytes, file.metadata.modifiedMs)
+                    changed = true
+                    continue
+                }
                 val isShot = resolveScreenshot(current.treeUri, file, current.kinds) ?: run {
                     extraUnreadable++
+                    deferredSpanPaths.add(file.relPath)
                     continue
                 }
                 screenshotVerdicts[file.relPath] = isShot
@@ -2167,6 +2566,7 @@ class FolderEngine(
                     recognize = recognizeTranscript,
                 ) ?: run {
                     extraUnreadable++
+                    deferredSpanPaths.add(file.relPath)
                     continue
                 }
                 val wanted = current.effectiveDelivery(kind, rawDelivery)
@@ -2174,6 +2574,7 @@ class FolderEngine(
 
                 val (delivery, contentHash) = readForSending(current, file, kind, wanted, noteBytes) ?: run {
                     extraUnreadable++
+                    deferredSpanPaths.add(file.relPath)
                     continue
                 }
                 val noteText = if (kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT) {
@@ -2185,6 +2586,8 @@ class FolderEngine(
                 val sight = current.inventory.sight(file, nowMs)
                 val evMs = changeMs(sight.atMs, last, nowMs)
                 val evStamp = clock.stampAt(evMs)
+                val isBackfill = inSpanPrefix && evStamp.windowEndMs() <= nowMs
+                if (isBackfill) queuedBackfill++
                 current.pending.add(
                     PendingEvent(
                         id = eventIdFor(current.id, file.relPath, ActivityVerb.ADDED, evMs),
@@ -2202,6 +2605,7 @@ class FolderEngine(
                         metadata = file.metadata,
                         contentHash = contentHash,
                         notePayload = noteText,
+                        backfill = isBackfill,
                     ),
                 )
                 current.files[file.relPath] = TrackedFile(
@@ -2388,13 +2792,65 @@ class FolderEngine(
             fs.flushScreenshotCache()
         }
 
-        var latest = current.copy(inventory = current.inventory.recording(walk, current, nowMs, firstSights, isCutShort))
+        val clearableSpan = ArrayList<String>()
+        val scanExtraSkipped: Set<String>
+        if (!includeSoftware) {
+            scanExtraSkipped = effectiveRetire.toSet()
+        } else if (spanPrefixes.isNotEmpty()) {
+            val kept = HashSet<String>()
+            for (prefix in spanPrefixes) {
+                val blocked = isCutShort ||
+                    filteredWalk.unreachablePrefixes.any { SoftwarePackages.prefixesOverlap(prefix, it) } ||
+                    unsettledPaths.any { SoftwarePackages.pathInPrefix(it, prefix) } ||
+                    deferredSpanPaths.any { SoftwarePackages.pathInPrefix(it, prefix) } ||
+                    filteredWalk.unreadTimes.keys.any { SoftwarePackages.pathInPrefix(it, prefix) } ||
+                    filteredWalk.photoPlaceholders.any { SoftwarePackages.pathInPrefix(it.relPath, prefix) }
+                if (blocked) kept.add(prefix) else clearableSpan.add(prefix)
+            }
+            scanExtraSkipped = kept
+        } else {
+            scanExtraSkipped = emptySet()
+        }
+
+        var nextInventory = current.inventory.recording(
+            filteredWalk, current, nowMs, firstSights, isCutShort, extraSkipped = scanExtraSkipped,
+        )
+        var nextSpanPrefixes = current.softwareSpanPrefixes
+        if (!isCutShort && includeSoftware && clearableSpan.isNotEmpty()) {
+            val walkPlaceholders = filteredWalk.photoPlaceholders.mapTo(HashSet()) { it.relPath }
+            val dropKeys = current.files.entries
+                .filter { (rel, tracked) ->
+                    tracked.excludedSoftwarePackage &&
+                        rel !in seenPaths &&
+                        rel !in filteredWalk.skippedPaths &&
+                        rel !in walkPlaceholders &&
+                        rel !in filteredWalk.unreadTimes &&
+                        SoftwarePackages.pathUnderPrefixes(rel, clearableSpan)
+                }
+                .map { it.key }
+            if (dropKeys.isNotEmpty()) {
+                dropKeys.forEach { current.files.remove(it) }
+                changed = true
+            }
+            nextSpanPrefixes = current.softwareSpanPrefixes - clearableSpan.toSet()
+            for (prefix in clearableSpan) {
+                nextInventory = nextInventory.coverPrefix(prefix)
+            }
+            changed = true
+        }
+
+        val adjustedBackfillTotal = (current.backfillTotal - retiredBackfill).coerceAtLeast(current.backfillDone) + queuedBackfill
+        var latest = current.copy(
+            inventory = nextInventory,
+            softwareSpanPrefixes = nextSpanPrefixes,
+            backfillTotal = adjustedBackfillTotal,
+        )
         if (extraUnreadable > 0L) latest = latest.copy(cantRead = latest.cantRead + extraUnreadable)
-        if (importItemDropped) latest = latest.endImportIfDone()
+        if (importItemDropped || !includeSoftware || retiredBackfill > 0L) latest = latest.endImportIfDone()
         folders[idx] = latest
         // Until every file has been seen, a screenshot could be taken for a photo.
         if (latest.photoPathOptedIn == true && latest.kinds.photos && !isCutShort) {
-            recordPhotoWalk(latest, walk, screenshotVerdicts, settlingPaths, nowMs)
+            recordPhotoWalk(latest, filteredWalk, screenshotVerdicts, settlingPaths, nowMs)
         }
         return releaseDueRevisions(latest, nowMs) || changed
     }
@@ -2615,6 +3071,14 @@ class FolderEngine(
             }
         }
         val state = photoStates[folder.id]
+        if (state != null && !folder.includesSoftwarePackages()) {
+            val photoRetire = SoftwarePackages.mergePackagePrefixes(
+                walk.retirePackages + folder.excludedPackages + folder.silentExcludedPackages,
+            )
+            if (state.retireSoftwarePhotos(photoRetire)) {
+                savePhotoState(folder.id)
+            }
+        }
         if (state?.inventoryOwed == true && !walk.complete && walk.knowsPhotoInventory()) {
             // The first full inventory still belongs to the older photos.
             state.followHeldOut(allWalked, completeListing = false)
@@ -2639,6 +3103,7 @@ class FolderEngine(
             unreadPhotos = walk.unreadTimes.keys.filter {
                 isStillPhotoExt(extensionLower(it)) && !isAndroidScreenshotSubtree(folder.canonicalPath, it)
             },
+            blockedPrefixes = walk.unreachablePrefixes,
         )
     }
 
@@ -2694,7 +3159,7 @@ class FolderEngine(
      * after any note text waiting at its name.
      */
     private fun readyChanges(folder: FolderRecord, nowMs: Long): List<PendingEvent> {
-        if (!folder.canDeliverPending() || folder.attention != null) return emptyList()
+        if (!folder.canDeliverPending() || folder.attention != null || folder.id in softwarePackagesRechecking) return emptyList()
         val changes = folder.pending.sortedWith(compareBy<PendingEvent>({ it.eventMs }, { it.relPath }))
         val lastTextMs = changes.filter { it.hasNoteText() }.associate { it.relPath to it.eventMs }
         // The window the latest change on each path goes in, or null while it waits.
@@ -2752,6 +3217,7 @@ class FolderEngine(
         var ready: List<PendingEvent> = emptyList()
 
         for (idx in folders.indices) {
+            if (folders[idx].id in softwarePackagesRechecking) continue
             val changes = readyChanges(folders[idx], nowMs)
             val newest = changes.maxOfOrNull { it.window } ?: continue
             if (bestWindow == null || newest > bestWindow) {
@@ -2888,6 +3354,7 @@ class FolderEngine(
      * being prepared can leave one with details only under the same id.
      */
     fun isStillWaiting(delivery: SegmentDelivery): Boolean {
+        if (delivery.folderId in softwarePackagesRechecking) return false
         val folder = folderById(delivery.folderId) ?: return false
         if (!folder.canDeliverPending() || folder.kinds != delivery.kinds || folder.treeUri != delivery.treeUri) {
             return false
@@ -3048,6 +3515,19 @@ class FolderEngine(
             (photoStates[folder.id]?.hasItemsProbedWithoutMediaLocation() == true)
     }
 
+    private fun photoHistoryIncludesUncovered(folder: FolderRecord, ps: PhotoFolderState): Boolean {
+        val pendingHistoricalRange =
+            (ps.pendingRange != null && ps.pendingRange != RangeSpec.none()) ||
+                (ps.pendingWidenRange != null && ps.pendingWidenRange != RangeSpec.none())
+        val awaitingFullHistoryScan =
+            ps.needsFullScan && !ps.bootstrapZeroScanPending && !ps.hasHeldOutPhotoHistory()
+        return folder.hasPhotoHistory() ||
+            ps.hasPhotoHistoryOptedIn() ||
+            ps.isAwaitingInitialRange() ||
+            pendingHistoricalRange ||
+            awaitingFullHistoryScan
+    }
+
     fun planPendingPhotoProbes(
         folderId: String,
         mediaLocationAccessNow: Boolean = false,
@@ -3064,6 +3544,12 @@ class FolderEngine(
         val ps = photoStates.getOrPut(folderId) {
             newPhotoState().apply { pendingInitialRange = RangeSpec.none() }
         }
+        val hasHistory = photoHistoryIncludesUncovered(folder, ps)
+        if (ps.uncoveredSoftwarePrefixes.isNotEmpty() && !hasHistory) {
+            ps.holdOutUncoveredSoftwarePhotos(walk.photoWalked, walk.unreadPhotos, walk.blockedPrefixes)
+        }
+        walk.existingCandidateIdsBefore.clear()
+        walk.existingCandidateIdsBefore.addAll(ps.items.keys)
         val probes = ps.planMetadataProbes(
             allWalkedFiles = walk.allWalked,
             photoFiles = walk.photoWalked,
@@ -3071,6 +3557,9 @@ class FolderEngine(
             completeListing = walk.completeListing,
             mediaLocationAccessNow = isExternalStorageTreeUri(folder.treeUri) && mediaLocationAccessNow,
         )
+        walk.plannedProbePaths.clear()
+        probes.mapTo(walk.plannedProbePaths) { it.relPath }
+        walk.completedProbePaths.clear()
         savePhotoState(folderId)
         return walk to probes
     }
@@ -3114,19 +3603,51 @@ class FolderEngine(
             completeListing = if (finalChunk) walk.completeListing else false,
             allowRemote = walk.allowRemote,
         )
+        for (probe in probes) {
+            if (probe.outcome !is PhotoEdgeMetadataResult.Unavailable) {
+                walk.completedProbePaths.add(probe.request.relPath)
+            }
+        }
         var stateChanged = changed
         // The journal is about to be told what is there. What couldn't be read isn't new afterwards.
+        // Exception: uncovered software-package photos whose history IS opted in must stay
+        // retryable under uncoveredSoftwarePrefixes instead of being permanently held out.
+        val hasHistory = photoHistoryIncludesUncovered(folder, ps)
         if (ps.walkPending || !ps.scanCompleted) {
-            val unopened = probes.filter { it.outcome == PhotoEdgeMetadataResult.Unavailable }.map { it.request }
+            val unopened = probes
+                .filter { it.outcome == PhotoEdgeMetadataResult.Unavailable }
+                .map { it.request }
+                .filterNot {
+                    hasHistory &&
+                        SoftwarePackages.pathUnderPrefixesCi(it.relPath, ps.uncoveredSoftwarePrefixes)
+                }
             if (ps.holdOutUnread(
                     unopened.map { PreOptInEntry(it.relPath, it.documentId, it.sizeBytes, it.mtimeMs) },
                 )
             ) {
                 stateChanged = true
             }
-            if (finalChunk && ps.holdOutUnread(walk.unreadPhotos.map { PreOptInEntry(it) })) stateChanged = true
+            if (finalChunk) {
+                val unreadToHold = walk.unreadPhotos.filterNot {
+                    hasHistory &&
+                        SoftwarePackages.pathUnderPrefixesCi(it, ps.uncoveredSoftwarePrefixes)
+                }
+                if (ps.holdOutUnread(unreadToHold.map { PreOptInEntry(it) })) stateChanged = true
+            }
         }
         if (finalChunk) {
+            if (ps.uncoveredSoftwarePrefixes.isNotEmpty() && hasHistory) {
+                val settlingPhotoPaths = walk.photoWalked.filter { it.settling }.mapTo(HashSet()) { it.relPath }
+                val unprobed = (walk.plannedProbePaths - walk.completedProbePaths) + settlingPhotoPaths + walk.unreadPhotos
+                if (ps.completeUncoveredSoftwarePrefixes(
+                        blockedPrefixes = walk.blockedPrefixes,
+                        unprobedPaths = unprobed,
+                        existingCandidateIdsBefore = walk.existingCandidateIdsBefore,
+                    )
+                ) {
+                    stateChanged = true
+                }
+            }
             pendingPhotoWalks.remove(folderId)
             // It waits for a look, not a complete one: part of a folder may never be readable.
             if (ps.walkPending) {
@@ -3227,6 +3748,7 @@ class FolderEngine(
         for (f in folders) {
             if (!f.sharedPhotoPathLocal() || f.id in unreadPhotos) continue
             if (f.mode != FolderMode.ON && f.mode != FolderMode.PAUSED) continue
+            if (f.id in softwarePackagesRechecking) continue
             val activeUnpaused = f.mode == FolderMode.ON && !appPaused
             val ps = photoStates[f.id]
             if (ps == null) {
@@ -3248,7 +3770,9 @@ class FolderEngine(
             // Its photos wait for the journal to be asked how they go.
             if (f.holdsPhotos()) return true
             if (f.id in pendingPhotoWalks) return true
-            if (ps.needsFullScan && (ps.bootstrapZeroScanPending || !ps.walkPending)) return true
+            if (ps.needsFullScan && ps.uncoveredSoftwarePrefixes.isEmpty() &&
+                (ps.bootstrapZeroScanPending || !ps.walkPending)
+            ) return true
             if (ps.buildPendingChanges(f.id, f.lastWalkComplete, photoChangesChunkLimit).isNotEmpty()) return true
             if (!ps.journalPaused &&
                 ps.lastStatus?.state != PhotoCollectionState.OFF &&
@@ -3329,7 +3853,12 @@ class FolderEngine(
         val ps = photoStates[folderId] ?: return false
         ps.lastReportedAccess = accessState to attentionCode
         ps.retryAfterMs = null
+        val prevHistory = ps.historyOptedIn
+        val prevAwaiting = ps.awaitingInitialRange
         ps.hydrateStatus(status)
+        if (ps.historyOptedIn != prevHistory || ps.awaitingInitialRange != prevAwaiting) {
+            savePhotoState(folderId)
+        }
         return true
     }
 
@@ -3390,7 +3919,13 @@ class FolderEngine(
         if (!folder.sharedPhotoPathActive() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) {
             return PhotoFullScanPlanOutcome.NoWork
         }
+        if (folderId in softwarePackagesRechecking) {
+            return PhotoFullScanPlanOutcome.NoWork
+        }
         val ps = photoStates[folderId] ?: return PhotoFullScanPlanOutcome.NoWork
+        if (ps.uncoveredSoftwarePrefixes.isNotEmpty()) {
+            return PhotoFullScanPlanOutcome.NoWork
+        }
         if (!ps.bootstrapZeroScanPending &&
             (folderId in pendingPhotoWalks || ps.walkPending)
         ) {
@@ -3660,6 +4195,9 @@ class FolderEngine(
         if (!folder.sharedPhotoPathActive() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) {
             return emptyList()
         }
+        if (folderId in softwarePackagesRechecking) {
+            return emptyList()
+        }
         val ps = photoStates[folderId] ?: return emptyList()
         val nowMs = clock.nowMs()
         if (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs) return emptyList()
@@ -3712,7 +4250,7 @@ class FolderEngine(
         val epoch = photoAuthEpoch(folderId)
         if (!isPhotoPassAuthorized(folderId, epoch, appPaused, requirePixelDelivery = false)) return null
         val folder = folderById(folderId) ?: return null
-        if (folder.mode != FolderMode.ON || appPaused) return null
+        if (folder.mode != FolderMode.ON || appPaused || folderId in softwarePackagesRechecking) return null
         val ps = photoStates[folderId] ?: return null
         val nowMs = clock.nowMs()
         if (ps.pendingWanted.isEmpty() ||
@@ -3974,6 +4512,9 @@ class FolderEngine(
             collectionDeviceCid = deviceCid,
             hasHeldOutPhotoHistory = activePhotoLocal && ps?.hasHeldOutPhotoHistory() == true,
             isChoiceUnsaved = f.id in unsavedChoices,
+            includeSoftwarePackages = f.includesSoftwarePackages(),
+            excludedPackages = f.excludedPackages,
+            softwarePackagesRechecking = f.id in softwarePackagesRechecking,
         )
     }
 

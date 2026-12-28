@@ -863,4 +863,64 @@ class PhoneFoldersStateTest {
         assertFalse(grantedCloudSpec.showPhotoLocationsRow)
         assertFalse(grantedCloudSpec.keepOriginalsWithLocation)
     }
+
+    @Test
+    fun softwarePackagesPresentationVisibilityCapAndStaysNote() {
+        // Hidden when zero packages, OFF, and not rechecking.
+        val cleanSetup = summary("clean", FolderMode.SETTING_UP)
+        assertFalse(resolveFolderSoftwarePackagesPresentation(cleanSetup, isSetup = true, expanded = false).visible)
+
+        // Setup preview shows up to 4 paths directly and never shows stays-note.
+        val fourPaths = listOf("a/node_modules", "b/venv", "c/target", "d/pkg")
+        val setupWithFour = summary("four", FolderMode.SETTING_UP).copy(
+            preview = app.solstone.core.folders.PreviewSummary(
+                span = FolderSpan.LAST_30_DAYS,
+                excludedPackages = fourPaths,
+            ),
+        )
+        val pFour = resolveFolderSoftwarePackagesPresentation(setupWithFour, isSetup = true, expanded = false)
+        assertTrue(pFour.visible)
+        assertEquals(fourPaths, pFour.visiblePaths)
+        assertNull(pFour.showAllCount)
+        assertEquals("android.folders.software.off.note", pFour.noteKey)
+        assertFalse(pFour.showStaysNote)
+
+        // Setup preview caps 5+ paths at 3 + show all {count}; expanding reveals all.
+        val fivePaths = fourPaths + "e/dist"
+        val setupWithFive = setupWithFour.copy(
+            preview = app.solstone.core.folders.PreviewSummary(
+                span = FolderSpan.LAST_30_DAYS,
+                excludedPackages = fivePaths,
+            ),
+        )
+        val pFiveCollapsed = resolveFolderSoftwarePackagesPresentation(setupWithFive, isSetup = true, expanded = false)
+        assertTrue(pFiveCollapsed.visible)
+        assertEquals(fivePaths.take(3), pFiveCollapsed.visiblePaths)
+        assertEquals(5, pFiveCollapsed.showAllCount)
+        val showAllText = phoneText("android.folders.software.show.all", "count" to "5")
+        assertTrue(showAllText.isNotBlank() && "5" in showAllText)
+        val pFiveExpanded = resolveFolderSoftwarePackagesPresentation(setupWithFive, isSetup = true, expanded = true)
+        assertEquals(fivePaths, pFiveExpanded.visiblePaths)
+        assertNull(pFiveExpanded.showAllCount)
+
+        // Returning folder in setup preview shows stays-note when OFF.
+        val returningSetup = setupWithFour.copy(returning = true)
+        assertTrue(resolveFolderSoftwarePackagesPresentation(returningSetup, isSetup = true, expanded = false).showStaysNote)
+
+        // Active & paused folders show section; stays-note appears only when OFF.
+        val activeOn = summary("act", FolderMode.ON).copy(includeSoftwarePackages = true)
+        val pActiveOn = resolveFolderSoftwarePackagesPresentation(activeOn, isSetup = false, expanded = false)
+        assertTrue(pActiveOn.visible)
+        assertEquals("android.folders.software.on.note", pActiveOn.noteKey)
+        assertFalse(pActiveOn.showStaysNote)
+
+        val pausedRecheck = summary("pau", FolderMode.PAUSED).copy(softwarePackagesRechecking = true)
+        val pPaused = resolveFolderSoftwarePackagesPresentation(pausedRecheck, isSetup = false, expanded = false)
+        assertTrue(pPaused.visible)
+        assertTrue(pPaused.rechecking)
+        assertTrue(pPaused.showStaysNote)
+
+        val offWithPkgs = summary("off", FolderMode.OFF).copy(excludedPackages = fourPaths)
+        assertFalse(resolveFolderSoftwarePackagesPresentation(offWithPkgs, isSetup = false, expanded = false).visible)
+    }
 }

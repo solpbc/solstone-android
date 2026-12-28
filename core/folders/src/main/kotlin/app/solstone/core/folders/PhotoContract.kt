@@ -1459,6 +1459,20 @@ data class PhotoCollectionStatus(
         return state == PhotoCollectionState.ON || state == PhotoCollectionState.PAUSED
     }
 
+    /**
+     * Whether the journal has opted into historical photo selection wider than `"none"`.
+     * Matches `solstone-linux`'s canonical `is_photo_history_opted_in`:
+     * - `"none".covered == true` -> `false` (including Day-31 when both `"none"` and `"30d"` are covered)
+     * - any historical preset (`"30d"`, `"6m"`, `"1y"`, `"all"`) covered -> `true`
+     * - narrow custom range (`SHARED_PHOTO_PATH_ACTIVE` and `"none".covered == false`) -> `true`
+     */
+    fun isPhotoHistoryOptedIn(): Boolean {
+        if (historyEstimates["none"]?.covered == true) return false
+        if (listOf("30d", "6m", "1y", "all").any { historyEstimates[it]?.covered == true }) return true
+        return upgradeState == FolderPhotoUpgradeState.SHARED_PHOTO_PATH_ACTIVE &&
+            historyEstimates["none"]?.covered == false
+    }
+
     fun validate() {
         if (contractVersion != PHOTO_COLLECTION_CONTRACT_VERSION) {
             throw PhotoContractException("unsupported contract_version: $contractVersion")

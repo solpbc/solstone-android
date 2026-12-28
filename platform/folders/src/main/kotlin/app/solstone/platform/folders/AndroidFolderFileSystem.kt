@@ -17,10 +17,15 @@ import android.system.OsConstants
 import app.solstone.core.folders.FileExistence
 import app.solstone.core.folders.FolderFileSystem
 import app.solstone.core.folders.FolderScreenshotCache
+import app.solstone.core.folders.ImmediateDirClass
 import app.solstone.core.folders.MAX_HEADER_READ_BYTES
+import app.solstone.core.folders.NativeSoftwarePackageClassifier
 import app.solstone.core.folders.PlatformMetadata
 import app.solstone.core.folders.PreOptInEntry
 import app.solstone.core.folders.SUPPORTED_STILL_EXTENSIONS
+import app.solstone.core.folders.SoftwarePackageClassifier
+import app.solstone.core.folders.SoftwarePackageDetectorException
+import app.solstone.core.folders.SoftwarePackages
 import app.solstone.core.folders.WalkOutcome
 import app.solstone.core.folders.WalkedFile
 import app.solstone.core.folders.extensionLower
@@ -35,6 +40,7 @@ import app.solstone.core.screenshots.SCREENSHOT_MAX_BYTES
 import app.solstone.core.screenshots.ShotRead
 import app.solstone.core.screenshots.classifyScreenshot
 import app.solstone.core.screenshots.headRulesOutScreenshot
+import app.solstone.platform.foldersync.FolderDocument
 import app.solstone.platform.foldersync.FolderFile
 import app.solstone.platform.foldersync.FolderRead
 import app.solstone.platform.foldersync.IncompleteFolderListing
@@ -73,14 +79,20 @@ class AndroidFolderFileSystem(
     private val hasMediaLocationAccess: () -> Boolean = { false },
     private val requiresMediaStoreOriginalRoute: Boolean = false,
     private val openMediaStoreOriginalDescriptor: ((Uri, String, CancellationSignal?) -> MediaStoreOpenResult)? = null,
+    private val classifier: SoftwarePackageClassifier = NativeSoftwarePackageClassifier,
     private val currentSignal: () -> CancellationSignal? = { null },
 ) : FolderFileSystem {
 
-    private class ListingStopped : Exception()
+    override fun walk(treeUri: String): WalkOutcome = walk(treeUri, { false }, false)
 
-    override fun walk(treeUri: String): WalkOutcome = walk(treeUri) { false }
+    override fun walk(treeUri: String, shouldStop: () -> Boolean): WalkOutcome =
+        walk(treeUri, shouldStop, false)
 
-    override fun walk(treeUri: String, shouldStop: () -> Boolean): WalkOutcome {
+    override fun walk(
+        treeUri: String,
+        shouldStop: () -> Boolean,
+        includeSoftwarePackages: Boolean,
+    ): WalkOutcome {
         val uri = runCatching { Uri.parse(treeUri) }.getOrNull() ?: return WalkOutcome.Missing
         if (!saf.hasReadGrant(uri)) return WalkOutcome.PermissionLost
         val signal = currentSignal() ?: CancellationSignal()
@@ -95,143 +107,22 @@ class AndroidFolderFileSystem(
         } catch (_: Exception) {
             return WalkOutcome.Unreadable
         }
-        var deferredPartials = 0L
-        val unreadTimes = LinkedHashMap<String, Long?>()
-        val unreadPhotos = ArrayList<PreOptInEntry>()
-        val isLocalExternal = isExternalStorageTreeUri(treeUri)
-        val photoPlaceholders = ArrayList<WalkedFile>()
-        val skippedPaths = HashSet<String>()
-
-        val files = try {
-            saf.walk(
-                tree = uri,
-                signal = signal,
-                include = { doc ->
-                    val isVirtualOrPartial = doc.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0
-                    when {
-                        doc.directory && isPhotoLibraryPackageDir(doc.name) -> false
-                        doc.directory && isVirtualOrPartial -> false
-                        isJunkEntry(doc.name) -> false
-                        !doc.directory && isVirtualOrPartial -> extensionLower(doc.name) in SUPPORTED_STILL_EXTENSIONS
-                        !doc.directory && isPartialDownload(doc.name) -> {
-                            deferredPartials++
-                            false
-                        }
-                        else -> true
-                    }
-                },
-                skipped = { doc, pathParts ->
-                    if (!isJunkEntry(doc.name)) {
-                        val path = (pathParts + doc.name).joinToString("/")
-                        if (isValidRelativePath(path)) skippedPaths.add(path)
-                    }
-                },
-                file = { doc, pathParts ->
-                    val relPath = (pathParts + doc.name).joinToString("/")
-                    if (!isValidRelativePath(relPath)) return@walk null
-                    val isVirtualOrPartial = doc.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0
-                    val size = doc.file.size
-                    val modified = doc.file.modifiedMs
-                    val ext = extensionLower(doc.name)
-                    fun noteUnread() {
-                        unreadTimes[relPath] = modified
-                        if (isStillPhotoExt(ext)) {
-                            unreadPhotos.add(PreOptInEntry(relPath, doc.file.documentId, size?.coerceAtLeast(0L) ?: 0L, modified ?: 0L))
-                        }
-                    }
-                    if (isVirtualOrPartial) {
-                        photoPlaceholders.add(
-                            WalkedFile(
-                                relPath = relPath,
-                                documentId = doc.file.documentId,
-                                sizeBytes = (size ?: 0L).coerceAtLeast(0L),
-                                modifiedMs = modified ?: 0L,
-                                metadata = PlatformMetadata(
-                                    sizeBytes = (size ?: 0L).coerceAtLeast(0L),
-                                    modifiedMs = modified ?: 0L,
-                                    extension = ext,
-                                    mimeType = doc.mimeType,
-                                ),
-                                resident = false,
-                            ),
-                        )
-                        return@walk null
-                    }
-                    if (size == null || size < 0L || modified == null) {
-                        noteUnread()
-                        return@walk null
-                    }
-                    // Filter before rename matching, cached classification and photo planning.
-                    val privateScreens = PrivateScreens.current
-                    if (privateScreens?.hasHistory() == true &&
-                        size <= SCREENSHOT_MAX_BYTES
-                    ) {
-                        val cached = screenshotCache.lookup(treeUri, doc.file.documentId, size, modified)
-                        if (cached != false && shouldStop()) throw ListingStopped()
-                        val verdict = cached ?: detectScreenshot(uri, doc.file, relPath, signal)
-                        when (verdict) {
-                            null -> { noteUnread(); return@walk null }
-                            true -> {
-                                val bytes = readBytes(treeUri, doc.file.documentId, relPath, SCREENSHOT_MAX_BYTES)
-                                if (bytes == null) { noteUnread(); return@walk null }
-                                if (privateScreens.excludes(bytes, modified)) return@walk null
-                                if (cached == null) {
-                                    screenshotCache.put(treeUri, doc.file.documentId, size, modified, true)
-                                }
-                            }
-                            false -> {
-                                if (cached == null) {
-                                    screenshotCache.put(treeUri, doc.file.documentId, size, modified, false)
-                                }
-                            }
-                        }
-                    }
-                    WalkedFile(
-                        relPath = relPath,
-                        documentId = doc.file.documentId,
-                        sizeBytes = size,
-                        modifiedMs = modified,
-                        metadata = PlatformMetadata(
-                            sizeBytes = size,
-                            modifiedMs = modified,
-                            extension = ext,
-                            mimeType = doc.mimeType,
-                        ),
-                        resident = isLocalExternal,
-                    )
-                },
-            )
-        } catch (e: OperationCanceledException) {
-            throw e
-        } catch (_: ListingStopped) {
-            return WalkOutcome.Stopped
-        } catch (_: SecurityException) {
-            return WalkOutcome.PermissionLost
-        } catch (_: IncompleteFolderListing) {
-            return WalkOutcome.Unreadable
-        } catch (_: Exception) {
-            return WalkOutcome.Unreadable
-        } finally {
-            screenshotCache.flush()
-        }
-
-        val complete = unreadTimes.isEmpty()
-        if (complete) {
-            val liveIds = files.mapNotNullTo(HashSet(files.size)) { it.documentId }
-            if (screenshotCache.retainForTree(treeUri, liveIds)) {
-                screenshotCache.flush()
-            }
-        }
-
-        return WalkOutcome.Ok(
-            files = files,
-            unreadable = unreadTimes.size.toLong(),
-            deferredPartials = deferredPartials,
-            complete = complete,
-            photoPlaceholders = photoPlaceholders,
-            unreadTimes = unreadTimes,
-            listedUnreadPhotos = unreadPhotos,
-            skippedPaths = skippedPaths,
+        val rootId = DocumentsContract.getTreeDocumentId(uri)
+        return walkDocumentTree(
+            treeUri = treeUri,
+            rootId = rootId,
+            isLocalExternal = isExternalStorageTreeUri(treeUri),
+            includeSoftwarePackages = includeSoftwarePackages,
+            classifier = classifier,
+            screenshotCache = screenshotCache,
+            shouldStop = shouldStop,
+            checkCanceled = { signal.throwIfCanceled() },
+            listChildren = { docId -> saf.children(uri, docId, signal) },
+            detectScreenshot = { file, relPath -> detectScreenshot(uri, file, relPath, signal) },
+            readScreenshotBytes = { file, relPath ->
+                readBytes(treeUri, file.documentId, relPath, SCREENSHOT_MAX_BYTES)
+            },
+            logError = { msg, err -> android.util.Log.e(LOG_TAG, msg, err) },
         )
     }
 
@@ -612,6 +503,7 @@ class AndroidFolderFileSystem(
     }
 
     companion object {
+        private const val LOG_TAG = "AndroidFolderFileSystem"
         private val PNG_SIG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 
         fun canonicalPathFor(treeUri: Uri, treeDocId: String? = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()): String? {
@@ -645,4 +537,320 @@ class AndroidFolderFileSystem(
             return String(out)
         }
     }
+}
+
+private class WalkListingStopped : Exception()
+
+private class WalkDirWork(
+    val docId: String,
+    val prefix: String,
+    val name: String,
+    val siblingDirs: List<String>,
+    val siblingFiles: List<String>,
+)
+
+private class WalkRawFile(
+    val doc: FolderDocument,
+    val relPath: String,
+    val ext: String?,
+    val isVirtualOrPartial: Boolean,
+)
+
+/**
+ * Pure Stage 1-3 SAF tree walker shared by [AndroidFolderFileSystem.walk] and direct JVM tests.
+ * Performs Phase A immediate directory classification and Phase B tree detection BEFORE any
+ * PrivateScreens / screenshot-header file reads.
+ */
+internal fun walkDocumentTree(
+    treeUri: String,
+    rootId: String,
+    isLocalExternal: Boolean,
+    includeSoftwarePackages: Boolean,
+    classifier: SoftwarePackageClassifier,
+    screenshotCache: FolderScreenshotCache,
+    shouldStop: () -> Boolean,
+    checkCanceled: () -> Unit,
+    listChildren: (String) -> List<FolderDocument>,
+    detectScreenshot: (FolderFile, String) -> Boolean?,
+    readScreenshotBytes: (FolderFile, String) -> ByteArray?,
+    logError: (String, Throwable) -> Unit,
+    privateScreensOverride: PrivateScreens? = PrivateScreens.current,
+): WalkOutcome {
+    var deferredPartials = 0L
+    val unreadTimes = LinkedHashMap<String, Long?>()
+    val unreadPhotos = ArrayList<PreOptInEntry>()
+    val photoPlaceholders = ArrayList<WalkedFile>()
+    val skippedPaths = HashSet<String>()
+    val unreachablePrefixes = HashSet<String>()
+    val phaseAShown = ArrayList<String>()
+    val phaseASilent = ArrayList<String>()
+    val emptyDirs = ArrayList<String>()
+    val rawFiles = ArrayList<WalkRawFile>()
+    var excludedPackages: List<String> = emptyList()
+    var silentExcludedPackages: List<String> = emptyList()
+    var retirePackages: List<String> = emptyList()
+
+    val files = try {
+        // Stage 1: iterative SAF walk with Phase A immediate directory classification.
+        val seen = HashSet<String>().apply { add(rootId) }
+        val stack = ArrayDeque<WalkDirWork>().apply {
+            addLast(WalkDirWork(rootId, "", "", emptyList(), emptyList()))
+        }
+
+        while (stack.isNotEmpty()) {
+            val work = stack.removeLast()
+            checkCanceled()
+            if (shouldStop()) throw WalkListingStopped()
+            val entries = listChildren(work.docId)
+            val isRoot = work.prefix.isEmpty()
+
+            val childDirs = ArrayList<String>()
+            val childFiles = ArrayList<String>()
+            val pendingSubdirs = ArrayList<Triple<String, String, String>>()
+            val pendingFiles = ArrayList<WalkRawFile>()
+            val dirSkipped = ArrayList<String>()
+            val dirUnreachable = ArrayList<String>()
+            val dirSilentCacheSubdirs = ArrayList<String>()
+            var dirDeferredPartials = 0L
+
+            for (doc in entries) {
+                if (isJunkEntry(doc.name)) continue
+                val isVirtualOrPartial = doc.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0
+                val relPath = if (isRoot) doc.name else "${work.prefix}/${doc.name}"
+                if (doc.directory) {
+                    if (!isValidRelativePath(relPath)) continue
+                    if (isPhotoLibraryPackageDir(doc.name)) {
+                        dirSkipped.add(relPath)
+                        continue
+                    }
+                    childDirs.add(doc.name)
+                    if (!includeSoftwarePackages && SoftwarePackages.isSilentCacheDirName(doc.name)) {
+                        dirSilentCacheSubdirs.add(relPath)
+                        continue
+                    }
+                    if (isVirtualOrPartial) {
+                        dirSkipped.add(relPath)
+                        dirUnreachable.add(relPath)
+                        continue
+                    }
+                    pendingSubdirs.add(Triple(doc.file.documentId, relPath, doc.name))
+                } else {
+                    val ext = extensionLower(doc.name)
+                    if (isVirtualOrPartial) {
+                        if (ext in SUPPORTED_STILL_EXTENSIONS) {
+                            childFiles.add(doc.name)
+                            if (isValidRelativePath(relPath)) {
+                                pendingFiles.add(WalkRawFile(doc, relPath, ext, true))
+                            }
+                        } else if (isValidRelativePath(relPath)) {
+                            dirSkipped.add(relPath)
+                        }
+                        continue
+                    }
+                    if (isPartialDownload(doc.name)) {
+                        dirDeferredPartials++
+                        if (isValidRelativePath(relPath)) dirSkipped.add(relPath)
+                        continue
+                    }
+                    childFiles.add(doc.name)
+                    if (isValidRelativePath(relPath)) {
+                        pendingFiles.add(WalkRawFile(doc, relPath, ext, false))
+                    }
+                }
+            }
+
+            if (!isRoot && !includeSoftwarePackages) {
+                when (
+                    classifier.classifyImmediateDir(
+                        dirName = work.name,
+                        childDirs = childDirs,
+                        childFiles = childFiles,
+                        siblingDirs = work.siblingDirs,
+                        siblingFiles = work.siblingFiles,
+                    )
+                ) {
+                    ImmediateDirClass.SILENT_CACHE,
+                    ImmediateDirClass.EXCLUDE_EMPTY_PACKAGE,
+                    -> {
+                        phaseASilent.add(work.prefix)
+                        continue
+                    }
+                    ImmediateDirClass.EXCLUDE_PACKAGE -> {
+                        phaseAShown.add(work.prefix)
+                        continue
+                    }
+                    ImmediateDirClass.KEEP -> Unit
+                }
+            }
+
+            deferredPartials += dirDeferredPartials
+            skippedPaths.addAll(dirSkipped)
+            unreachablePrefixes.addAll(dirUnreachable)
+            phaseASilent.addAll(dirSilentCacheSubdirs)
+            if (!isRoot && childDirs.isEmpty() && childFiles.isEmpty()) {
+                emptyDirs.add(work.prefix)
+            }
+            rawFiles.addAll(pendingFiles)
+            for (i in pendingSubdirs.lastIndex downTo 0) {
+                val (docId, relPath, name) = pendingSubdirs[i]
+                if (!seen.add(docId)) throw IncompleteFolderListing()
+                stack.addLast(WalkDirWork(docId, relPath, name, childDirs, childFiles))
+            }
+        }
+
+        // Stage 2: Phase B tree detection & filtering BEFORE any PrivateScreens / detectScreenshot reads.
+        if (!includeSoftwarePackages) {
+            val hits = classifier.detectTreePackages(rawFiles.map { it.relPath }, emptyDirs)
+            val shown = ArrayList<String>(phaseAShown)
+            val silent = ArrayList<String>(phaseASilent)
+            for (hit in hits) {
+                if (SoftwarePackages.prefixOverlapsBlockedCi(hit.relPath, unreachablePrefixes)) {
+                    continue
+                }
+                if (hit.silent || hit.empty) {
+                    silent.add(hit.relPath)
+                } else {
+                    shown.add(hit.relPath)
+                }
+            }
+            excludedPackages = SoftwarePackages.mergePrefixesCi(shown)
+            val filteredSilent = silent.filterNot { SoftwarePackages.pathUnderPrefixesCi(it, excludedPackages) }
+            silentExcludedPackages = SoftwarePackages.mergePrefixesCi(filteredSilent)
+            retirePackages = SoftwarePackages.mergePrefixesCi(excludedPackages + silentExcludedPackages)
+            if (retirePackages.isNotEmpty()) {
+                rawFiles.removeAll { SoftwarePackages.pathUnderPrefixesCi(it.relPath, retirePackages) }
+                skippedPaths.removeAll { SoftwarePackages.pathUnderPrefixesCi(it, retirePackages) }
+            }
+        }
+
+        // Stage 3: Post-filter metadata, placeholders, PrivateScreens & screenshot probes ONLY on surviving files.
+        val kept = ArrayList<WalkedFile>(rawFiles.size)
+        for (raw in rawFiles) {
+            checkCanceled()
+            val doc = raw.doc
+            val relPath = raw.relPath
+            val ext = raw.ext
+            val size = doc.file.size
+            val modified = doc.file.modifiedMs
+            fun noteUnread() {
+                unreadTimes[relPath] = modified
+                if (isStillPhotoExt(ext)) {
+                    unreadPhotos.add(
+                        PreOptInEntry(
+                            relPath,
+                            doc.file.documentId,
+                            size?.coerceAtLeast(0L) ?: 0L,
+                            modified ?: 0L,
+                        ),
+                    )
+                }
+            }
+            if (raw.isVirtualOrPartial) {
+                photoPlaceholders.add(
+                    WalkedFile(
+                        relPath = relPath,
+                        documentId = doc.file.documentId,
+                        sizeBytes = (size ?: 0L).coerceAtLeast(0L),
+                        modifiedMs = modified ?: 0L,
+                        metadata = PlatformMetadata(
+                            sizeBytes = (size ?: 0L).coerceAtLeast(0L),
+                            modifiedMs = modified ?: 0L,
+                            extension = ext,
+                            mimeType = doc.mimeType,
+                        ),
+                        resident = false,
+                    ),
+                )
+                continue
+            }
+            if (size == null || size < 0L || modified == null) {
+                noteUnread()
+                continue
+            }
+            // Filter before rename matching, cached classification and photo planning.
+            if (privateScreensOverride?.hasHistory() == true &&
+                size <= SCREENSHOT_MAX_BYTES
+            ) {
+                val cached = screenshotCache.lookup(treeUri, doc.file.documentId, size, modified)
+                if (cached != false && shouldStop()) throw WalkListingStopped()
+                val verdict = cached ?: detectScreenshot(doc.file, relPath)
+                when (verdict) {
+                    null -> {
+                        noteUnread()
+                        continue
+                    }
+                    true -> {
+                        val bytes = readScreenshotBytes(doc.file, relPath)
+                        if (bytes == null) {
+                            noteUnread()
+                            continue
+                        }
+                        if (privateScreensOverride.excludes(bytes, modified)) continue
+                        if (cached == null) {
+                            screenshotCache.put(treeUri, doc.file.documentId, size, modified, true)
+                        }
+                    }
+                    false -> {
+                        if (cached == null) {
+                            screenshotCache.put(treeUri, doc.file.documentId, size, modified, false)
+                        }
+                    }
+                }
+            }
+            kept.add(
+                WalkedFile(
+                    relPath = relPath,
+                    documentId = doc.file.documentId,
+                    sizeBytes = size,
+                    modifiedMs = modified,
+                    metadata = PlatformMetadata(
+                        sizeBytes = size,
+                        modifiedMs = modified,
+                        extension = ext,
+                        mimeType = doc.mimeType,
+                    ),
+                    resident = isLocalExternal,
+                ),
+            )
+        }
+        kept
+    } catch (e: OperationCanceledException) {
+        throw e
+    } catch (_: WalkListingStopped) {
+        return WalkOutcome.Stopped
+    } catch (e: SoftwarePackageDetectorException) {
+        logError("software package detector failed", e)
+        return WalkOutcome.DetectorError
+    } catch (_: SecurityException) {
+        return WalkOutcome.PermissionLost
+    } catch (_: IncompleteFolderListing) {
+        return WalkOutcome.Unreadable
+    } catch (_: Exception) {
+        return WalkOutcome.Unreadable
+    } finally {
+        screenshotCache.flush()
+    }
+
+    val complete = unreadTimes.isEmpty() && unreachablePrefixes.isEmpty()
+    if (complete) {
+        val liveIds = files.mapNotNullTo(HashSet(files.size)) { it.documentId }
+        if (screenshotCache.retainForTree(treeUri, liveIds)) {
+            screenshotCache.flush()
+        }
+    }
+
+    return WalkOutcome.Ok(
+        files = files,
+        unreadable = unreadTimes.size.toLong(),
+        deferredPartials = deferredPartials,
+        complete = complete,
+        photoPlaceholders = photoPlaceholders,
+        unreadTimes = unreadTimes,
+        listedUnreadPhotos = unreadPhotos,
+        skippedPaths = skippedPaths,
+        unreachablePrefixes = unreachablePrefixes,
+        excludedPackages = excludedPackages,
+        silentExcludedPackages = silentExcludedPackages,
+        retirePackages = retirePackages,
+    )
 }

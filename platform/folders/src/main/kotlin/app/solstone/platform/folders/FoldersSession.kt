@@ -569,6 +569,38 @@ class FoldersSession(
         }
     }
 
+    fun setIncludeSoftwarePackages(folderId: String, enabled: Boolean) {
+        checks.submitChoice {
+            val hadPreview = engine.folderById(folderId)?.preview != null
+            if (!engine.setIncludeSoftwarePackages(folderId, enabled)) return@submitChoice
+            publishLocked()
+            val rec = engine.folderById(folderId)
+            val pair = if (rec != null && rec.mode == FolderMode.SETTING_UP) {
+                previewLocked(folderId, rec.selectedSpan)
+            } else {
+                if (rec != null) {
+                    engine.scanAll(onlyFolderId = folderId, manual = true)
+                }
+                val afterScan = engine.folderById(folderId)
+                if (afterScan != null && hadPreview) {
+                    previewLocked(folderId, afterScan.selectedSpan)
+                } else {
+                    null
+                }
+            }
+            checks.scheduleBackground()
+            if (hasPendingWorkToQueueLocked()) {
+                onQueued()
+            }
+            publishLocked()
+            schedulePendingPhotoProbesAsync()
+            val finalRec = engine.folderById(folderId)
+            if (finalRec != null && pair != null) {
+                requestJournalEstimateAsync(folderId, finalRec.selectedSpan, finalRec.mode)
+            }
+        }
+    }
+
     fun setFacet(folderId: String, facet: FacetOption?) {
         checks.submitChoice {
             if (engine.setFacet(folderId, facet)) {

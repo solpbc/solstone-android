@@ -149,6 +149,7 @@ data class PhoneFoldersBinding(
     val onSelectSpan: (String, FolderSpan) -> Unit = { _, _ -> },
     val onRefreshPreview: (String, FolderSpan) -> Unit = { _, _ -> },
     val onSetKinds: (String, FolderKinds) -> Unit = { _, _ -> },
+    val onSetIncludeSoftwarePackages: (String, Boolean) -> Unit = { _, _ -> },
     val onSetFacet: (String, FacetOption?) -> Unit = { _, _ -> },
     val onConfirm: (String, FolderSpan) -> Unit = { _, _ -> },
     val onPause: (String) -> Unit = {},

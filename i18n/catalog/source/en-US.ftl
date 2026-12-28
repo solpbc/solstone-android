@@ -2782,3 +2782,14 @@ android.addmore.import.from.tablet.sub = pick from this tablet
 android.source.choice.unsaved.retrying = your choice isn't saved yet. the solstone app keeps trying.
 
 android.screenshots.settings.unread = couldn't read your saved screenshots settings right now.
+
+android.folders.software.left.out = software packages left out
+android.folders.software.heading = software packages
+android.folders.software.toggle = bring in software packages
+android.folders.software.show.all = show all { $count }
+android.folders.software.off.note = toolkits, code libraries and build output usually aren't your own work, so they stay out unless you turn this on.
+android.folders.software.on.note = toolkits, code libraries and build output come in too, but only what matches the kinds and range you chose.
+android.folders.software.stays.note = what's already in your journal stays.
+android.folders.software.confirm.title = bring in software packages?
+android.folders.software.confirm.body = anything inside them that matches the kinds and range you chose will go into your journal. that can be thousands of files, and they stay there if you turn this off later.
+android.folders.software.confirm.action = bring them in

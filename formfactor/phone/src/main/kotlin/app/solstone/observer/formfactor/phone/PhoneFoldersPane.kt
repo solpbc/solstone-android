@@ -19,6 +19,7 @@ import app.solstone.core.folders.FolderSummary
 import app.solstone.core.folders.OverlapTarget
 import app.solstone.core.folders.PreviewSummary
 import app.solstone.core.folders.isExternalStorageTreeUri
+import app.solstone.core.i18n.numberLocale
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import java.time.ZoneId
 import java.util.Locale
@@ -637,6 +639,8 @@ internal fun PhoneFolderDetailPane(
     var showKindsError by remember(folder.id) { mutableStateOf(false) }
     var overlapOverridden by remember(folder.id, canSetUp) { mutableStateOf(false) }
     var showRemoveDialog by remember(folder.id) { mutableStateOf(false) }
+    var showSoftwareConfirmDialog by remember(folder.id) { mutableStateOf(false) }
+    var softwarePathsExpanded by remember(folder.id) { mutableStateOf(false) }
     var bringOlderOpen by remember(folder.id, canSetUp) { mutableStateOf(false) }
     var pendingPhotoLocationDialog by remember(folder.id, canSetUp) { mutableStateOf<PendingPhotoLocationAction?>(null) }
 
@@ -782,6 +786,15 @@ internal fun PhoneFolderDetailPane(
                 nowEpochMs = now,
                 zone = zone,
                 onRetry = { binding.onRefreshPreview(folder.id, folder.selectedSpan) },
+                softwarePackages = resolveFolderSoftwarePackagesPresentation(
+                    folder = folder,
+                    isSetup = true,
+                    expanded = softwarePathsExpanded,
+                ),
+                onExpandSoftwarePackages = { softwarePathsExpanded = true },
+                onToggleSoftwarePackages = { checked ->
+                    binding.onSetIncludeSoftwarePackages(folder.id, checked)
+                },
             )
 
             if (!folder.returning) {
@@ -987,6 +1000,25 @@ internal fun PhoneFolderDetailPane(
                 },
             )
 
+            val steadySoftware = resolveFolderSoftwarePackagesPresentation(
+                folder = folder,
+                isSetup = false,
+                expanded = softwarePathsExpanded,
+            )
+            if (steadySoftware.visible) {
+                FolderSoftwarePackagesSection(
+                    presentation = steadySoftware,
+                    onExpand = { softwarePathsExpanded = true },
+                    onToggle = { checked ->
+                        if (checked) {
+                            showSoftwareConfirmDialog = true
+                        } else {
+                            binding.onSetIncludeSoftwarePackages(folder.id, false)
+                        }
+                    },
+                )
+            }
+
             if (photosUi.showSection) {
                 FolderPhotosSection(
                     folder = folder,
@@ -1147,6 +1179,36 @@ internal fun PhoneFolderDetailPane(
                             phoneText("android.folders.photos.locations.skip")
                         },
                     )
+                }
+            },
+        )
+    }
+
+    if (showSoftwareConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showSoftwareConfirmDialog = false },
+            modifier = Modifier.testTag("folderSoftwareConfirmDialog"),
+            title = { Text(phoneText("android.folders.software.confirm.title")) },
+            text = {
+                Text(
+                    text = phoneText("android.folders.software.confirm.body"),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSoftwareConfirmDialog = false
+                        binding.onSetIncludeSoftwarePackages(folder.id, true)
+                    },
+                    modifier = Modifier.testTag("folderSoftwareConfirmAction"),
+                ) {
+                    Text(phoneText("android.folders.software.confirm.action"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSoftwareConfirmDialog = false }) {
+                    Text(phoneText("android.phone.cancel"))
                 }
             },
         )
@@ -1779,6 +1841,9 @@ private fun FolderPreviewCard(
     nowEpochMs: Long,
     zone: ZoneId,
     onRetry: () -> Unit,
+    softwarePackages: FolderSoftwarePackagesPresentation? = null,
+    onExpandSoftwarePackages: () -> Unit = {},
+    onToggleSoftwarePackages: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     PaneSectionTitle(phoneText("android.folders.preview.heading"))
@@ -1877,8 +1942,172 @@ private fun FolderPreviewCard(
                 }
             }
         }
+        if (softwarePackages?.visible == true) {
+            PaneRowDivider()
+            FolderSoftwarePackagesBody(
+                presentation = softwarePackages,
+                onExpand = onExpandSoftwarePackages,
+                onToggle = onToggleSoftwarePackages,
+            )
+        }
     }
     PaneNote(phoneText("android.folders.preview.scope"))
+}
+
+internal data class FolderSoftwarePackagesPresentation(
+    val visible: Boolean,
+    val includeSoftwarePackages: Boolean,
+    val rechecking: Boolean,
+    val isSetup: Boolean,
+    val allPaths: List<String>,
+    val visiblePaths: List<String>,
+    val showAllCount: Int?,
+    val noteKey: String,
+    val showStaysNote: Boolean,
+)
+
+internal fun resolveFolderSoftwarePackagesPresentation(
+    folder: FolderSummary,
+    isSetup: Boolean,
+    expanded: Boolean,
+): FolderSoftwarePackagesPresentation {
+    val allowedMode = if (isSetup) {
+        folder.mode == FolderMode.SETTING_UP
+    } else {
+        folder.mode == FolderMode.ON || folder.mode == FolderMode.PAUSED
+    }
+    val paths = if (isSetup) {
+        val preview = folder.preview
+        when {
+            folder.includeSoftwarePackages -> emptyList()
+            preview != null && !preview.failed -> preview.excludedPackages
+            else -> folder.excludedPackages
+        }
+    } else {
+        if (folder.includeSoftwarePackages) emptyList() else folder.excludedPackages
+    }
+    val visible = allowedMode && (paths.isNotEmpty() || folder.includeSoftwarePackages || folder.softwarePackagesRechecking)
+    val collapsed = !expanded && paths.size > 4
+    val visiblePaths = if (collapsed) paths.take(3) else paths
+    val showAllCount = if (collapsed) paths.size else null
+    val noteKey = if (folder.includeSoftwarePackages) {
+        "android.folders.software.on.note"
+    } else {
+        "android.folders.software.off.note"
+    }
+    return FolderSoftwarePackagesPresentation(
+        visible = visible,
+        includeSoftwarePackages = folder.includeSoftwarePackages,
+        rechecking = folder.softwarePackagesRechecking,
+        isSetup = isSetup,
+        allPaths = paths,
+        visiblePaths = visiblePaths,
+        showAllCount = showAllCount,
+        noteKey = noteKey,
+        showStaysNote = !folder.includeSoftwarePackages && (!isSetup || folder.returning),
+    )
+}
+
+@Composable
+private fun FolderSoftwarePackagesSection(
+    presentation: FolderSoftwarePackagesPresentation,
+    onExpand: () -> Unit,
+    onToggle: (Boolean) -> Unit,
+) {
+    val headingKey = if (presentation.includeSoftwarePackages) {
+        "android.folders.software.heading"
+    } else {
+        "android.folders.software.left.out"
+    }
+    PaneSectionTitle(phoneText(headingKey))
+    PaneCard(Modifier.testTag("folderSoftwarePackagesCard")) {
+        FolderSoftwarePackagesBody(
+            presentation = presentation,
+            onExpand = onExpand,
+            onToggle = onToggle,
+        )
+    }
+}
+
+@Composable
+private fun FolderSoftwarePackagesBody(
+    presentation: FolderSoftwarePackagesPresentation,
+    onExpand: () -> Unit,
+    onToggle: (Boolean) -> Unit,
+) {
+    Column(Modifier.testTag("folderSoftwarePackagesBlock")) {
+        if (!presentation.includeSoftwarePackages && presentation.visiblePaths.isNotEmpty()) {
+            Column(
+                Modifier.padding(
+                    start = ShellMetrics.surfacePadding,
+                    end = ShellMetrics.surfacePadding,
+                    top = ShellMetrics.surfacePadding,
+                    bottom = 8.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (presentation.isSetup) {
+                    Text(
+                        text = phoneText("android.folders.software.left.out"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+                presentation.visiblePaths.forEach { path ->
+                    Text(
+                        text = path,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = shellSecondaryInk,
+                    )
+                }
+                presentation.showAllCount?.let { count ->
+                    TextButton(
+                        onClick = onExpand,
+                        modifier = Modifier.testTag("folderSoftwareShowAll"),
+                    ) {
+                        val formatted = java.text.NumberFormat.getIntegerInstance(numberLocale()).format(count)
+                        Text(phoneText("android.folders.software.show.all", "count" to formatted))
+                    }
+                }
+            }
+            PaneRowDivider()
+        }
+        PaneSwitchRow(
+            label = phoneText("android.folders.software.toggle"),
+            checked = presentation.includeSoftwarePackages,
+            onCheckedChange = onToggle,
+            subLine = phoneText(presentation.noteKey),
+            switchModifier = Modifier.testTag("folderSoftwareToggle"),
+        )
+        val showSteadyRechecking = presentation.rechecking && !presentation.isSetup
+        if (showSteadyRechecking || presentation.showStaysNote) {
+            Column(
+                Modifier.padding(
+                    start = ShellMetrics.surfacePadding,
+                    end = ShellMetrics.surfacePadding,
+                    bottom = ShellMetrics.surfacePadding,
+                ),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (showSteadyRechecking) {
+                    Text(
+                        text = phoneText("android.folders.preview.checking"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = shellSecondaryInk,
+                    )
+                }
+                if (presentation.showStaysNote) {
+                    Text(
+                        text = phoneText("android.folders.software.stays.note"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = shellSecondaryInk,
+                        modifier = Modifier.testTag("folderSoftwareStaysNote"),
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** What the confirm button asks for. Without anything counted it offers to start from today, and means it. */

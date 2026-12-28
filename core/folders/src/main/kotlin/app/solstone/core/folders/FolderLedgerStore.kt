@@ -196,6 +196,10 @@ object FolderLedgerStore {
         f.keepOriginals?.let { put("keep_originals", it) }
         f.photoHistoryOptedIn?.let { put("photo_history_opted_in", it) }
         f.readRemoteContents?.let { put("read_remote_contents", it) }
+        if (f.includeSoftwarePackages == true) put("include_software_packages", true)
+        if (f.excludedPackages.isNotEmpty()) put("excluded_packages", f.excludedPackages)
+        if (f.silentExcludedPackages.isNotEmpty()) put("silent_excluded_packages", f.silentExcludedPackages)
+        if (f.softwareSpanPrefixes.isNotEmpty()) put("software_span_prefixes", f.softwareSpanPrefixes.sorted())
         if (f.unreadableStreak > 0) put("unreadable_streak", f.unreadableStreak)
         if (f.leftNames.isNotEmpty()) put("left_names", f.leftNames)
     }
@@ -221,7 +225,9 @@ object FolderLedgerStore {
         "last_note_ms" to t.lastNoteMs,
         "pending_revision_save_ms" to t.pendingRevisionSaveMs,
         "pending_revision_hash" to t.pendingRevisionHash,
-    )
+    ).apply {
+        if (t.excludedSoftwarePackage) put("excluded_software_package", true)
+    }
 
     private fun serializePendingEvent(ev: PendingEvent): Map<String, Any?> = linkedMapOf(
         "id" to ev.id,
@@ -351,6 +357,10 @@ object FolderLedgerStore {
             keepOriginals = map["keep_originals"] as? Boolean,
             photoHistoryOptedIn = map["photo_history_opted_in"] as? Boolean,
             readRemoteContents = map["read_remote_contents"] as? Boolean,
+            includeSoftwarePackages = (map["include_software_packages"] as? Boolean)?.takeIf { it },
+            excludedPackages = (map["excluded_packages"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            silentExcludedPackages = (map["silent_excluded_packages"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            softwareSpanPrefixes = (map["software_span_prefixes"] as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
             unreadFiles = unreadFiles,
             unreadPending = unreadPending,
         )
@@ -378,6 +388,7 @@ object FolderLedgerStore {
                 ?: modifiedMs.takeIf { delivered && kind == FileKind.NOTE },
             pendingRevisionSaveMs = (map["pending_revision_save_ms"] as? Number)?.toLong(),
             pendingRevisionHash = map["pending_revision_hash"] as? String,
+            excludedSoftwarePackage = map["excluded_software_package"] as? Boolean ?: false,
         )
     }
 

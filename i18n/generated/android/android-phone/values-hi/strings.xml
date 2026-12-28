@@ -355,6 +355,16 @@
   <string name="m616e64726f69642e666f6c646572732e72656d6f7665">"फ़ोल्डर हटाएँ"</string>
   <string name="m616e64726f69642e666f6c646572732e72656d6f76652e626f6479">"इस फ़ोल्डर से अब आपके जर्नल में कुछ और नहीं जाएगा। आपके जर्नल में पहले से मौजूद डेटा वहीं रहेगा, और ⁨%1$s⁩ में कुछ नहीं बदलेगा।"</string>
   <string name="m616e64726f69642e666f6c646572732e72656d6f76652e7469746c65">"⁨%1$s⁩ को solstone ऐप से हटाएँ?"</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e636f6e6669726d2e616374696f6e">"bring them in"</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e636f6e6669726d2e626f6479">"anything inside them that matches the kinds and range you chose will go into your journal. that can be thousands of files, and they stay there if you turn this off later."</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e636f6e6669726d2e7469746c65">"bring in software packages?"</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e68656164696e67">"software packages"</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e6c6566742e6f7574">"software packages left out"</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e6f66662e6e6f7465">"toolkits, code libraries and build output usually aren't your own work, so they stay out unless you turn this on."</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e6f6e2e6e6f7465">"toolkits, code libraries and build output come in too, but only what matches the kinds and range you chose."</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e73686f772e616c6c">"show all ⁨%1$s⁩"</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e73746179732e6e6f7465">"what's already in your journal stays."</string>
+  <string name="m616e64726f69642e666f6c646572732e736f6674776172652e746f67676c65">"bring in software packages"</string>
   <string name="m616e64726f69642e666f6c646572732e736f757263652e6c6162656c">"फ़ोल्डर"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e617474656e74696f6e2e6d616e79">"⁨%1$s⁩ फ़ोल्डरों पर ध्यान देने की ज़रूरत"</string>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c636f756e74">

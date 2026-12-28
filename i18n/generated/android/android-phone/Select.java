@@ -276,6 +276,16 @@ public final class Select {
             case "android.folders.remove": return "m616e64726f69642e666f6c646572732e72656d6f7665";
             case "android.folders.remove.body": return "m616e64726f69642e666f6c646572732e72656d6f76652e626f6479";
             case "android.folders.remove.title": return "m616e64726f69642e666f6c646572732e72656d6f76652e7469746c65";
+            case "android.folders.software.confirm.action": return "m616e64726f69642e666f6c646572732e736f6674776172652e636f6e6669726d2e616374696f6e";
+            case "android.folders.software.confirm.body": return "m616e64726f69642e666f6c646572732e736f6674776172652e636f6e6669726d2e626f6479";
+            case "android.folders.software.confirm.title": return "m616e64726f69642e666f6c646572732e736f6674776172652e636f6e6669726d2e7469746c65";
+            case "android.folders.software.heading": return "m616e64726f69642e666f6c646572732e736f6674776172652e68656164696e67";
+            case "android.folders.software.left.out": return "m616e64726f69642e666f6c646572732e736f6674776172652e6c6566742e6f7574";
+            case "android.folders.software.off.note": return "m616e64726f69642e666f6c646572732e736f6674776172652e6f66662e6e6f7465";
+            case "android.folders.software.on.note": return "m616e64726f69642e666f6c646572732e736f6674776172652e6f6e2e6e6f7465";
+            case "android.folders.software.show.all": return "m616e64726f69642e666f6c646572732e736f6674776172652e73686f772e616c6c";
+            case "android.folders.software.stays.note": return "m616e64726f69642e666f6c646572732e736f6674776172652e73746179732e6e6f7465";
+            case "android.folders.software.toggle": return "m616e64726f69642e666f6c646572732e736f6674776172652e746f67676c65";
             case "android.folders.source.label": return "m616e64726f69642e666f6c646572732e736f757263652e6c6162656c";
             case "android.folders.tile.attention.many": return "m616e64726f69642e666f6c646572732e74696c652e617474656e74696f6e2e6d616e79";
             case "android.folders.tile.backfillcount": return "m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c636f756e74";

@@ -2,6 +2,16 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.pairing.approval.compare" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6d70617265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "compare both pictures, their colors and angles, and both words with the mark in your journal's network view."))),
+    "android.pairing.approval.confirm" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6669726d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm the mark"))),
+    "android.pairing.approval.connected" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6e6563746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connected to your journal"))),
+    "android.pairing.approval.details" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "full mark"))),
+    "android.pairing.approval.ended" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e656e646564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this pairing has ended"))),
+    "android.pairing.approval.endedbody" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e656e646564626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device needs a new pairing to connect to your journal."))),
+    "android.pairing.approval.full" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e66756c6c", listOf(PhoneArgument("color1", "string", ""), PhoneArgument("picture1", "string", ""), PhoneArgument("angle1", "string", ""), PhoneArgument("color2", "string", ""), PhoneArgument("picture2", "string", ""), PhoneArgument("angle2", "string", ""), PhoneArgument("word1", "string", ""), PhoneArgument("word2", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s %2\$s %3\$s° · %4\$s %5\$s %6\$s° · %7\$s · %8\$s"))),
+    "android.pairing.approval.held" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e68656c64", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for you to confirm your journal's mark"))),
+    "android.pairing.approval.insecure" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e696e736563757265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this link uses a relay address without HTTPS. get a new pairing link from your journal."))),
+    "android.pairing.approval.intact" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e696e74616374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your current pairing hasn't changed."))),
     "android.pairing.approval.interrupted" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e696e746572727570746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pairing stopped before you could check the mark. open a new link from your journal."))),
     "android.pairing.approval.invalid" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e696e76616c6964", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this pairing link won't work. get a new one from your journal."))),
     "android.pairing.approval.keep" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e6b656570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "keep this attempt"))),
@@ -52,14 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.phone.event.log.couldn.t.be" to PhoneMessage("m616e64726f69642e70686f6e652e6576656e742e6c6f672e636f756c646e2e742e6265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the event log couldn't be read."))),
     "android.phone.file" to PhoneMessage("m616e64726f69642e70686f6e652e66696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "file"))),
     "android.phone.from.journal" to PhoneMessage("m616e64726f69642e70686f6e652e66726f6d2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "from your journal"))),
-    "android.phone.google.play.services" to PhoneMessage("m616e64726f69642e70686f6e652e676f6f676c652e706c61792e7365727669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Google Play services"))),
-    "android.phone.help" to PhoneMessage("m616e64726f69642e70686f6e652e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "help"))),
-    "android.phone.image" to PhoneMessage("m616e64726f69642e70686f6e652e696d616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "image"))),
-    "android.phone.import.saved" to PhoneMessage("m616e64726f69642e70686f6e652e696d706f72742e7361766564", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "saved on this device: %1\$s", "other" to "saved on this device: %1\$s"))),
-    "android.phone.item" to PhoneMessage("m616e64726f69642e70686f6e652e6974656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "item"))),
-    "android.phone.keep.both" to PhoneMessage("m616e64726f69642e70686f6e652e6b6565702e626f7468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "keep both"))),
-    "android.phone.not.home" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not on home"))),
-    "android.phone.not.now" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not now"))),
-    "android.phone.notice.channel.blocked" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6368616e6e656c2e626c6f636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the \"from your journal\" notification category is muted in android settings."))),
-    "android.phone.notice.history.caughtup" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6361756768747570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all caught up. works even when alerts are off."))),
 )

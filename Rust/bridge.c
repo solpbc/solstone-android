@@ -8,6 +8,7 @@
 #include "include/spl_client_ffi.h"
 
 #define SPL_MAX_JNI_BYTES (16 * 1024 * 1024)
+#define FOLDER_MAX_JNI_BYTES (32 * 1024 * 1024)
 
 static void spl_wipe(void *ptr, size_t len) {
     if (!ptr || len == 0) return;
@@ -384,6 +385,58 @@ static jint decide_folder(JNIEnv *env, jobject self, jboolean selected, jboolean
     return result.content ? 2 : 1;
 }
 
+static jint jni_classify_folder_dir(JNIEnv *env, jobject self, jbyteArray input) {
+    (void)self;
+    if (!input) return -1;
+    jsize n = (*env)->GetArrayLength(env, input);
+    if (n < 0 || n > FOLDER_MAX_JNI_BYTES) return -1;
+    uint8_t *copy = NULL;
+    if (n > 0) {
+        copy = (uint8_t *)malloc((size_t)n);
+        if (!copy) return -1;
+        (*env)->GetByteArrayRegion(env, input, 0, n, (jbyte *)copy);
+        if ((*env)->ExceptionCheck(env)) {
+            free(copy);
+            return -1;
+        }
+    }
+    uint8_t code = solstone_folder_classify_dir(copy, (size_t)n);
+    free(copy);
+    return code <= 3 ? (jint)code : -1;
+}
+
+static jbyteArray jni_detect_folder_packages(JNIEnv *env, jobject self, jbyteArray input) {
+    (void)self;
+    if (!input) return NULL;
+    jsize n = (*env)->GetArrayLength(env, input);
+    if (n < 0 || n > FOLDER_MAX_JNI_BYTES) return NULL;
+    uint8_t *copy = NULL;
+    if (n > 0) {
+        copy = (uint8_t *)malloc((size_t)n);
+        if (!copy) return NULL;
+        (*env)->GetByteArrayRegion(env, input, 0, n, (jbyte *)copy);
+        if ((*env)->ExceptionCheck(env)) {
+            free(copy);
+            return NULL;
+        }
+    }
+    uint8_t *out_ptr = NULL;
+    size_t out_len = 0;
+    bool ok = solstone_folder_detect_packages(copy, (size_t)n, &out_ptr, &out_len);
+    free(copy);
+    if (!ok || (out_len > 0 && !out_ptr) || out_len > (size_t)INT32_MAX) {
+        if (out_ptr) solstone_folder_free_bytes(out_ptr, out_len);
+        return NULL;
+    }
+    jbyteArray out = (*env)->NewByteArray(env, (jsize)out_len);
+    if (out && out_len > 0) {
+        (*env)->SetByteArrayRegion(env, out, 0, (jsize)out_len, (const jbyte *)out_ptr);
+    }
+    solstone_folder_free_bytes(out_ptr, out_len);
+    if (!out || (*env)->ExceptionCheck(env)) return NULL;
+    return out;
+}
+
 static jbyteArray notice_dispatch(JNIEnv *env, jobject self, jbyteArray request) {
     (void)self;
     if (!request) return NULL;
@@ -474,6 +527,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"resume", "(JJJJZ)J", (void *)resume},
         {"grow", "(JJJJ)J", (void *)grow},
         {"decideFolder", "(ZZZZ)I", (void *)decide_folder},
+        {"nativeClassifyFolderDir", "([B)I", (void *)jni_classify_folder_dir},
+        {"nativeDetectFolderPackages", "([B)[B", (void *)jni_detect_folder_packages},
         {"nativeNoticeDispatch", "([B)[B", (void *)notice_dispatch},
         {"recognize", "(I[B)I", (void *)recognize},
         {"nativeSpl2Invite", "([B)[B", (void *)jni_spl2_invite},

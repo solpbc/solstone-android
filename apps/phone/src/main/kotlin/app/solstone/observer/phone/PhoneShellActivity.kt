@@ -2945,6 +2945,9 @@ class PhoneShellActivity : ComponentActivity() {
                     onSelectSpan = { id, span -> FoldersRuntimes.current?.selectSpan(id, span) },
                     onRefreshPreview = { id, span -> FoldersRuntimes.current?.refreshPreview(id, span) },
                     onSetKinds = { id, kinds -> FoldersRuntimes.current?.setKinds(id, kinds) },
+                    onSetIncludeSoftwarePackages = { id, enabled ->
+                        FoldersRuntimes.current?.setIncludeSoftwarePackages(id, enabled)
+                    },
                     onSetFacet = { id, facet -> FoldersRuntimes.current?.setFacet(id, facet) },
                     onConfirm = { id, span -> FoldersRuntimes.current?.confirm(id, span) },
                     onPause = { id -> FoldersRuntimes.current?.pause(id) },

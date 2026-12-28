@@ -511,6 +511,9 @@ class PhotoFolderState(
     val pendingWanted: TreeMap<String, PendingWantedLease> = TreeMap(),
     val attentionWantedRevisions: TreeMap<String, String> = TreeMap(),
     var recognizedExport: RecognizedExportHint? = null,
+    var historyOptedIn: Boolean = false,
+    var awaitingInitialRange: Boolean = false,
+    val uncoveredSoftwarePrefixes: TreeSet<String> = TreeSet(),
     // Strictly transient runtime-only state (never written to disk):
     var runtimeCollection: PhotoCollectionRef? = null,
     var lastStatus: PhotoCollectionStatus? = null,
@@ -565,6 +568,9 @@ class PhotoFolderState(
         },
         attentionWantedRevisions = TreeMap(attentionWantedRevisions),
         recognizedExport = recognizedExport,
+        historyOptedIn = historyOptedIn,
+        awaitingInitialRange = awaitingInitialRange,
+        uncoveredSoftwarePrefixes = TreeSet(uncoveredSoftwarePrefixes),
         runtimeCollection = runtimeCollection,
         lastStatus = lastStatus,
         journalPaused = journalPaused,
@@ -621,6 +627,11 @@ class PhotoFolderState(
             root["attention_wanted_revisions"] = LinkedHashMap(attentionWantedRevisions)
         }
         recognizedExport?.let { root["recognized_export"] = it.toJsonMap() }
+        if (historyOptedIn) root["history_opted_in"] = true
+        if (awaitingInitialRange) root["awaiting_initial_range"] = true
+        if (uncoveredSoftwarePrefixes.isNotEmpty()) {
+            root["uncovered_software_prefixes"] = uncoveredSoftwarePrefixes.toList()
+        }
         return toJson(root)
     }
 
@@ -663,6 +674,9 @@ class PhotoFolderState(
         pendingInitialRange = RangeSpec.none()
         pendingRange = null
         pendingWidenRange = null
+        historyOptedIn = false
+        awaitingInitialRange = false
+        uncoveredSoftwarePrefixes.clear()
         runtimeCollection = null
         lastStatus = null
         journalPaused = false
@@ -687,6 +701,8 @@ class PhotoFolderState(
         preOptInExcluded.clear()
         inventoryOwed = false
         bootstrapZeroScanPending = false
+        awaitingInitialRange = false
+        uncoveredSoftwarePrefixes.clear()
         items.values.forEach { it.deferredPostOptIn = false }
         needsFullScan = true
         walkPending = true
@@ -701,6 +717,8 @@ class PhotoFolderState(
         preOptInExcluded.clear()
         inventoryOwed = false
         bootstrapZeroScanPending = false
+        awaitingInitialRange = false
+        uncoveredSoftwarePrefixes.clear()
         items.values.forEach { it.deferredPostOptIn = false }
         needsFullScan = true
         walkPending = true
@@ -718,6 +736,8 @@ class PhotoFolderState(
 
     fun setInitialRange(range: RangeSpec) {
         bootstrapZeroScanPending = false
+        awaitingInitialRange = false
+        uncoveredSoftwarePrefixes.clear()
         needsFullScan = true
         walkPending = true
         pendingInitialRange = null
@@ -743,6 +763,9 @@ class PhotoFolderState(
         pendingRemovedIds.clear()
         pendingWanted.clear()
         attentionWantedRevisions.clear()
+        historyOptedIn = false
+        awaitingInitialRange = false
+        uncoveredSoftwarePrefixes.clear()
         runtimeCollection = null
         lastStatus = null
         journalPaused = false
@@ -781,6 +804,9 @@ class PhotoFolderState(
         pendingRemovedIds.clear()
         pendingWanted.clear()
         attentionWantedRevisions.clear()
+        historyOptedIn = false
+        awaitingInitialRange = false
+        uncoveredSoftwarePrefixes.clear()
         runtimeCollection = null
         lastStatus = null
         journalPaused = false
@@ -811,6 +837,8 @@ class PhotoFolderState(
     fun hydrateStatus(status: PhotoCollectionStatus) {
         hydrateCollection(status.collection)
         lastStatus = status
+        historyOptedIn = status.isPhotoHistoryOptedIn()
+        awaitingInitialRange = status.substate == "choose" || status.substate == "awaiting_range"
         statusRefreshPending = false
         when (status.state) {
             PhotoCollectionState.PAUSED -> journalPaused = true
@@ -837,6 +865,111 @@ class PhotoFolderState(
     fun knownPaths(): Set<String> = heldOutPaths() + items.values.map { it.relPath }
 
     fun hasHeldOutPhotoHistory(): Boolean = inventoryOwed || preOptInExcluded.any { !it.isGone }
+
+    fun hasPhotoHistoryOptedIn(): Boolean =
+        historyOptedIn || lastStatus?.isPhotoHistoryOptedIn() == true
+
+    fun isAwaitingInitialRange(): Boolean =
+        awaitingInitialRange || lastStatus?.substate == "choose" || lastStatus?.substate == "awaiting_range"
+
+    /**
+     * Unconditionally retire tracked photo candidates and wanted leases under excluded software
+     * package prefixes regardless of whether the surrounding walk is complete.
+     */
+    fun retireSoftwarePhotos(prefixes: Collection<String>): Boolean {
+        if (prefixes.isEmpty()) return false
+        var changed = false
+        val toRemove = items.entries
+            .filter { (_, item) -> SoftwarePackages.pathUnderPrefixes(item.relPath, prefixes) }
+            .map { it.key }
+        for (cid in toRemove) {
+            val removed = items.remove(cid) ?: continue
+            pendingWanted.remove(cid)
+            attentionWantedRevisions.remove(cid)
+            if (removed.syncedRevision != null || removed.syncedRelPath != null) {
+                pendingRemovedIds.add(cid)
+            }
+            changed = true
+        }
+        return changed
+    }
+
+    /**
+     * When range is `"none"` (`!hasPhotoHistoryOptedIn`), hold newly uncovered software-package
+     * photos (including unread photo paths) out BEFORE `planMetadataProbes` so 0 EXIF/header
+     * probes and 0 `scan/changes` fire.
+     */
+    fun holdOutUncoveredSoftwarePhotos(
+        photoFiles: List<WalkedPhotoFile>,
+        unreadPhotos: List<String>,
+        blockedPrefixes: Set<String>,
+    ): Boolean {
+        if (uncoveredSoftwarePrefixes.isEmpty()) return false
+        var changed = false
+        val existingItemPaths = items.values.mapTo(HashSet()) { it.relPath }
+        val existingHeld = heldOutPaths().toMutableSet()
+        for (file in photoFiles) {
+            if (!SoftwarePackages.pathUnderPrefixes(file.relPath, uncoveredSoftwarePrefixes)) continue
+            if (file.relPath in existingItemPaths || file.relPath in existingHeld) continue
+            preOptInExcluded.add(PreOptInEntry.of(file))
+            existingHeld.add(file.relPath)
+            changed = true
+        }
+        for (relPath in unreadPhotos) {
+            if (!SoftwarePackages.pathUnderPrefixes(relPath, uncoveredSoftwarePrefixes)) continue
+            if (relPath in existingItemPaths || relPath in existingHeld) continue
+            preOptInExcluded.add(PreOptInEntry(relPath))
+            existingHeld.add(relPath)
+            changed = true
+        }
+        val toRemove = uncoveredSoftwarePrefixes.filter { prefix ->
+            blockedPrefixes.none { SoftwarePackages.prefixesOverlap(prefix, it) }
+        }
+        if (toRemove.isNotEmpty()) {
+            uncoveredSoftwarePrefixes.removeAll(toRemove.toSet())
+            changed = true
+        }
+        return changed
+    }
+
+    /**
+     * When history is opted in (`hasPhotoHistoryOptedIn`), clear each completely listed and fully
+     * probed prefix from `uncoveredSoftwarePrefixes` and arm `needsFullScan` atomically whenever
+     * any uncovered package photo entered `items`.
+     */
+    fun completeUncoveredSoftwarePrefixes(
+        blockedPrefixes: Set<String>,
+        unprobedPaths: Set<String>,
+        existingCandidateIdsBefore: Set<String>,
+    ): Boolean {
+        if (uncoveredSoftwarePrefixes.isEmpty()) return false
+        var changed = false
+        var uncoveredAny = false
+        val toRemove = ArrayList<String>()
+        for (prefix in uncoveredSoftwarePrefixes) {
+            val blocked = blockedPrefixes.any { SoftwarePackages.prefixesOverlap(prefix, it) }
+            val hasUnprobed = unprobedPaths.any { SoftwarePackages.pathInPrefix(it, prefix) }
+            if (blocked || hasUnprobed) continue
+            toRemove.add(prefix)
+            val addedUnderPrefix = items.values.any { item ->
+                SoftwarePackages.pathInPrefix(item.relPath, prefix) &&
+                    (item.candidateId !in existingCandidateIdsBefore || item.syncedRevision == null)
+            }
+            if (addedUnderPrefix) {
+                uncoveredAny = true
+            }
+        }
+        if (toRemove.isNotEmpty()) {
+            uncoveredSoftwarePrefixes.removeAll(toRemove.toSet())
+            changed = true
+        }
+        if (uncoveredAny && !needsFullScan) {
+            needsFullScan = true
+            scanVersion += 1L
+            changed = true
+        }
+        return changed
+    }
 
     /** A previous partial scan may have saved only the path. Keep the identity now available
      * before admitting new photos, even when another older photo used this same name. */
@@ -1574,6 +1707,8 @@ class PhotoFolderState(
         val dirtyCandidates = items.values
             .filter { item ->
                 !item.reprobeRequired &&
+                    (uncoveredSoftwarePrefixes.isEmpty() ||
+                        !SoftwarePackages.pathUnderPrefixes(item.relPath, uncoveredSoftwarePrefixes)) &&
                     (item.syncedRevision != item.revision ||
                         item.syncedRelPath != item.relPath ||
                         item.syncedAvailability != item.candidate.availability ||
@@ -2285,6 +2420,13 @@ class PhotoFolderState(
                 pendingWanted = wanted,
                 attentionWantedRevisions = attentionRevisions,
                 recognizedExport = root["recognized_export"]?.let { RecognizedExportHint.fromJson(it) },
+                historyOptedIn = asJsonBoolean(root["history_opted_in"]) ?: false,
+                awaitingInitialRange = asJsonBoolean(root["awaiting_initial_range"]) ?: false,
+                uncoveredSoftwarePrefixes = TreeSet<String>().apply {
+                    asJsonList(root["uncovered_software_prefixes"])?.forEach { entry ->
+                        asJsonString(entry)?.let { add(it) }
+                    }
+                },
             )
             for ((cid, lease) in state.pendingWanted) {
                 val tracked = state.items[cid]

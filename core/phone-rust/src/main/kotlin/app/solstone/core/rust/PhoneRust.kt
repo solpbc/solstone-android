@@ -45,7 +45,19 @@ object PhoneRust {
         return decideFolder(selected, other, withinLimit, detailsOnly)
     }
 
+    fun classifyFolderDir(input: ByteArray): Int {
+        loaded
+        return nativeClassifyFolderDir(input)
+    }
+
+    fun detectFolderPackages(input: ByteArray): ByteArray? {
+        loaded
+        return nativeDetectFolderPackages(input)
+    }
+
     private external fun decideFolder(selected: Boolean, other: Boolean, withinLimit: Boolean, detailsOnly: Boolean): Int
+    private external fun nativeClassifyFolderDir(input: ByteArray): Int
+    private external fun nativeDetectFolderPackages(input: ByteArray): ByteArray?
 
     fun noticeDispatch(request: ByteArray): ByteArray {
         loaded

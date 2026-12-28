@@ -338,6 +338,7 @@ data class PreviewSummary(
     val newestMs: Long? = null,
     val estimate: BackfillEstimate? = null,
     val failed: Boolean = false,
+    val excludedPackages: List<String> = emptyList(),
 )
 
 data class EstimateItem(
@@ -365,6 +366,7 @@ data class TrackedFile(
     val lastNoteMs: Long? = null,
     val pendingRevisionSaveMs: Long? = null,
     val pendingRevisionHash: String? = null,
+    val excludedSoftwarePackage: Boolean = false,
 )
 
 data class PendingEvent(
@@ -398,14 +400,37 @@ data class FolderInventory(
     val skipped: Set<String> = emptySet(),
     val settling: Map<String, FolderSight> = emptyMap(),
 ) {
+    private val skippedLower: Set<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        if (skipped.isEmpty()) emptySet()
+        else skipped.mapTo(HashSet(skipped.size * 2)) { SoftwarePackages.asciiLower(it) }
+    }
+
+    private fun isSkipped(path: String): Boolean {
+        if (skippedLower.isEmpty()) return false
+        if ("" in skippedLower) return true
+        val lower = SoftwarePackages.asciiLower(path)
+        if (lower in skippedLower) return true
+        var slash = lower.lastIndexOf('/')
+        while (slash > 0) {
+            if (lower.substring(0, slash) in skippedLower) return true
+            slash = lower.lastIndexOf('/', slash - 1)
+        }
+        return false
+    }
+
     fun sight(file: WalkedFile, now: Long, known: Boolean = false): FolderSight {
         val path = file.relPath
         settling[path]?.let { return it }
         val modified = file.metadata.modifiedMs
-        val held = known || path in skipped ||
-            path.indices.any { path[it] == '/' && path.substring(0, it) in skipped }
+        val held = known || isSkipped(path)
         val there = if (held) true else through?.let { false }
         return FolderSight(there, if (there == false && through != null && modified < through) now else minOf(modified, now))
+    }
+
+    fun coverPrefix(prefix: String): FolderInventory {
+        val target = SoftwarePackages.asciiLower(prefix)
+        val nextSkipped = skipped.filterTo(HashSet()) { SoftwarePackages.asciiLower(it) != target }
+        return if (nextSkipped.size == skipped.size) this else copy(skipped = nextSkipped)
     }
 
     fun recording(
@@ -414,11 +439,14 @@ data class FolderInventory(
         now: Long,
         waiting: Map<String, FolderSight> = emptyMap(),
         cutShort: Boolean = false,
+        extraSkipped: Set<String> = emptySet(),
     ): FolderInventory {
         if (cutShort) return this
         val paths = if (walk.complete) HashSet() else skipped.toMutableSet()
         val deferred = if (walk.complete) HashMap() else settling.toMutableMap()
         paths.addAll(walk.skippedPaths)
+        paths.addAll(walk.unreachablePrefixes)
+        paths.addAll(extraSkipped)
         paths.addAll(walk.unreadTimes.keys)
         walk.photoPlaceholders.mapTo(paths) { it.relPath }
         for (file in walk.files) {
@@ -472,6 +500,10 @@ data class FolderRecord(
     val keepOriginals: Boolean? = null,
     val photoHistoryOptedIn: Boolean? = null,
     val readRemoteContents: Boolean? = null,
+    val includeSoftwarePackages: Boolean? = null,
+    val excludedPackages: List<String> = emptyList(),
+    val silentExcludedPackages: List<String> = emptyList(),
+    val softwareSpanPrefixes: Set<String> = emptySet(),
     val lastWalkComplete: Boolean = false,
     /** Saved rows this version can't make out. They go back into the list as they were. */
     val unreadFiles: List<Any?> = emptyList(),
@@ -496,6 +528,8 @@ data class FolderRecord(
     fun hasPhotoHistory(): Boolean = photoHistoryOptedIn == true
 
     fun readsRemoteContents(): Boolean = readRemoteContents == true
+
+    fun includesSoftwarePackages(): Boolean = includeSoftwarePackages == true
 }
 
 data class StagedContentFile(
@@ -565,6 +599,9 @@ data class FolderSummary(
     val hasHeldOutPhotoHistory: Boolean = false,
     /** The owner made a choice about this folder that couldn't be saved yet. */
     val isChoiceUnsaved: Boolean = false,
+    val includeSoftwarePackages: Boolean = false,
+    val excludedPackages: List<String> = emptyList(),
+    val softwarePackagesRechecking: Boolean = false,
 ) {
     /**
      * True when the shared photo collection is actively visible on this folder's detail page and
@@ -601,6 +638,10 @@ sealed class WalkOutcome {
         /** Non-null only after a full enumeration. Never use this to infer removals. */
         val listedUnreadPhotos: List<PreOptInEntry>? = null,
         val skippedPaths: Set<String> = emptySet(),
+        val unreachablePrefixes: Set<String> = emptySet(),
+        val excludedPackages: List<String> = emptyList(),
+        val silentExcludedPackages: List<String> = emptyList(),
+        val retirePackages: List<String> = emptyList(),
     ) : WalkOutcome() {
         // A path alone cannot follow an older photo across a rename.
         fun knowsPhotoInventory(): Boolean = complete ||
@@ -610,6 +651,7 @@ sealed class WalkOutcome {
     data object PermissionLost : WalkOutcome()
     data object Missing : WalkOutcome()
     data object Unreadable : WalkOutcome()
+    data object DetectorError : WalkOutcome()
 
     /** It ended part-way because it was asked to, so it says nothing about the folder. */
     data object Stopped : WalkOutcome()
@@ -646,6 +688,12 @@ interface FolderFileSystem {
      * ends as [WalkOutcome.Stopped].
      */
     fun walk(treeUri: String, shouldStop: () -> Boolean): WalkOutcome = walk(treeUri)
+
+    fun walk(
+        treeUri: String,
+        shouldStop: () -> Boolean,
+        includeSoftwarePackages: Boolean,
+    ): WalkOutcome = walk(treeUri, shouldStop)
 
     /**
      * Returns whether the image at `(treeUri, documentId)` is a screenshot, or `null` when the
