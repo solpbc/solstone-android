@@ -8,16 +8,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- if the app can't read your saved switches on this device, all sources now stay off instead of running. home, status and the widget show that your switches couldn't be read, while the audio Quick Settings tile and notification show "needs attention". you can view the error details, start with switches off, or try reading them again if the file isn't damaged.
 - folders you add or already have now leave out software packages (toolkits, code libraries and build output) by default. the setup preview and folder page list what's left out, with a switch to bring them in. files from them that are already in your journal stay there.
 - home, status and the home-screen widget no longer show the "there's a gap in your journal" or "an unfinished item couldn't be checked" notices. technical details still includes that history.
 
 ### Fixed
 
+- if you'd stopped intake and turning audio on from the home-screen widget or Quick Settings tile couldn't save your choice, intake could start running again. now intake stays stopped.
+- if turning audio off couldn't save your choice, the notification didn't always show "needs attention". now it matches home and the widget.
 - when you copied an old file into a folder you'd already turned on, it could show up years back in your journal.
 - if you'd stopped intake and then tapped "start intake" on the notification, the app could add to your journal while home and the widget still said it was paused. now they match.
 - if the app didn't have permission to use your microphone, location or camera, tapping "start intake" on the notification, or the widget's audio switch, could close the app. now it stays open.
 - if you'd stopped intake and turned on a source that still needed a permission, your other sources could start again before you'd answered. now the app waits for your answer, and intake stays stopped if you say no.
-- if the app couldn't read your choices when it started, it could treat Obsidian as on, even if you'd turned it off. now Obsidian stays off until the app can read your choices, or you turn it on again.
 - the widget's audio switch could start audio when it was already on, or turn it off when intake was stopped. now it stops audio that's on, and starts intake again if you'd stopped it.
 - if the app wasn't allowed to use your microphone, tapping the widget's audio switch could start your other sources again after you'd stopped intake. now it opens audio's page in the app instead.
 - after you turned audio on or off, the widget could still show audio as off when it was on, or on when it was off. now the widget changes with audio.

@@ -94,7 +94,7 @@ fun PhoneAddMorePane(
         .filter { id -> journalConfirmed || id != "glow" }
 
     fun effectiveLocalState(id: String): SourceState? = when {
-        id == "folders" && byId[id]?.reason == ReasonCode.STORAGE_FULL -> byId[id]?.state
+        id == "folders" && byId[id]?.reason in setOf(ReasonCode.STORAGE_FULL, ReasonCode.WISH_STORE_UNREADABLE) -> byId[id]?.state
         id == "folders" && foldersEffective != null -> foldersEffective
         id == WatchCourierStrings.WATCH && id !in byId ->
             if (isWatchSourceAttention(watchPage)) SourceState.NEEDS_ATTENTION else SourceState.ON

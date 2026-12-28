@@ -37,6 +37,7 @@ import app.solstone.observer.harness.reasonDiagnosis
 import app.solstone.observer.harness.SourceStatus
 import app.solstone.observer.harness.SourceWish
 import app.solstone.observer.harness.SourcesReadModel
+import app.solstone.observer.harness.WishStoreState
 
 val LocalPhoneWatchSource = androidx.compose.runtime.staticCompositionLocalOf<WatchSourcePageModel?> { null }
 
@@ -129,6 +130,7 @@ private fun reasonAction(reason: ReasonCode): SourceDetailAction? = when (reason
     ReasonCode.PROVIDER_SILENT,
     ReasonCode.TRANSPORT_UNAVAILABLE,
     ReasonCode.MICROPHONE_SILENCED,
+    ReasonCode.WISH_STORE_UNREADABLE,
     ReasonCode.DESIRED_OFF,
     ReasonCode.NONE -> null
 }
@@ -155,6 +157,7 @@ private fun reasonRetryIsHonest(reason: ReasonCode): Boolean = when (reason) {
     ReasonCode.AUDIO_CHOICE_SAVED_STOP_NOT_DURABLE,
     ReasonCode.MICROPHONE_SILENCED,
     ReasonCode.SCREEN_CAPTURE_FAILED,
+    ReasonCode.WISH_STORE_UNREADABLE,
     ReasonCode.DESIRED_OFF,
     ReasonCode.NONE -> false
 }
@@ -212,6 +215,7 @@ internal fun PhoneSourceDetail(
                     status = status,
                     reason = resolveSourceDetailReason(status, readModel.observer),
                     paired = paired,
+                    unreadableSwitches = readModel.unreadableSwitches,
                     onStartObserving = onStartObserving,
                     onGrantPermissions = onGrantPermissions,
                     onConnectJournal = onConnectJournal,
@@ -332,6 +336,7 @@ private fun SourceDetailTemplate(
     status: SourceStatus,
     reason: ReasonCode,
     paired: Boolean,
+    unreadableSwitches: WishStoreState.Unreadable? = null,
     onStartObserving: () -> Unit,
     onGrantPermissions: (String) -> Unit,
     onConnectJournal: () -> Unit,
@@ -343,46 +348,55 @@ private fun SourceDetailTemplate(
 ) {
     val rule = sourceDetailRule(status.state, reason)
     val subLine = sourceSubLine(status, paired)
+    val switchesUnreadable = reason == ReasonCode.WISH_STORE_UNREADABLE
     Spacer(Modifier.height(ShellMetrics.sectionGap))
     // The verdict: the state, said once, in the words the deck tile used.
     SourceVerdict(status.state)
     val activeLine = sourceActiveLine(status.sourceId)
-    // The active line is said once on this page, under the switch, so it is not repeated here.
-    if (subLine != null && subLine != rule.diagnosis && subLine != activeLine) {
-        Text(
-            text = subLine,
-            style = MaterialTheme.typography.bodyMedium,
-            color = shellSecondaryInk,
-            modifier = Modifier.padding(top = 4.dp),
+    if (switchesUnreadable) {
+        Spacer(Modifier.height(ShellMetrics.sectionGap))
+        SwitchesUnreadableBlock(
+            failure = unreadableSwitches ?: WishStoreState.Unreadable(),
+            showLeadHeading = false,
         )
+    } else {
+        // The active line is said once on this page, under the switch, so it is not repeated here.
+        if (subLine != null && subLine != rule.diagnosis && subLine != activeLine) {
+            Text(
+                text = subLine,
+                style = MaterialTheme.typography.bodyMedium,
+                color = shellSecondaryInk,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        rule.diagnosis?.let { diagnosis ->
+            Text(
+                text = diagnosis,
+                style = MaterialTheme.typography.bodyMedium,
+                color = shellSecondaryInk,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .testTag(REASON_TEST_TAG),
+            )
+        }
+        rule.action?.let { action ->
+            Spacer(Modifier.height(ShellMetrics.sectionSpacing))
+            SourceDetailActionControl(
+                action = action,
+                sourceId = status.sourceId,
+                retryHonest = rule.retryHonest,
+                onStartObserving = onStartObserving,
+                onGrantPermissions = onGrantPermissions,
+                onConnectJournal = onConnectJournal,
+                onManageLocalStorage = onManageLocalStorage,
+                onEnableSource = { onToggle(SourceWish.On) },
+                onOpenLocationSettings = onOpenLocationSettings,
+                onRetryAudioOff = onRetryAudioOff,
+            )
+        }
     }
-    rule.diagnosis?.let { diagnosis ->
-        Text(
-            text = diagnosis,
-            style = MaterialTheme.typography.bodyMedium,
-            color = shellSecondaryInk,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp)
-                .testTag(REASON_TEST_TAG),
-        )
-    }
-    rule.action?.let { action ->
-        Spacer(Modifier.height(ShellMetrics.sectionSpacing))
-        SourceDetailActionControl(
-            action = action,
-            sourceId = status.sourceId,
-            retryHonest = rule.retryHonest,
-            onStartObserving = onStartObserving,
-            onGrantPermissions = onGrantPermissions,
-            onConnectJournal = onConnectJournal,
-            onManageLocalStorage = onManageLocalStorage,
-            onEnableSource = { onToggle(SourceWish.On) },
-            onOpenLocationSettings = onOpenLocationSettings,
-            onRetryAudioOff = onRetryAudioOff,
-        )
-    }
-    if (status.sourceId == "screen" && status.wish == SourceWish.Off && status.state == SourceState.NEEDS_ATTENTION) {
+    if (status.sourceId == "screen" && status.wish == SourceWish.Off && status.state == SourceState.NEEDS_ATTENTION && status.reason == ReasonCode.SCREEN_CAPTURE_FAILED) {
         Spacer(Modifier.height(ShellMetrics.sectionGap))
         OutlinedButton(
             onClick = onDismissScreenFailure,
@@ -412,7 +426,7 @@ private fun SourceDetailTemplate(
             Text(phoneText("android.shelf.connect.journal"))
         }
     }
-    if (sourceEarnsSwitch(status.sourceId)) {
+    if (sourceEarnsSwitch(status.sourceId) && !switchesUnreadable) {
         // ⛔ No section heading here: the app bar already names the source, and a
         // heading repeating it is the same restating-the-line-above defect this pane's
         // facts block carried.

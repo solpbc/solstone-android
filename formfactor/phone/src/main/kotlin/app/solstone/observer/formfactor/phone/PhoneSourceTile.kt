@@ -85,7 +85,11 @@ fun PhoneSourceTile(
     extraActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val label = sourceLabel(status.sourceId)
-    val effectiveState = if (status.sourceId == "folders" && status.reason != ReasonCode.STORAGE_FULL) {
+    val unreadable = status.reason == ReasonCode.WISH_STORE_UNREADABLE
+    val effectiveState = if (
+        status.sourceId == "folders" &&
+        status.reason !in setOf(ReasonCode.STORAGE_FULL, ReasonCode.WISH_STORE_UNREADABLE)
+    ) {
         foldersTileState(LocalPhoneFolders.current.state)
     } else {
         status.state
@@ -94,14 +98,20 @@ fun PhoneSourceTile(
     val remote = others.firstOrNull()
     val now = LocalPhoneStatusNow.current.nowEpochMs()
     val stateCopy = if (remote == null) sourceStateCopy(effectiveState) else sharedHeading(others.size)
-    val earnsSwitch = sourceEarnsSwitch(status.sourceId) && !(sharedKind(status.sourceId) && effectiveState == SourceState.READY_TO_SET_UP)
+    val earnsSwitch = sourceEarnsSwitch(status.sourceId) &&
+        !unreadable &&
+        !(sharedKind(status.sourceId) && effectiveState == SourceState.READY_TO_SET_UP)
     val wishOn = status.wish == SourceWish.On
-    val overrideLine = when (status.sourceId) {
-        "obsidian" -> obsidianSourceSubLine(LocalPhoneObsidian.current.state)
-        "screenshots" -> screenshotsSourceSubLine(LocalPhoneScreenshots.current.state, paired)
-        "folders" -> if (status.reason == ReasonCode.STORAGE_FULL) null else foldersSourceSubLine(LocalPhoneFolders.current.state, paired)
-        "calendar" -> if (status.reason == ReasonCode.PROVIDER_SILENT) calendarSourceSubLine(LocalPhoneCalendar.current.state) else null
-        else -> null
+    val overrideLine = if (unreadable) {
+        null
+    } else {
+        when (status.sourceId) {
+            "obsidian" -> obsidianSourceSubLine(LocalPhoneObsidian.current.state)
+            "screenshots" -> screenshotsSourceSubLine(LocalPhoneScreenshots.current.state, paired)
+            "folders" -> if (status.reason == ReasonCode.STORAGE_FULL) null else foldersSourceSubLine(LocalPhoneFolders.current.state, paired)
+            "calendar" -> if (status.reason == ReasonCode.PROVIDER_SILENT) calendarSourceSubLine(LocalPhoneCalendar.current.state) else null
+            else -> null
+        }
     }
     val subLine = overrideLine ?: sourceSubLine(status, paired)
     PhoneTileSurface(
@@ -127,7 +137,7 @@ fun PhoneSourceTile(
                 contentDescription = label
                 stateDescription = if (remote != null) phoneText("android.source.statecopysubline", "statecopy" to stateCopy, "subline" to remote.rows.first().line(remote.label, now, spoken = true))
                     else if (overrideLine != null && effectiveState in setOf(SourceState.NEEDS_ATTENTION, SourceState.PAUSED)) phoneText("android.source.statecopysubline" , "statecopy" to (stateCopy), "subline" to (subLine))
-                    else if (status.sourceId == "folders" && status.reason != ReasonCode.STORAGE_FULL) stateCopy else sourceStateDescription(status, paired)
+                    else if (status.sourceId == "folders" && status.reason !in setOf(ReasonCode.STORAGE_FULL, ReasonCode.WISH_STORE_UNREADABLE)) stateCopy else sourceStateDescription(status, paired)
                 role = Role.Button
                 collectionItemInfo = CollectionItemInfo(index, count, 0, 1)
                 customActions = buildList {

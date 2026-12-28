@@ -312,6 +312,12 @@ class HomeBarInEveryLanguageTest {
                 CONNECTED.copy(refused = true),
                 CONNECTED.copy(refused = true, pendingCount = 1_234),
                 CONNECTED.copy(paired = false),
+                CONNECTED.copy(
+                    unreadableSwitches = app.solstone.observer.harness.WishStoreState.Unreadable(
+                        app.solstone.observer.harness.WishStoreReadFailureKind.IO_ERROR,
+                        "IOException",
+                    ),
+                ),
             ).map { listOf(it) }
             return listOf(everyday) + behindASync + rarer
         }

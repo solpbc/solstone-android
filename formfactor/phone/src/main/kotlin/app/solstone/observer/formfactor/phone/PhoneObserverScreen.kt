@@ -132,6 +132,7 @@ fun PhoneObserverScreen(
     initial: PhoneRouteStack = PhoneRouteStack.Empty,
     incomingDetail: Pair<Long, PhoneRoute>? = null,
     incomingClosesJournal: Boolean = false,
+    incomingStatusOpen: Long = 0L,
     initialShelfOpen: Boolean = false,
     initialStatusOpen: Boolean = false,
     version: String = "",
@@ -209,6 +210,7 @@ fun PhoneObserverScreen(
         initial = initial,
         incomingDetail = incomingDetail,
         incomingClosesJournal = incomingClosesJournal,
+        incomingStatusOpen = incomingStatusOpen,
         initialShelfOpen = initialShelfOpen,
         initialStatusOpen = initialStatusOpen,
         version = version,
@@ -294,6 +296,7 @@ internal fun PhoneObserverScreen(
     initial: PhoneRouteStack = PhoneRouteStack.Empty,
     incomingDetail: Pair<Long, PhoneRoute>? = null,
     incomingClosesJournal: Boolean = false,
+    incomingStatusOpen: Long = 0L,
     initialShelfOpen: Boolean = false,
     initialStatusOpen: Boolean = false,
     version: String = "",
@@ -390,6 +393,7 @@ internal fun PhoneObserverScreen(
                 initial = initial,
                 incomingDetail = incomingDetail,
                 incomingClosesJournal = incomingClosesJournal,
+                incomingStatusOpen = incomingStatusOpen,
                 initialShelfOpen = initialShelfOpen,
                 initialStatusOpen = initialStatusOpen,
                 version = version,
@@ -472,6 +476,7 @@ private fun PhoneObserverSides(
     initial: PhoneRouteStack,
     incomingDetail: Pair<Long, PhoneRoute>?,
     incomingClosesJournal: Boolean,
+    incomingStatusOpen: Long,
     initialShelfOpen: Boolean,
     initialStatusOpen: Boolean,
     version: String,
@@ -691,8 +696,26 @@ private fun PhoneObserverSides(
         hiddenBefore = homeHidden
     }
     val hasImportWaiting = importState.rows.isNotEmpty() || importState.interrupted
+    val switchesUnreadableAtRest =
+        (defaultDetailStatus as? PhoneDefaultDetailStatus.Unpaired)?.snapshot?.status?.switchesUnreadable == true
     val statusAtRest = !(defaultDetailStatus is PhoneDefaultDetailStatus.Unpaired &&
-        !defaultDetailStatus.hasWaiting && !hasImportWaiting)
+        !defaultDetailStatus.hasWaiting && !hasImportWaiting && !switchesUnreadableAtRest)
+    val latestTwo by rememberUpdatedState(two)
+    val latestJournalRests by rememberUpdatedState(journalRests)
+    LaunchedEffect(incomingStatusOpen) {
+        if (incomingStatusOpen <= 0L) return@LaunchedEffect
+        if (drawerState.targetValue == DrawerValue.Open) drawerState.close()
+        if (latestTwo) {
+            if (latestJournalRests) {
+                openFromHome(PhoneOpenPages(panes = PaneStates.Empty.open(PhonePane.STATUS)))
+            } else {
+                closeTop()
+            }
+        } else {
+            detailStack = PhoneRouteStack.Empty
+            paneStates = PaneStates.Empty.open(PhonePane.STATUS)
+        }
+    }
     val deckPaneOpen = !two && (statusOpen || shelfOpen)
     // Over Home the journal gives focus back to its pill as it closes. At rest it never closes.
     val journalOverHome = journalSheetOpen && !two && !leavingJournal

@@ -2793,3 +2793,27 @@ android.folders.software.stays.note = what's already in your journal stays.
 android.folders.software.confirm.title = bring in software packages?
 android.folders.software.confirm.body = anything inside them that matches the kinds and range you chose will go into your journal. that can be thousands of files, and they stay there if you turn this off later.
 android.folders.software.confirm.action = bring them in
+
+android.status.switches.unreadable.pill = can't read switches
+
+android.source.switches.unreadable = couldn't read saved switches
+
+android.switches.unreadable.lead = couldn't read your saved switches
+
+android.switches.unreadable.io.body = sources on this device are off because your saved switches couldn't be read. choose try again, or start with switches off and turn back on what you want.
+
+android.switches.unreadable.damaged.body = sources on this device are off because your saved switches file is damaged. choose start with switches off to replace it, then turn back on what you want.
+
+android.switches.unreadable.reset = start with switches off
+
+android.switches.unreadable.trying = trying…
+
+android.switches.unreadable.reset.failed = couldn't start with switches off right now.
+
+android.switches.unreadable.reset.title = start with switches off?
+
+android.switches.unreadable.reset.body = this replaces the unreadable switches file and starts sources on this device off. what's in your journal stays there, and files on this device aren't deleted. unsent folder changes are cleared, and you can turn sources back on afterward.
+
+android.switches.unreadable.no.detail = no error details available.
+
+android.technical.switches.label = saved switches

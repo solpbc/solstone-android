@@ -81,23 +81,32 @@ class ObserverForegroundService : Service() {
         }
         val promotable = isSessionPromotable()
 
-        val wishSupplier = captureWishTypes
-        val rawWished = wishSupplier?.invoke()
-        val baseWished = if (widgetSourceId != null && rawWished != null) {
-            captureForegroundTypeForSourceId(widgetSourceId)?.let { rawWished + it } ?: rawWished
-        } else {
-            rawWished
-        }
-        val wished = if (promotable) {
-            if (baseWished != null) baseWished + CaptureForegroundType.MEDIA_PROJECTION
-            else setOf(CaptureForegroundType.MEDIA_PROJECTION)
-        } else {
-            baseWished
-        }
-
-        val wishAware = wishSupplier != null || widgetSourceId != null || promotable
+        val wishRead = resolveCaptureWishRead()
+        val wishAware = wishRead != null || widgetSourceId != null || promotable
         try {
             val liveHeldTypes = heldCaptureForegroundTypes
+            if (wishRead is CaptureWishRead.Unreadable) {
+                if (liveHeldTypes != null) {
+                    dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.WISH_STORE_UNREADABLE)
+                    return leaveForegroundAndStop()
+                }
+                refuseUnreadableStart()
+                dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.WISH_STORE_UNREADABLE)
+                postAttentionNotification(this)
+                return START_NOT_STICKY
+            }
+            val rawWished = (wishRead as? CaptureWishRead.Readable)?.types
+            val baseWished = if (widgetSourceId != null && rawWished != null) {
+                captureForegroundTypeForSourceId(widgetSourceId)?.let { rawWished + it } ?: rawWished
+            } else {
+                rawWished
+            }
+            val wished = if (promotable) {
+                if (baseWished != null) baseWished + CaptureForegroundType.MEDIA_PROJECTION
+                else setOf(CaptureForegroundType.MEDIA_PROJECTION)
+            } else {
+                baseWished
+            }
             val targetTypes = if (wishAware) {
                 val effectivePlan = effectiveCapturePlan(
                     microphoneGranted = permissions.microphoneGranted,
@@ -349,6 +358,7 @@ class ObserverForegroundService : Service() {
                 shownNotifications.forget(ObserverNotification.SERVICE_NOTIFICATION_ID)
             }
         private val shownNotifications = NotificationPostGate()
+        @Volatile var captureWishRead: (() -> CaptureWishRead)? = null
         @Volatile var captureWishTypes: (() -> Set<CaptureForegroundType>?)? = null
         @Volatile var rehydrator: ObserverServiceRehydrator? = null
         @Volatile var widgetStartHandler: ObserverWidgetStartHandler? = null
@@ -596,6 +606,44 @@ class ObserverForegroundService : Service() {
             intent?.getStringExtra(EXTRA_WIDGET_SOURCE_ID)?.takeIf(String::isNotBlank)
 
         const val EXTRA_WIDGET_SOURCE_ID = "app.solstone.platform.fgs.extra.WIDGET_SOURCE_ID"
+    }
+
+    private fun resolveCaptureWishRead(): CaptureWishRead? {
+        captureWishRead?.let { return it.invoke() }
+        val legacy = captureWishTypes ?: return null
+        return legacy.invoke()?.let(CaptureWishRead::Readable)
+    }
+
+    /**
+     * Refuses a cold start when saved switches are unreadable without claiming capture types.
+     * Enters foreground briefly (shortService on API 34+, untyped mask 0 on API 26-33) so
+     * `startForegroundService` callers never hit `ForegroundServiceDidNotStartInTimeException`.
+     */
+    private fun refuseUnreadableStart() {
+        val entered = when (unreadableStartForegroundMode(Build.VERSION.SDK_INT)) {
+            UnreadableStartForegroundMode.SHORT_SERVICE -> runCatching {
+                ServiceCompat.startForeground(
+                    this,
+                    ObserverNotification.SERVICE_NOTIFICATION_ID,
+                    ObserverNotification.ongoing(this, stopped = true),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE,
+                )
+            }.isSuccess
+            UnreadableStartForegroundMode.UNTYPED -> runCatching {
+                ServiceCompat.startForeground(
+                    this,
+                    ObserverNotification.SERVICE_NOTIFICATION_ID,
+                    ObserverNotification.ongoing(this, stopped = true),
+                    0,
+                )
+            }.isSuccess
+        }
+        if (!entered) {
+            refuseClosedStart()
+            return
+        }
+        removeForegroundNotification()
+        stopSelf()
     }
 
     /**

@@ -56,7 +56,7 @@ class ExpressedWishStoreTest {
             var fail = false
             override fun read(): WishStoreState = WishStoreState.Loaded(saved)
             override fun saveAll(wishes: Map<String, SourceWish>): WishSaveOutcome {
-                if (fail) return WishSaveOutcome.OriginalIntact
+                if (fail) return WishSaveOutcome.OriginalIntact()
                 saved = wishes
                 return WishSaveOutcome.Committed
             }
@@ -173,13 +173,8 @@ class ExpressedWishStoreTest {
         assertEquals(SourceWish.Off, afterOff["camera"])
     }
 
-    /**
-     * 🔴 The catastrophe direction. A store that exists and will not read tells us nothing about
-     * what the owner chose — reading it as *"nothing expressed"* would report the whole installed
-     * base as never-set-up and stop capturing, while looking like the feature working.
-     */
     @Test
-    fun anUnreadableStoreIsNotTreatedAsNothingExpressedAndIsNotBackfilledOver() {
+    fun anUnreadableStoreFailsClosedForAllSourcesAndDoesNotOverwriteOnSetWish() {
         val store = UnreadableWishStore()
         val fakes = listOf("audio", "location", "camera").associateWith { FakeSourceEngine(conditionValue = running()) }
         val types = mapOf(
@@ -198,45 +193,32 @@ class ExpressedWishStoreTest {
             store,
         )
 
-        // 🔴 **The WISH VALUE and the ACTUATION, not only the expressed flag.** This test asserted
-        // expressedness and the absence of writes and nothing else — and passed over an
-        // implementation that reported every source as **`off`** and started none of them, which is
-        // the catastrophe this branch exists to prevent. ⚠ It is the failure shape this session
-        // keeps repeating: verifying the claim I made and not the adjacent one.
-        // ⚠ Only camera's permission is granted here, so the other two are expressed-on WITHOUT a
-        // permission — which is a genuine fault and exactly what the pre-store app reported. Keeping
-        // today's behaviour means keeping the faults it entails, not laundering them.
-        registry.snapshot().sources.forEach { row ->
-            assertTrue(row.wishExpressed, "${row.sourceId} must not read as unexpressed")
-            assertEquals(SourceWish.On, row.wish, "${row.sourceId} must keep today's behaviour")
-            val expected = if (row.sourceId == "camera") {
-                app.solstone.core.model.SourceState.ON
-            } else {
-                app.solstone.core.model.SourceState.NEEDS_ATTENTION
-            }
-            assertEquals(expected, row.state, row.sourceId)
-            // ⛔ Never `READY_TO_SET_UP` and ⛔ never `OFF`: the first says nothing was asked for,
-            // the second says the owner asked for silence, and we know neither.
-            assertFalse(row.state == app.solstone.core.model.SourceState.READY_TO_SET_UP, row.sourceId)
-            assertFalse(row.state == app.solstone.core.model.SourceState.OFF, row.sourceId)
+        val snap = registry.snapshot()
+        assertEquals(SourceState.NEEDS_ATTENTION, snap.observer.state)
+        assertEquals(ReasonCode.WISH_STORE_UNREADABLE, snap.observer.reason)
+        kotlin.test.assertNotNull(snap.unreadableSwitches)
+        snap.sources.forEach { row ->
+            assertFalse(row.wishExpressed, "${row.sourceId} must not claim owner chose off")
+            assertEquals(SourceWish.Off, row.wish, "${row.sourceId} must fail closed")
+            assertEquals(SourceState.NEEDS_ATTENTION, row.state, row.sourceId)
+            assertEquals(ReasonCode.WISH_STORE_UNREADABLE, row.reason, row.sourceId)
         }
         registry.engines.forEach { it.start(EmissionSink { }) }
-        fakes.forEach { (id, fake) -> assertEquals(1, fake.startCalls, "$id must actuate: $id") }
+        fakes.forEach { (id, fake) -> assertEquals(0, fake.startCalls, "$id must not actuate while unreadable") }
+        assertTrue(store.writes.isEmpty(), "never write over an unreadable store automatically")
 
-        assertTrue(store.writes.isEmpty(), "⛔ never write over a store we could not read: ${store.writes}")
-
-        // ✅ And an explicit owner act repairs the file with the full honest state, rather than
-        // leaving one entry behind that would read as "the other two were never asked for".
-        registry.setWish("audio", SourceWish.Off)
-        assertEquals(
-            listOf(mapOf("audio" to SourceWish.Off, "location" to SourceWish.On, "camera" to SourceWish.On)),
-            store.writes,
-        )
+        // Ordinary setWish must refuse without overwriting the unreadable file.
+        val toggleResult = registry.setWish("audio", SourceWish.On)
+        kotlin.test.assertIs<SourceToggleResult.NotSaved>(toggleResult)
+        assertTrue(store.writes.isEmpty(), "ordinary setWish must not overwrite unreadable store")
     }
 
     @Test
-    fun unreadableWishStoreAudioOffPlanDoesNotPersistScreenOn() {
-        val store = UnreadableWishStore()
+    fun explicitResetWritesCaptureSourcesOffAndBlocksBackfillResurrectionOnRestart() {
+        val dir = java.nio.file.Files.createTempDirectory("harness-reset-backfill").toFile()
+        val file = dir.resolve("source-wishes")
+        file.writeText("corrupted line without tab\n")
+
         val fakes = listOf("audio", "location", "camera", "screen").associateWith { FakeSourceEngine(conditionValue = running()) }
         val types = mapOf(
             "audio" to CaptureForegroundType.MICROPHONE,
@@ -244,30 +226,77 @@ class ExpressedWishStoreTest {
             "camera" to CaptureForegroundType.CAMERA,
             "screen" to CaptureForegroundType.MEDIA_PROJECTION,
         )
-        val f = fixture(permissionStatus = onlyCameraGranted(), snapshot = snapshot())
-        f.desiredStore.setDesiredOn(true)
-        val registry = SourceRegistry(
-            f.controller,
+        val f1 = fixture(permissionStatus = grantedPermissions(), snapshot = snapshot())
+        f1.desiredStore.setDesiredOn(true)
+        val first = SourceRegistry(
+            f1.controller,
             fakes.map { (id, engine) ->
                 SourceRegistration(id, engine, { capturePermissionGranted(types.getValue(id), it) }, types.getValue(id))
             } + calendarRegistration() + screenshotsRegistration(),
             MainPoster { it() },
-            store,
+            FileSourceWishStore(file),
         )
-        val calendar = registry.snapshot().sources.first { it.sourceId == "calendar" }
-        assertEquals(SourceWish.Off, calendar.wish)
-        assertFalse(calendar.wishExpressed)
-        val screenshots = registry.snapshot().sources.first { it.sourceId == "screenshots" }
-        assertEquals(SourceWish.Off, screenshots.wish)
-        assertFalse(screenshots.wishExpressed)
-        registry.setWish("audio", SourceWish.Off)
+        assertTrue(first.storeUnreadable)
+        assertEquals(WishSaveOutcome.Committed, first.resetUnreadableStore())
+        assertFalse(first.storeUnreadable)
+
+        val readAfterReset = FileSourceWishStore(file).read()
+        kotlin.test.assertIs<WishStoreState.Loaded>(readAfterReset)
         assertEquals(
-            listOf(mapOf("audio" to SourceWish.Off, "location" to SourceWish.On, "camera" to SourceWish.On)),
-            store.writes,
+            mapOf("audio" to SourceWish.Off, "location" to SourceWish.Off, "camera" to SourceWish.Off),
+            readAfterReset.wishes,
         )
-        assertFalse(store.writes.any { "screen" in it })
-        assertFalse(store.writes.any { "calendar" in it })
-        assertFalse(store.writes.any { "screenshots" in it })
+
+        // Fresh registry under granted permissions must keep every capture source Off (no backfill resurrection).
+        val rebuiltFakes = listOf("audio", "location", "camera", "screen").associateWith { FakeSourceEngine(conditionValue = running()) }
+        val f2 = fixture(permissionStatus = grantedPermissions(), snapshot = snapshot())
+        f2.desiredStore.setDesiredOn(true)
+        val rebuilt = SourceRegistry(
+            f2.controller,
+            rebuiltFakes.map { (id, engine) ->
+                SourceRegistration(id, engine, { capturePermissionGranted(types.getValue(id), it) }, types.getValue(id))
+            } + calendarRegistration() + screenshotsRegistration(),
+            MainPoster { it() },
+            FileSourceWishStore(file),
+        )
+        rebuilt.engines.forEach { it.start(EmissionSink { }) }
+        rebuiltFakes.forEach { (id, fake) -> assertEquals(0, fake.startCalls, "$id must stay off after reset+restart") }
+        assertEquals(SourceState.OFF, rebuilt.snapshot().sources.single { it.sourceId == "audio" }.state)
+        assertEquals(SourceState.OFF, rebuilt.snapshot().sources.single { it.sourceId == "location" }.state)
+        assertEquals(SourceState.OFF, rebuilt.snapshot().sources.single { it.sourceId == "camera" }.state)
+        assertEquals(SourceState.READY_TO_SET_UP, rebuilt.snapshot().sources.single { it.sourceId == "calendar" }.state)
+    }
+
+    @Test
+    fun setWishOnCommittedCallbackRunsOnlyOnSaveAndBeforeSubscriberNotification() {
+        val events = mutableListOf<String>()
+        val failingStore = object : SourceWishStore {
+            var fail = true
+            var saved: Map<String, SourceWish> = emptyMap()
+            override fun read(): WishStoreState = WishStoreState.Loaded(saved)
+            override fun saveAll(wishes: Map<String, SourceWish>): WishSaveOutcome {
+                if (fail) return WishSaveOutcome.OriginalIntact("write failed: IOException")
+                saved = wishes
+                return WishSaveOutcome.Committed
+            }
+        }
+        val f = fixture(permissionStatus = grantedPermissions(), snapshot = snapshot())
+        val reg = SourceRegistry(
+            f.controller,
+            listOf(reg("audio", CaptureForegroundType.MICROPHONE)),
+            MainPoster { it() },
+            failingStore,
+        )
+        reg.subscribe { events += "notify" }
+
+        val failed = reg.setWish("audio", SourceWish.On, onCommitted = { events += "committed" })
+        kotlin.test.assertIs<SourceToggleResult.NotSaved>(failed)
+        assertTrue(events.isEmpty(), "NotSaved must not fire onCommitted or notify: $events")
+
+        failingStore.fail = false
+        val ok = reg.setWish("audio", SourceWish.On, onCommitted = { events += "committed" })
+        assertFalse(ok is SourceToggleResult.NotSaved)
+        assertEquals(listOf("committed", "notify"), events)
     }
 
     @Test
@@ -285,7 +314,7 @@ class ExpressedWishStoreTest {
     }
 
     @Test
-    fun unreadableStoreSaveFailsReturnsNotSavedAndRetainsSnapshotWishes() {
+    fun unreadableStoreSaveFailsReturnsNotSavedAndKeepsUnreadableState() {
         val store = FailingSaveUnreadableWishStore()
         val fakes = listOf("audio", "location", "camera").associateWith { FakeSourceEngine(conditionValue = running()) }
         val types = mapOf(
@@ -304,17 +333,21 @@ class ExpressedWishStoreTest {
             store,
         )
         registry.engines.forEach { it.start(EmissionSink { }) }
-        fakes.forEach { (id, fake) -> assertEquals(1, fake.startCalls, "initial actuation: $id") }
+        fakes.forEach { (id, fake) -> assertEquals(0, fake.startCalls, "unreadable must fail closed: $id") }
 
         val result = registry.setWish("audio", SourceWish.Off)
         kotlin.test.assertIs<SourceToggleResult.NotSaved>(result)
-        assertEquals(WishSaveOutcome.OriginalIntact, result.outcome)
+        kotlin.test.assertIs<WishSaveOutcome.OriginalIntact>(result.outcome)
+        assertTrue(store.writes.isEmpty(), "ordinary setWish must not attempt write while unreadable")
 
+        val resetOutcome = registry.resetUnreadableStore()
+        kotlin.test.assertIs<WishSaveOutcome.OriginalIntact>(resetOutcome)
+        assertTrue(registry.storeUnreadable, "failed reset must keep storeUnreadable true")
         registry.snapshot().sources.forEach { row ->
-            assertEquals(SourceWish.On, row.wish, "${row.sourceId} wish must remain On")
-            assertTrue(row.wishExpressed, "${row.sourceId} must remain expressed")
+            assertEquals(SourceWish.Off, row.wish, "${row.sourceId} must stay Off")
+            assertEquals(ReasonCode.WISH_STORE_UNREADABLE, row.reason, row.sourceId)
         }
-        fakes.forEach { (id, fake) -> assertEquals(1, fake.startCalls, "startCalls must not increase for $id") }
+        fakes.forEach { (id, fake) -> assertEquals(0, fake.startCalls, "startCalls must stay 0 for $id") }
     }
 
     /**
@@ -701,7 +734,8 @@ class ExpressedWishStoreTest {
 
     private class UnreadableWishStore : SourceWishStore {
         val writes = mutableListOf<Map<String, SourceWish>>()
-        override fun read(): WishStoreState = WishStoreState.Unreadable
+        override fun read(): WishStoreState =
+            WishStoreState.Unreadable(WishStoreReadFailureKind.IO_ERROR, "IOException: simulated read error")
         override fun saveAll(wishes: Map<String, SourceWish>): WishSaveOutcome {
             writes += wishes
             return WishSaveOutcome.Committed
@@ -780,11 +814,12 @@ class ExpressedWishStoreTest {
         f.permissions.status = onlyCameraGranted()
         registry.onPermissionStatus(f.controller.refreshPermissions())
         assertEquals(SourceWish.Off, registry.snapshot().sources.single { it.sourceId == "camera" }.wish)
-        assertFalse(fakes.getValue("camera").conditionValue.running)
+        assertEquals(0, fakes.getValue("camera").startCalls)
         if (!readsBeforeTheScan) letItRead()
         registry.setWish("location", SourceWish.Off)
 
         assertEquals(SourceWish.Off, registry.snapshot().sources.single { it.sourceId == "camera" }.wish)
+        assertEquals(0, fakes.getValue("camera").startCalls)
         assertEquals("audio\tOff\ncamera\tOff\nlocation\tOff\n", file.readText())
     }
 
@@ -795,13 +830,16 @@ class ExpressedWishStoreTest {
     fun aScanBeforeTheStoreReadsAgainDoesNotTurnTheCameraSourceOn() = scanWithAFileThatReadsLate(readsBeforeTheScan = false)
 
     @Test
-    fun aChoiceThatReplacesAnUnreadableStoreSavesTheCameraOffAfterAScan() {
+    fun explicitResetAfterScanSavesAllCaptureSourcesOffWithoutOrdinaryOverwrite() {
         val store = UnreadableWishStore()
         val registry = registryOn(fixture(permissionStatus = allDenied(), snapshot = snapshot()), store)
         registry.expressOffIfUnexpressed("camera")
-        registry.setWish("location", SourceWish.Off)
+        kotlin.test.assertIs<SourceToggleResult.NotSaved>(registry.setWish("location", SourceWish.Off))
+        assertTrue(store.writes.isEmpty(), "ordinary setWish must not overwrite unreadable store")
+
+        assertEquals(WishSaveOutcome.Committed, registry.resetUnreadableStore())
         assertEquals(
-            mapOf("audio" to SourceWish.On, "location" to SourceWish.Off, "camera" to SourceWish.Off),
+            mapOf("audio" to SourceWish.Off, "location" to SourceWish.Off, "camera" to SourceWish.Off),
             store.writes.single(),
         )
     }
@@ -824,7 +862,7 @@ class ExpressedWishStoreTest {
     }
 
     @Test
-    fun sourcesOutsideTheObserverAreNeverAssumedOnWhenTheStoreCannotBeRead() {
+    fun sourcesOutsideTheObserverFailClosedAndStayUnexpressedOnReset() {
         val store = UnreadableWishStore()
         val outside = SOURCES_WITHOUT_OBSERVER.map { calendarRegistration().copy(sourceId = it) }
         val registry = SourceRegistry(
@@ -836,13 +874,18 @@ class ExpressedWishStoreTest {
         registry.snapshot().sources.filter { it.sourceId in SOURCES_WITHOUT_OBSERVER }.forEach {
             assertEquals(SourceWish.Off, it.wish, it.sourceId)
             assertFalse(it.wishExpressed, it.sourceId)
+            assertEquals(SourceState.NEEDS_ATTENTION, it.state, it.sourceId)
+            assertEquals(ReasonCode.WISH_STORE_UNREADABLE, it.reason, it.sourceId)
         }
-        registry.setWish("location", SourceWish.Off)
-        assertEquals(listOf(mapOf("audio" to SourceWish.On, "location" to SourceWish.Off)), store.writes)
+        kotlin.test.assertIs<SourceToggleResult.NotSaved>(registry.setWish("location", SourceWish.Off))
+        assertTrue(store.writes.isEmpty())
+
+        assertEquals(WishSaveOutcome.Committed, registry.resetUnreadableStore())
+        assertEquals(listOf(mapOf("audio" to SourceWish.Off, "location" to SourceWish.Off)), store.writes)
     }
 
     @Test
-    fun aStoreThatCouldNotBeReadCountsAsReadOnceAChoiceIsSavedOverIt() {
+    fun endingScreenStillSucceedsWhileUnreadableAndResetClearsUnreadable() {
         val store = UnreadableWishStore()
         val registry = SourceRegistry(
             fixture(permissionStatus = allDenied(), snapshot = snapshot()).controller,
@@ -854,12 +897,47 @@ class ExpressedWishStoreTest {
             MainPoster { it() },
             store,
         )
-        registry.setWish("screen", SourceWish.Off)
+        assertFalse(registry.setWish("screen", SourceWish.Off) is SourceToggleResult.NotSaved)
         assertTrue(store.writes.isEmpty())
         assertFalse(registry.isReadAndNotOn("screenshots"), "ending a screen session saves nothing")
 
-        registry.setWish("audio", SourceWish.Off)
+        kotlin.test.assertIs<SourceToggleResult.NotSaved>(registry.setWish("audio", SourceWish.Off))
+        assertFalse(registry.isReadAndNotOn("screenshots"), "ordinary setWish must not overwrite")
+
+        assertEquals(WishSaveOutcome.Committed, registry.resetUnreadableStore())
         assertTrue(registry.isReadAndNotOn("screenshots"))
+    }
+
+    @Test
+    fun resetUnreadableStoreStillStartsAllOffEvenIfOldFileBecomesReadableBeforeConfirmation() {
+        val file = java.nio.file.Files.createTempDirectory("harness-reset-wins").toFile().resolve("source-wishes")
+        assertTrue(file.mkdir())
+        val audio = FakeSourceEngine(conditionValue = running())
+        val location = FakeSourceEngine(conditionValue = running())
+        val f = fixture(permissionStatus = grantedPermissions(), snapshot = snapshot())
+        f.desiredStore.setDesiredOn(true)
+        val registry = SourceRegistry(
+            f.controller,
+            listOf(
+                SourceRegistration("audio", audio, captureForegroundType = CaptureForegroundType.MICROPHONE),
+                SourceRegistration("location", location, captureForegroundType = CaptureForegroundType.LOCATION),
+            ),
+            MainPoster { it() },
+            FileSourceWishStore(file),
+        )
+        registry.engines.forEach { it.start(EmissionSink { }) }
+        assertTrue(registry.storeUnreadable)
+
+        // Simulate a transient I/O error clearing before the owner confirms "start with switches off".
+        assertTrue(file.delete())
+        file.writeText("audio\tOn\nlocation\tOn\n")
+
+        assertEquals(WishSaveOutcome.Committed, registry.resetUnreadableStore())
+        assertFalse(registry.storeUnreadable)
+        val loaded = kotlin.test.assertIs<WishStoreState.Loaded>(FileSourceWishStore(file).read())
+        assertEquals(mapOf("audio" to SourceWish.Off, "location" to SourceWish.Off), loaded.wishes)
+        assertEquals(0, audio.startCalls)
+        assertEquals(0, location.startCalls)
     }
 
     /** A registry made while its saved file is there and can't be read. By the time [act] runs it can. */
@@ -883,7 +961,7 @@ class ExpressedWishStoreTest {
             FileSourceWishStore(file),
         )
         registry.engines.forEach { it.start(EmissionSink { }) }
-        assertEquals(1, audio.startCalls)
+        assertEquals(0, audio.startCalls, "unreadable store must not start audio")
         assertFalse(registry.clearExpressedWish("calendar"))
         assertTrue(file.delete())
         file.writeText(saved)
@@ -898,12 +976,12 @@ class ExpressedWishStoreTest {
             registry.onStoreReadAgain = { changes++ }
             registry.setWish("location", SourceWish.Off)
             registry.setWish("location", SourceWish.Off)
-            assertEquals(1, changes, "the app hears once that something else is on now")
+            assertEquals(1, changes, "the app hears once that the store recovered")
 
             val wishes = registry.snapshot().sources.associate { it.sourceId to it.wish }
             assertEquals(SourceWish.On, wishes["screenshots"])
             assertEquals(SourceWish.Off, wishes["audio"])
-            assertEquals(1, audio.stopCalls, "a saved Off stops what ran while the store wouldn't read")
+            assertEquals(0, audio.startCalls)
             assertFalse(registry.isWishExpressed("calendar"))
         }
         assertEquals("audio\tOff\nscreenshots\tOn\nlocation\tOff\n", written)
@@ -963,10 +1041,11 @@ class ExpressedWishStoreTest {
 
     private class FailingSaveUnreadableWishStore : SourceWishStore {
         val writes = mutableListOf<Map<String, SourceWish>>()
-        override fun read(): WishStoreState = WishStoreState.Unreadable
+        override fun read(): WishStoreState =
+            WishStoreState.Unreadable(WishStoreReadFailureKind.IO_ERROR, "IOException: simulated read error")
         override fun saveAll(wishes: Map<String, SourceWish>): WishSaveOutcome {
             writes += wishes
-            return WishSaveOutcome.OriginalIntact
+            return WishSaveOutcome.OriginalIntact("write failed: IOException")
         }
     }
 

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Explanation shown in Android Status and source detail when the saved switches file is damaged and cannot be parsed.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 240,
+  "source_revision": "1495c14e4bdfaa7863bfda02b4ac97462fa6bdeb73a6ad8ab5ed0349d191876f",
+  "risk": "routine",
+  "auto_merge": true
+}

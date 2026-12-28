@@ -1187,6 +1187,7 @@
   <string name="m616e64726f69642e736f757263652e7375626c696e652e617564696f">"เสียงจากไมโครโฟนของคุณ"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e">"สถานที่ที่คุณไป"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e73637265656e">"สิ่งที่อยู่บนหน้าจอของคุณ"</string>
+  <string name="m616e64726f69642e736f757263652e73776974636865732e756e7265616461626c65">"couldn't read saved switches"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e67">"กำลังรับข้อมูล"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573">"การนำไทล์ออกจากหน้าหลักไม่ได้ปิดแหล่งข้อมูล เพียงให้หน้าหลักแสดงเฉพาะไทล์ที่คุณดูจริง ๆ"</string>
   <string name="m616e64726f69642e736f757263652e7475726e2e616761696e">"เปิดใช้อีกครั้ง"</string>
@@ -1241,15 +1242,26 @@
   <plurals name="m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e70696c6c">
     <item quantity="other">"พร้อมให้ตรวจทาน ⁨%1$s⁩ รายการ"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e73776974636865732e756e7265616461626c652e70696c6c">"can't read switches"</string>
   <string name="m616e64726f69642e7374617475732e73796e63696e672e6a6f75726e616c">"กำลังซิงก์ไปยัง journal ของคุณ…"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"รอให้คุณยืนยันเครื่องหมายของ journal ของคุณ"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"รอซิงก์"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e64616d616765642e626f6479">"sources on this device are off because your saved switches file is damaged. choose start with switches off to replace it, then turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e696f2e626f6479">"sources on this device are off because your saved switches couldn't be read. choose try again, or start with switches off and turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6c656164">"couldn't read your saved switches"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6e6f2e64657461696c">"no error details available."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e7265736574">"start with switches off"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479">"this replaces the unreadable switches file and starts sources on this device off. what's in your journal stays there, and files on this device aren't deleted. unsent folder changes are cleared, and you can turn sources back on afterward."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e6661696c6564">"couldn't start with switches off right now."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e7469746c65">"start with switches off?"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e747279696e67">"trying…"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c657465">"ลบ"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479">"การดำเนินการนี้จะลบสำเนาบนอุปกรณ์นี้ รายการจึงจะส่งไม่ถึง journal ของคุณ"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"ตอนนี้ลบสำเนานี้ไม่ได้"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"ลบออกจากอุปกรณ์นี้ไหม?"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"สำเนาที่ยังพักไว้บนอุปกรณ์นี้ ลบรายการที่มีปุ่มลบได้"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"ไม่จำเป็นต้องไปที่ journal ของคุณอีกแล้ว ยืนยันสำเนานี้เพื่อลบไม่ได้"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e73776974636865732e6c6162656c">"saved switches"</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"เสียง"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374">"มีบางอย่างตอบอุปกรณ์นี้ที่ ⁨%1$s⁩ แต่ไม่ใช่ journal ที่จับคู่กับอุปกรณ์นี้ อาจเป็นอุปกรณ์อื่นที่ใช้ที่อยู่นี้ หรือ journal ของคุณหากมีการรีเซ็ตตัวตน หากเครื่องหมายใต้ \"⁨%2$s⁩\" ตรงกับเครื่องหมายที่ journal ของคุณแสดงตอนนี้ ให้จับคู่อุปกรณ์นี้อีกครั้ง"</string>

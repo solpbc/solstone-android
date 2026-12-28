@@ -140,7 +140,7 @@ class PhoneOwnerFactsTest {
         )
         assertFalse(
             shouldShowWelcome(
-                WishStoreState.Unreadable,
+                WishStoreState.Unreadable(),
                 PairingGraphSnapshot.Absent(3),
             ),
         )

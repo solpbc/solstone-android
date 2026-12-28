@@ -168,6 +168,7 @@ class FoldersSession(
     private val setEnabled: (Boolean) -> Boolean,
     private val clearWish: () -> Unit = {},
     private val ownerStopped: () -> Boolean,
+    private val switchesUnreadable: () -> Boolean = { false },
     private val onQueued: () -> Unit,
     private val onChanged: () -> Unit,
     private val openLiveClient: (() -> PlHttpClient?)? = null,
@@ -315,9 +316,41 @@ class FoldersSession(
     fun onPauseChanged() {
         checks.submit {
             publishLocked()
-            if (!ownerStopped() && hasPendingWorkToQueueLocked()) {
+            if (!switchesUnreadable() && !ownerStopped() && hasPendingWorkToQueueLocked()) {
                 onQueued()
             }
+        }
+    }
+
+    /** Reconciles scheduling and delivery queues after `source-wishes` recovers from unreadable. */
+    fun onSwitchesReadable() {
+        checks.submit {
+            publishLocked()
+            checks.reschedule()
+            if (!switchesUnreadable() && !ownerStopped() && hasPendingWorkToQueueLocked()) {
+                onQueued()
+            }
+        }
+    }
+
+    /** Turns off every active or paused folder synchronously inside the actor on owner reset. */
+    fun turnOffAllForReset() {
+        checks.cancelCheck()
+        checks.blocking(10) {
+            var changed = false
+            for (record in engine.folderRecords()) {
+                if (record.mode == FolderMode.ON || record.mode == FolderMode.PAUSED) {
+                    if (engine.turnOffFolder(record.id)) changed = true
+                }
+            }
+            if (changed) {
+                syncRegistryWishLocked()
+                if (hasPendingWorkToQueueLocked()) {
+                    onQueued()
+                }
+            }
+            publishLocked()
+            checks.reschedule()
         }
     }
 
@@ -331,6 +364,7 @@ class FoldersSession(
     }
 
     fun runCheckBlocking(stopped: () -> Boolean): Boolean {
+        if (switchesUnreadable()) return true
         workerCheckRunning.set(true)
         val ok = try {
             checks.runFromWorker(stopped)
@@ -358,6 +392,10 @@ class FoldersSession(
 
     fun checkNow(folderId: String? = null) {
         checks.submit {
+            if (switchesUnreadable()) {
+                publishLocked()
+                return@submit
+            }
             checking = true
             publishLocked()
             try {
@@ -381,6 +419,7 @@ class FoldersSession(
      */
     fun onMediaLocationAccessChanged() {
         checks.submit {
+            if (switchesUnreadable()) return@submit
             if (!hasMediaLocationAccess()) return@submit
             if (!engine.hasActiveLocalPhotosNeedingMediaLocationRefresh()) return@submit
             try {
@@ -857,6 +896,7 @@ class FoldersSession(
         statusKey: String = clientCertFingerprint,
     ): FolderStageResult {
         if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
+        if (switchesUnreadable()) return FolderStageResult.CLEAN
 
         // 1. Check capabilities `"folder"` and `"folder_photos"` in a single status read.
         val caps = try {
@@ -1074,6 +1114,7 @@ class FoldersSession(
         client: PlHttpClient,
         pairingCurrent: () -> Boolean,
     ): PhotoSyncStageOutcome {
+        if (switchesUnreadable()) return PhotoSyncStageOutcome(FolderStageResult.CLEAN, moreWanted = false)
         var hadRetryable = false
         var moreWantedOnServer = false
         val deviceName = localDeviceName()
@@ -2226,6 +2267,7 @@ class FoldersSession(
     }
 
     private fun schedulePendingPhotoProbesAsync() {
+        if (switchesUnreadable()) return
         if (!photoProbeInFlight.compareAndSet(false, true)) return
         try {
             photoProbeExecutor.execute {
@@ -2268,9 +2310,10 @@ class FoldersSession(
         pairingCurrent: () -> Boolean,
         queueWhenDone: Boolean,
     ): Boolean = synchronized(photoProbeLock) {
+        if (switchesUnreadable()) return false
         val folderIds = checks.blocking(15) { engine.pendingPhotoWalkFolderIds() } ?: return false
         for (folderId in folderIds) {
-            if (!pairingCurrent() || signal?.isCanceled == true) return false
+            if (switchesUnreadable() || !pairingCurrent() || signal?.isCanceled == true) return false
             val plannedStep = checks.blocking(15) {
                 val p = engine.planPendingPhotoProbes(
                     folderId = folderId,
@@ -2512,6 +2555,7 @@ class FoldersSession(
     }
 
     private fun refreshFacetsAsync() {
+        if (switchesUnreadable()) return
         val opener = openLiveClient ?: return
         try {
             networkExecutor.execute {
@@ -2559,6 +2603,7 @@ class FoldersSession(
         span: FolderSpan,
         expectedMode: FolderMode,
     ) {
+        if (switchesUnreadable()) return
         val opener = openLiveClient ?: return
         try {
             networkExecutor.execute {
@@ -2614,6 +2659,10 @@ class FoldersSession(
     }
 
     private fun runCheck(signal: CancellationSignal, fromBackground: Boolean) {
+        if (switchesUnreadable()) {
+            publishLocked()
+            return
+        }
         activeSignal.set(signal)
         try {
             if (wantsLooks()) {
@@ -2644,7 +2693,7 @@ class FoldersSession(
         }
 
     /** What couldn't be saved is tried again at a look, also when the only folder is off by now. */
-    private fun wantsLooks(): Boolean = hasTrackedFolders() || engine.owesLook
+    private fun wantsLooks(): Boolean = !switchesUnreadable() && (hasTrackedFolders() || engine.owesLook)
 
     private fun releaseRemovedLocked() {
         if (engine.isListUnsaved) return
@@ -2658,6 +2707,7 @@ class FoldersSession(
     }
 
     private fun syncRegistryWishLocked() {
+        if (switchesUnreadable()) return
         val records = engine.folderRecords()
         when {
             records.isEmpty() -> clearWish()

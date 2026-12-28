@@ -49,10 +49,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.solstone.observer.formfactor.phone.LocalPhoneIntake
 import app.solstone.observer.formfactor.phone.LocalPhoneSourceOrder
 import app.solstone.observer.formfactor.phone.LocalPhoneStatusNow
+import app.solstone.observer.formfactor.phone.LocalPhoneSwitchesRecovery
 import app.solstone.observer.formfactor.phone.PhoneHeldSegmentsBinding
 import app.solstone.observer.formfactor.phone.PhoneIntakeReading
 import app.solstone.observer.formfactor.phone.PhoneIntakeSnapshot
 import app.solstone.observer.formfactor.phone.PhoneStatusNow
+import app.solstone.observer.formfactor.phone.PhoneSwitchesRecoveryBinding
+import app.solstone.observer.formfactor.phone.switchesUnreadableSupportState
 import app.solstone.observer.formfactor.phone.distanceSystem
 import app.solstone.observer.formfactor.phone.measurementSystemNameBeforeApi28
 
@@ -302,12 +305,12 @@ class PhoneShellActivity : ComponentActivity() {
     private var captureOwnerToken: Long = -1L
     private val notificationPrompt by lazy { NotificationPromptStore(this) }
     private val photoLocationPrompt by lazy { PhotoLocationPromptStore(this) }
-    private val capturePermissionRequests by lazy { CapturePermissionRequestStore(this) }
+    private val intake: PhoneIntakeController get() = (application as PhoneApplication).intake
     private var photoLocationState by mutableStateOf(PhotoLocationAccessState.NOT_AVAILABLE)
     private var photoLocationPrePromptHandled by mutableStateOf(false)
     private var photoLocationRequestInFlight by mutableStateOf(false)
     private var pendingPhotoLocationAction: PendingPhotoLocationAction? = null
-    private val ownerStopped by lazy { OwnerStoppedStore(this) }
+    private var passiveRuntimesAttached = false
     private val heldSocialJoinStore by lazy {
         PhoneJournalTestHooks.heldInviteStoreOverride ?: PhoneHeldSocialJoinStore(this)
     }
@@ -358,6 +361,12 @@ class PhoneShellActivity : ComponentActivity() {
     private val statusListener: (HarnessBacklogStatus) -> Unit = { backlog ->
         mainHandler.post { if (::statusViewModel.isInitialized) statusViewModel.publish(backlog) }
     }
+    private val storeRecoveryListener: () -> Unit = {
+        wishStoreRefreshEpoch++
+        if (::sourcesViewModel.isInitialized) sourcesViewModel.refresh()
+        if (::statusViewModel.isInitialized) statusViewModel.refresh()
+    }
+    private var wishStoreRefreshEpoch by mutableStateOf(0L)
     private var notificationsEnabled by mutableStateOf(false)
     private var appNotificationsAllowed by mutableStateOf(false)
     private var journalChannelBlocked by mutableStateOf(false)
@@ -395,6 +404,8 @@ class PhoneShellActivity : ComponentActivity() {
     /** A pairing the resting journal couldn't use. The right side shows status until the owner goes for it. */
     private var journalRestRefused by mutableStateOf<Any?>(null)
     private var incomingDetail by mutableStateOf<Pair<Long, PhoneRoute>?>(null)
+    /** Incremented when a notification or widget tap asks to open the Status Pane while warm. */
+    private var incomingStatusOpen by mutableStateOf(0L)
     /** The [incomingDetail] that takes the journal's place on one side. Any other opens behind it. */
     private var routeOverJournal by mutableStateOf(0L)
     private var pendingNotice by mutableStateOf<NoticePending?>(null)
@@ -990,15 +1001,7 @@ class PhoneShellActivity : ComponentActivity() {
     private val startWhenReady = object : Runnable {
         override fun run() {
             if (container.recoveryCompleted) {
-                // ⚠ `ensureObserving` unless the owner stopped it themselves. `reconcile` alone is
-                // not enough: on a fresh install whose permissions were already granted, the
-                // migration backfill expresses the sources and NOTHING would ever bring the service
-                // up — sources the owner sees as on, taking nothing in.
-                if (ownerStopped.ownerStopped()) {
-                    container.controller.reconcile(ObserverStartMode.VisibleStart)
-                } else {
-                    container.controller.ensureObserving()
-                }
+                intake.startWhenReadyOnResume(container)
                 requestNotificationsOnce()
             } else {
                 mainHandler.postDelayed(this, RECOVERY_POLL_INTERVAL_MS)
@@ -1537,6 +1540,11 @@ class PhoneShellActivity : ComponentActivity() {
         if (isAwaitingMarkConfirmation() || pairingViewModel.pairingState.session !is PhonePairingSession.Closed) return
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
         if (!cold) {
+            if (intent.getBooleanExtra(EXTRA_OPEN_STATUS, false)) {
+                closeJournalSheet()
+                incomingStatusOpen++
+                return
+            }
             intent.getStringExtra(EXTRA_PHONE_ROUTE)?.let(::decodePhoneRoute)?.let { route ->
                 closeJournalSheet()
                 val number = (incomingDetail?.first ?: 0L) + 1L
@@ -1693,13 +1701,7 @@ class PhoneShellActivity : ComponentActivity() {
             ObserverHarnessRuntime.runtime = it
         }
         container = runtime.container()
-        attachCalendarUi()
-        attachObsidianUi()
-        attachScreenshotsUi()
-        attachFoldersUi()
-        ObsidianRuntimes.current?.onForeground(true)
-        ScreenshotsRuntimes.current?.onForeground(true)
-        FoldersRuntimes.current?.onForeground(true)
+        attachPassiveSourceRuntimes()
         heldFolderPick?.let { picked ->
             heldFolderPick = null
             handOnFolderPick(picked)
@@ -1759,10 +1761,9 @@ class PhoneShellActivity : ComponentActivity() {
         }
 
         val capture = captureSurfaceFromIntent()
-        val noticeStore = PhoneAudioOffNoticeStore(this)
         val decoratedSources = AudioOffNoticeDecoratedSourcesReader(
             delegate = container.sources,
-            readNotice = { noticeStore.read() },
+            readNotice = { intake.audioOffNotices.read() },
         )
         val factory = PhoneShellViewModelFactory(
             sources = decoratedSources,
@@ -1888,8 +1889,14 @@ class PhoneShellActivity : ComponentActivity() {
             var markGeneration by remember {
                 mutableStateOf(stores.journalIdentityCoordinator.currentPresentationGeneration())
             }
-            val wishStore = remember { FileSourceWishStore(filesDir.resolve("source-wishes")) }
-            var wishStoreState by remember { mutableStateOf(wishStore.read()) }
+            var wishStoreState by remember { mutableStateOf(intake.readWishStoreState()) }
+            LaunchedEffect(wishStoreRefreshEpoch) {
+                if (wishStoreRefreshEpoch > 0L) {
+                    wishStoreState = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        intake.readWishStoreState()
+                    }
+                }
+            }
             val hapticsStore = remember { getSharedPreferences("phone-shell", MODE_PRIVATE) }
             val problemReportStore = remember {
                 PhoneProblemReportStore(filesDir.resolve("problem-reports"))
@@ -2876,6 +2883,51 @@ class PhoneShellActivity : ComponentActivity() {
                 )
             } else null
             androidx.compose.runtime.CompositionLocalProvider(
+                LocalPhoneSwitchesRecovery provides PhoneSwitchesRecoveryBinding(
+                    onRetryRead = { done ->
+                        intake.retryReadSwitches(container) { readable, nextState ->
+                            wishStoreState = nextState
+                            sourcesViewModel.refresh()
+                            statusViewModel.refresh()
+                            done(readable)
+                        }
+                    },
+                    onResetToAllOff = { done ->
+                        intake.resetUnreadableSwitches(container) { outcome, nextState ->
+                            wishStoreState = nextState
+                            sourcesViewModel.refresh()
+                            statusViewModel.refresh()
+                            done(outcome)
+                        }
+                    },
+                    onGetHelp = { detail ->
+                        val facts = aboutFacts
+                        runCatching {
+                            startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(
+                                        supportReportUrl(
+                                            version = facts.versionName,
+                                            build = facts.build,
+                                            osVersion = facts.osVersion,
+                                            state = switchesUnreadableSupportState(detail),
+                                            about = aboutBlock,
+                                        ),
+                                    ),
+                                ),
+                            )
+                        }
+                    },
+                    onCopyDetail = { detail ->
+                        runCatching {
+                            getSystemService(ClipboardManager::class.java)?.let { clipboard ->
+                                clipboard.setPrimaryClip(ClipData.newPlainText(phoneText("android.migration.technical.details"), detail))
+                                true
+                            } ?: false
+                        }.getOrDefault(false)
+                    },
+                ),
                 LocalPhoneNoticeDoor provides noticeDoor,
                 LocalPhoneRemoval provides PhoneRemoval(
                     target = if (journal == null) null else admitted ?: confirmedKeyed ?: currentPairing ?: live,
@@ -3170,7 +3222,7 @@ class PhoneShellActivity : ComponentActivity() {
                     when (screenToggleRoute(id, wish, fromDetail = true)) {
                         ScreenToggleAction.Proceed -> {
                             onSourceWish(id, wish)
-                            wishStoreState = wishStore.read()
+                            wishStoreState = intake.readWishStoreState()
                         }
                         ScreenToggleAction.OpenDetail -> Unit
                         ScreenToggleAction.LaunchConsent -> {
@@ -3180,12 +3232,9 @@ class PhoneShellActivity : ComponentActivity() {
                             }
                         }
                         ScreenToggleAction.TurnOff -> {
-                            container.sources.setWish("screen", SourceWish.Off)
+                            intake.endScreenFromOwner(container)
                             sourcesViewModel.refresh()
-                            ObserverForegroundService.screenSessionStopper?.invoke()
-                            ObserverForegroundService.refreshRunningCaptureTypes(this@PhoneShellActivity)
-                            (application as? PhoneApplication)?.applyEffectiveCapture(ownerTurnedSourceOff = true)
-                            wishStoreState = wishStore.read()
+                            wishStoreState = intake.readWishStoreState()
                         }
                         ScreenToggleAction.OpenCalendarSetup -> {
                             incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to PhoneRoute.CalendarSetup
@@ -3193,23 +3242,18 @@ class PhoneShellActivity : ComponentActivity() {
                         ScreenToggleAction.TurnOffCalendar -> {
                             CalendarRuntimes.current?.turnOff()
                             sourcesViewModel.refresh()
-                            wishStoreState = wishStore.read()
+                            wishStoreState = intake.readWishStoreState()
                         }
                         ScreenToggleAction.OpenScreenshotsSetup -> openScreenshots()
                         ScreenToggleAction.TurnOffScreenshots -> {
                             ScreenshotsRuntimes.current?.turnOff()
                             sourcesViewModel.refresh()
-                            wishStoreState = wishStore.read()
+                            wishStoreState = intake.readWishStoreState()
                         }
                     }
                 },
                 onStartObserving = {
-                    // ⚠ Asking again is asking: this is `resume intake` and `start intake again`,
-                    // and both have to clear the owner's stop and any latched audio-off notice or the
-                    // service will not come back cleanly.
-                    PhoneAudioOffNoticeStore(this@PhoneShellActivity).clear()
-                    ownerStopped.clear()
-                    container.controller.ensureObserving()
+                    intake.onStartObserving(container)
                     sourcesViewModel.refresh()
                 },
                 onOpenLocationSettings = {
@@ -3218,7 +3262,7 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 },
                 onRetryAudioOff = {
-                    (application as? PhoneApplication)?.turnAudioOffFromApp()
+                    intake.turnAudioOffFromApp()
                     sourcesViewModel.refresh()
                 },
                 onDismissScreenFailure = {
@@ -3502,6 +3546,7 @@ class PhoneShellActivity : ComponentActivity() {
                 initial = capture.stack,
                 incomingDetail = incomingDetail,
                 incomingClosesJournal = incomingDetail?.first == routeOverJournal,
+                incomingStatusOpen = incomingStatusOpen,
                 initialShelfOpen = capture.shelfOpen,
                 initialStatusOpen = capture.statusOpen,
                 version = appVersion,
@@ -3774,17 +3819,26 @@ class PhoneShellActivity : ComponentActivity() {
 
     private fun captureSurfaceFromIntent(): CaptureSurface {
         val extras = intent?.extras
-        val phoneRouteStack = extras?.getString(EXTRA_PHONE_ROUTE)
-            ?.let(::decodePhoneRoute)
-            ?.let(PhoneRouteStack.Empty::showInDetail)
+        val fromHistory = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        val openStatusExtra = !fromHistory && extras?.getBoolean(EXTRA_OPEN_STATUS, false) == true
+        val phoneRouteStack = if (fromHistory) {
+            null
+        } else {
+            extras?.getString(EXTRA_PHONE_ROUTE)
+                ?.let(::decodePhoneRoute)
+                ?.let(PhoneRouteStack.Empty::showInDetail)
+        }
 
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!debuggable) {
-            return CaptureSurface(stack = phoneRouteStack ?: PhoneRouteStack.Empty)
+            return CaptureSurface(
+                stack = phoneRouteStack ?: PhoneRouteStack.Empty,
+                statusOpen = openStatusExtra,
+            )
         }
         if (extras == null) return CaptureSurface.Home
         val shelfOpen = extras.getBoolean(EXTRA_CAPTURE_SHELF, false)
-        val statusOpen = extras.getBoolean(EXTRA_CAPTURE_STATUS, false)
+        val statusOpen = openStatusExtra || extras.getBoolean(EXTRA_CAPTURE_STATUS, false)
         val capturedStatusState = resolvePhoneStatusCapture(
             raw = extras.getString(EXTRA_CAPTURE_DEFAULT_DETAIL_STATUS),
             debuggable = debuggable,
@@ -3831,18 +3885,14 @@ class PhoneShellActivity : ComponentActivity() {
      * its own moment at first intake start ([requestNotificationsOnce]) so each dialog has a cause
      * the owner can see.
      */
-    private fun priorWishFor(sourceId: String): PriorSourceWish {
-        val isExpressed = container.sources.isWishExpressed(sourceId)
-        if (!isExpressed) return PriorSourceWish.Unexpressed
-        val wish = container.sources.snapshot().sources.firstOrNull { it.sourceId == sourceId }?.wish
-        return if (wish == SourceWish.On) PriorSourceWish.On else PriorSourceWish.Off
-    }
+    private fun priorWishFor(sourceId: String): PriorSourceWish =
+        intake.priorWishFor(container, sourceId)
 
     private fun routePermissionRequest(sourceId: String, prior: PriorSourceWish) {
         val permissions = container.sources.requiredPermissions(sourceId)
         if (permissions.isEmpty()) return
         val granted = permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        val previouslyRequested = capturePermissionRequests.wasRequested(sourceId)
+        val previouslyRequested = intake.permissionRequests.wasRequested(sourceId)
         val shouldShowRationale = permissions.any { shouldShowRequestPermissionRationale(it) }
         val route = capturePermissionRoute(
             granted = granted,
@@ -3854,13 +3904,13 @@ class PhoneShellActivity : ComponentActivity() {
                 requestNotificationsOnce()
             }
             CapturePermissionRoute.RequestDialog -> {
-                capturePermissionRequests.recordAwaiting(sourceId, prior)
-                capturePermissionRequests.recordRequested(sourceId)
+                intake.permissionRequests.recordAwaiting(sourceId, prior)
+                intake.permissionRequests.recordRequested(sourceId)
                 container.sources.setPermissionRequestInFlight(sourceId)
                 requestPermissions(permissions.toTypedArray(), PERMISSION_REQUEST)
             }
             CapturePermissionRoute.OpenAppSettings -> {
-                capturePermissionRequests.recordAwaiting(sourceId, prior)
+                intake.permissionRequests.recordAwaiting(sourceId, prior)
                 startActivity(
                     Intent(
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -3871,18 +3921,6 @@ class PhoneShellActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Turning a source on is an expression of the owner's wish — and if its permission is missing,
-     * the same act asks for it.
-     *
-     * 🔴 Without this the owner flips the switch, the wish persists, and the screen lands straight
-     * on `needs attention` / `permissions needed` with **no system dialog in between** — a fault
-     * word arriving as the direct result of saying yes. ⛔ Do not split the two: the toggle and the
-     * prompt are one owner action.
-     *
-     * ⚠ Their stop is cleared, and intake started, only once the permission is there ([sourceOnStep]).
-     * An owner who paused and then says no to the dialog is still paused.
-     */
     internal fun onSourceWish(sourceId: String, wish: SourceWish) {
         if (sourceId == "obsidian") {
             if (wish == SourceWish.On) enableObsidian() else ObsidianRuntimes.current?.turnOff()
@@ -3892,29 +3930,19 @@ class PhoneShellActivity : ComponentActivity() {
             if (wish == SourceWish.On) openScreenshots() else ScreenshotsRuntimes.current?.turnOff()
             return
         }
-        PhoneDiagLog.appendRaw("kind=source id=$sourceId wish=${wish.name.lowercase()}")
-        if (wish == SourceWish.On) {
-            val prior = priorWishFor(sourceId)
-            val result = sourcesViewModel.setWish(sourceId, SourceWish.On)
-            val granted = container.sources.requiredPermissions(sourceId).all {
-                checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
-            }
-            when (sourceOnStep(result, granted)) {
-                SourceOnStep.NOT_SAVED -> Unit
-                SourceOnStep.ASK -> routePermissionRequest(sourceId, prior)
-                SourceOnStep.BEGIN -> {
-                    (application as PhoneApplication).beginSource(sourceId, container)
-                    requestNotificationsOnce()
-                }
-            }
-        } else {
-            if (sourceId == "audio") {
-                (application as? PhoneApplication)?.turnAudioOffFromApp()
-                sourcesViewModel.refresh()
-            } else {
-                sourcesViewModel.setWish(sourceId, SourceWish.Off)
-                (application as? PhoneApplication)?.applyEffectiveCapture(ownerTurnedSourceOff = true)
-            }
+        intake.onSourceWish(
+            sourceId = sourceId,
+            wish = wish,
+            container = container,
+            saveWish = { id, w -> sourcesViewModel.setWish(id, w) },
+            checkPermissionsGranted = { perms ->
+                perms.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+            },
+            onAskPermission = { id, prior -> routePermissionRequest(id, prior) },
+            onAfterBegin = { requestNotificationsOnce() },
+        )
+        if (wish == SourceWish.Off && sourceId == "audio") {
+            sourcesViewModel.refresh()
         }
     }
 
@@ -4206,7 +4234,15 @@ class PhoneShellActivity : ComponentActivity() {
         container.onOwnerForeground(true, PhoneShellActivity::class.java.name)
         (application as? PhoneApplication)?.tilePins?.setForeground(true)
         (application as? PhoneApplication)?.addStatusListener(statusListener)
+        (application as? PhoneApplication)?.addStoreRecoveryListener(storeRecoveryListener)
         if (::statusHost.isInitialized) statusHost.onStart()
+        if (!passiveRuntimesAttached) {
+            attachPassiveSourceRuntimes()
+        }
+        NoticeLiveBridge.setForeground(true)
+    }
+
+    private fun attachPassiveSourceRuntimes() {
         attachCalendarUi()
         attachObsidianUi()
         attachScreenshotsUi()
@@ -4214,7 +4250,7 @@ class PhoneShellActivity : ComponentActivity() {
         ObsidianRuntimes.current?.onForeground(true)
         ScreenshotsRuntimes.current?.onForeground(true)
         FoldersRuntimes.current?.onForeground(true)
-        NoticeLiveBridge.setForeground(true)
+        passiveRuntimesAttached = true
     }
 
     private fun requestCalendarPermission() {
@@ -4277,6 +4313,8 @@ class PhoneShellActivity : ComponentActivity() {
         (application as? PhoneApplication)?.tilePins?.setForeground(false)
         if (!isChangingConfigurations) container.onOwnerForeground(false, PhoneShellActivity::class.java.name)
         (application as? PhoneApplication)?.removeStatusListener(statusListener)
+        (application as? PhoneApplication)?.removeStoreRecoveryListener(storeRecoveryListener)
+        passiveRuntimesAttached = false
         CalendarRuntimes.current?.setOnChanged {}
         ObsidianRuntimes.current?.setListener {}
         ScreenshotsRuntimes.current?.setListener {}
@@ -4393,26 +4431,18 @@ class PhoneShellActivity : ComponentActivity() {
             // leave one recomposition still reading `setting up` over a settled answer.
             container.sources.setPermissionRequestInFlight(null)
             container.controller.onPermissionsRequested()
-            val awaiting = capturePermissionRequests.readAwaiting()
+            val awaiting = intake.permissionRequests.readAwaiting()
             val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
             if (awaiting != null) {
-                if (allGranted) {
-                    val result = sourcesViewModel.setWish(awaiting.sourceId, SourceWish.On)
-                    if (sourceOnStep(result, granted = true) == SourceOnStep.BEGIN) {
-                        (application as PhoneApplication).beginSource(awaiting.sourceId, container)
-                        if (ObserverForegroundService.heldCaptureForegroundTypes != null) {
-                            ObserverForegroundService.refreshRunningCaptureTypes(applicationContext)
-                        }
-                    }
-                    capturePermissionRequests.clearAwaiting()
-                } else {
-                    when (denialWishWrite(awaiting.priorWish)) {
-                        DenialWishWrite.RemoveEntry -> container.sources.clearExpressedWish(awaiting.sourceId)
-                        DenialWishWrite.KeepOff -> sourcesViewModel.setWish(awaiting.sourceId, SourceWish.Off)
-                        DenialWishWrite.KeepOn -> Unit
-                    }
-                    (application as? PhoneApplication)?.applyEffectiveCapture(ownerTurnedSourceOff = false)
-                    capturePermissionRequests.clearAwaiting()
+                val began = intake.onCapturePermissionResult(
+                    container = container,
+                    sourceId = awaiting.sourceId,
+                    priorWish = awaiting.priorWish,
+                    allGranted = allGranted,
+                    saveWish = { id, wish -> sourcesViewModel.setWish(id, wish) },
+                )
+                if (!began && !allGranted) {
+                    intake.applyEffectiveCapture(ownerTurnedSourceOff = false)
                 }
                 requestNotificationsOnce()
             }
@@ -4470,6 +4500,7 @@ class PhoneShellActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_MARK = "app.solstone.observer.phone.EXTRA_OPEN_MARK"
+        const val EXTRA_OPEN_STATUS = "app.solstone.observer.phone.EXTRA_OPEN_STATUS"
         /** A tile hands off to the sheet; the path waits in the owner's in-memory slot, never in the intent. */
         const val ACTION_TILE_HANDOFF = "app.solstone.observer.phone.action.TILE_HANDOFF"
         private const val ACTION_TILE_LEFT = "app.solstone.observer.phone.action.TILE_LEFT"

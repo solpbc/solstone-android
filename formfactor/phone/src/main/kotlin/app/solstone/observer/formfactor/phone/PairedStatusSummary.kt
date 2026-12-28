@@ -29,8 +29,9 @@ fun pairedStatusSummary(
     zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
 ): PairedStatusSummary? {
     val showCount = model.connectivityKnown && model.pendingCountKnown && model.pendingCount > 0
-    return when (statusPillKind(model, nowEpochMs, zone)) {
-    StatusPillKind.NOT_PAIRED -> null
+    return when (connectionPillKind(model, nowEpochMs, zone)) {
+    StatusPillKind.NOT_PAIRED,
+    StatusPillKind.SWITCHES_UNREADABLE -> null
     StatusPillKind.REFUSED -> PairedStatusSummary(
         lead = PairedStatusLead.REFUSED,
         markLineFollowsCount = false,

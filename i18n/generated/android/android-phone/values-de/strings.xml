@@ -1253,6 +1253,7 @@
   <string name="m616e64726f69642e736f757263652e7375626c696e652e617564696f">"Ton aus deinem Mikrofon"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e">"wohin du gehst"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e73637265656e">"was auf deinem Bildschirm ist"</string>
+  <string name="m616e64726f69642e736f757263652e73776974636865732e756e7265616461626c65">"couldn't read saved switches"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e67">"nimmt es entgegen"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573">"eine Kachel von der Startseite zu nehmen schaltet die Quelle nicht aus. so siehst du dort nur die Kacheln, die du nutzt."</string>
   <string name="m616e64726f69642e736f757263652e7475726e2e616761696e">"wieder einschalten"</string>
@@ -1315,15 +1316,26 @@
     <item quantity="one">"⁨%1$s⁩ bereit zum Prüfen"</item>
     <item quantity="other">"⁨%1$s⁩ bereit zum Prüfen"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e73776974636865732e756e7265616461626c652e70696c6c">"can't read switches"</string>
   <string name="m616e64726f69642e7374617475732e73796e63696e672e6a6f75726e616c">"wird mit deinem Journal abgeglichen…"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"wartet darauf, dass du die mark deines Journals bestätigst"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"wartet auf den Abgleich"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e64616d616765642e626f6479">"sources on this device are off because your saved switches file is damaged. choose start with switches off to replace it, then turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e696f2e626f6479">"sources on this device are off because your saved switches couldn't be read. choose try again, or start with switches off and turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6c656164">"couldn't read your saved switches"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6e6f2e64657461696c">"no error details available."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e7265736574">"start with switches off"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479">"this replaces the unreadable switches file and starts sources on this device off. what's in your journal stays there, and files on this device aren't deleted. unsent folder changes are cleared, and you can turn sources back on afterward."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e6661696c6564">"couldn't start with switches off right now."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e7469746c65">"start with switches off?"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e747279696e67">"trying…"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c657465">"löschen"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479">"das löscht die Kopie auf diesem Gerät, also erreicht sie dein Journal nicht."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"diese Kopie konnte gerade nicht gelöscht werden."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"von diesem Gerät löschen?"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"Kopien, die noch auf diesem Gerät zurückgehalten werden. Elemente mit einer Löschen-Schaltfläche können gelöscht werden."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"muss nicht mehr in dein Journal; diese Kopie konnte nicht zum Löschen überprüft werden."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e73776974636865732e6c6162656c">"saved switches"</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"Audio"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"Glow"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374">"etwas unter ⁨%1$s⁩ hat diesem Gerät geantwortet – nicht das gekoppelte Journal. das könnte ein anderes Gerät mit dieser Adresse sein oder dein Journal nach einem Identitäts-Reset. stimmt die mark unter \"⁨%2$s⁩\" mit der überein, die dein Journal jetzt zeigt, kopple dieses Gerät erneut."</string>

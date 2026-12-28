@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Fallback line inside expanded technical details (SwitchesUnreadableBlock) and the saved switches card (PhoneTechnicalDetailsPane) on Android when no underlying read error detail is available.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "bc5b91805839e47e0b9f3e5c5c003fc3b4733487cfdc3bfcb26b4d837fdbed8f",
+  "risk": "routine",
+  "auto_merge": true
+}

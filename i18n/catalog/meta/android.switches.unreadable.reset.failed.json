@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Inline error message on Android if replacing the unreadable switches file fails to save.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "21d2221819bf7916741fc0f2dbf68b7cb0537862ee151a1f6ceabc1a847faac2",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -13,6 +13,7 @@ import app.solstone.observer.harness.HarnessPlStatus
 import app.solstone.observer.harness.PresentedConnection
 import app.solstone.observer.harness.SourceStatus
 import app.solstone.observer.harness.SourceWish
+import app.solstone.observer.harness.WishStoreState
 import app.solstone.observer.harness.journalRefusesThisDevice
 
 data class PhoneStatusSnapshot(
@@ -28,6 +29,7 @@ fun phoneStatusSnapshotOf(
     audioAwaitingCustody: Boolean,
     gaps: PhoneGapStatus = PhoneGapStatus(),
     unknownJournals: List<UnknownJournalSighting> = emptyList(),
+    unreadableSwitches: WishStoreState.Unreadable? = null,
 ): PhoneStatusSnapshot {
     val paired = backlog.plStatus != HarnessPlStatus.NotPaired
     val refused = backlog.plStatus.journalRefusesThisDevice()
@@ -72,6 +74,7 @@ fun phoneStatusSnapshotOf(
             syncingLingers = backlog.syncingLingers,
             networkPresent = backlog.networkPresent,
             journalAnswered = (backlog.plStatus as? HarnessPlStatus.PairedButUnreachable)?.journalAnswered == true,
+            unreadableSwitches = unreadableSwitches,
         ),
         waiting = waiting,
     )

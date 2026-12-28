@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Confirmation dialog title on Android before replacing an unreadable saved switches file.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 48,
+  "source_revision": "e367da361b4c63ee7694c3f47627752df7adab899215168070f5472162cd467d",
+  "risk": "routine",
+  "auto_merge": true
+}

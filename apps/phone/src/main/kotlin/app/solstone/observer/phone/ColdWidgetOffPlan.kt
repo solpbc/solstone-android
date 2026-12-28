@@ -16,22 +16,20 @@ import app.solstone.platform.fgs.effectiveCapturePlan
 data class AudioOffCommit(
     val outcome: WishSaveOutcome,
     val wishesNow: Map<String, SourceWish>,
+    val storeUnreadable: Boolean = false,
 )
 
+/**
+ * Resolves the map to persist when turning audio off from a cold process.
+ *
+ * Returns `null` when [store] is [WishStoreState.Unreadable]: an unreadable switch file must never
+ * be overwritten by a stale cold audio-off tap (which would wipe other saved switches).
+ */
 fun audioOffWishes(
     store: WishStoreState,
     registrationIds: List<String>,
-): Map<String, SourceWish> = when (store) {
-    is WishStoreState.Unreadable -> {
-        val map = LinkedHashMap<String, SourceWish>()
-        registrationIds.forEach { id ->
-            map[id] = if (id == "audio") SourceWish.Off else SourceWish.On
-        }
-        if ("audio" !in map) {
-            map["audio"] = SourceWish.Off
-        }
-        map
-    }
+): Map<String, SourceWish>? = when (store) {
+    is WishStoreState.Unreadable -> null
     is WishStoreState.Loaded -> {
         val map = LinkedHashMap(store.wishes)
         map["audio"] = SourceWish.Off
@@ -62,18 +60,29 @@ fun performAudioOff(
 ) {
     val (outcome, wishesNow) = if (commitThroughRegistry != null) {
         val commit = commitThroughRegistry()
+        if (commit.storeUnreadable) {
+            commitDesiredOff()
+            stop(true)
+            return
+        }
         commit.outcome to commit.wishesNow
     } else {
         val read = readStore()
         val resolved = audioOffWishes(read, registrationIds)
+        if (resolved == null) {
+            // Fail closed and non-destructive: stop any live session without overwriting disk.
+            commitDesiredOff()
+            stop(true)
+            return
+        }
         val saveOutcome = saveResolved(resolved)
         val now = if (saveOutcome is WishSaveOutcome.Committed) {
             resolved
         } else {
             when (read) {
                 is WishStoreState.Loaded -> read.wishes
-                is WishStoreState.Unreadable -> registrationIds.associateWith { SourceWish.On }
                 WishStoreState.Absent -> emptyMap()
+                is WishStoreState.Unreadable -> emptyMap()
             }
         }
         saveOutcome to now

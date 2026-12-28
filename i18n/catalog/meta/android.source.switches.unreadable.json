@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Android source tile sub-line and home-screen widget reason shown when the saved switches file cannot be read.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "32b92cd428a028f05c05a92268cb1a12cab6f3e40292c3820cbbbbc1e0dfb635",
+  "risk": "routine",
+  "auto_merge": true
+}

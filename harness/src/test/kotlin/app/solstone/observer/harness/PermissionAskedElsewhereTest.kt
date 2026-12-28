@@ -115,14 +115,14 @@ class PermissionAskedElsewhereTest {
     }
 
     @Test
-    fun aFileThatCannotBeReadSaysNotToAskAndLeavesWhatIsRunningAlone() {
+    fun aFileThatCannotBeReadSaysNotToAskAndFailsClosed() {
         val file = wishFile().apply { mkdir() }
         val launch = Launch(FileSourceWishStore(file), grantedPermissions())
         assertFalse(launch.registry.expressOffBeforeAsking(permissions))
         assertTrue(file.isDirectory, "nothing is written over it")
         asked.forEach {
-            assertEquals(SourceWish.On, launch.wish(it), it)
-            assertEquals(1, launch.starts(it), it)
+            assertEquals(SourceWish.Off, launch.wish(it), it)
+            assertEquals(0, launch.starts(it), it)
             assertEquals(0, launch.fakes.getValue(it).stopCalls, it)
         }
     }
@@ -168,17 +168,17 @@ class PermissionAskedElsewhereTest {
         }
     }
 
-    /** It ran only because the file couldn't be read. Once it reads and has no entry, it stops. */
+    /** While unreadable it stays off, and once the file reads with no entry the older grant stays off. */
     @Test
-    fun anOlderGrantStopsWhenAFileThatReadsAgainHasNoEntry() {
+    fun anOlderGrantStaysOffWhenAFileThatReadsAgainHasNoEntry() {
         val file = wishFile().apply { mkdir() }
         val launch = Launch(FileSourceWishStore(file), grantedPermissions(), askedElsewhere = { it == "audio" })
-        assertEquals(1, launch.starts("audio"))
+        assertEquals(0, launch.starts("audio"))
         assertTrue(file.delete())
         file.writeText("location\tOff\n")
         launch.registry.clearExpressedWish("camera")
         assertEquals(SourceWish.Off, launch.wish("audio"))
-        assertEquals(1, launch.fakes.getValue("audio").stopCalls)
+        assertEquals(0, launch.starts("audio"))
         assertTrue("audio\tOff\n" in file.readText())
     }
 
@@ -203,6 +203,6 @@ class PermissionAskedElsewhereTest {
 
     private class FailingStore : SourceWishStore {
         override fun read(): WishStoreState = WishStoreState.Absent
-        override fun saveAll(wishes: Map<String, SourceWish>): WishSaveOutcome = WishSaveOutcome.OriginalIntact
+        override fun saveAll(wishes: Map<String, SourceWish>): WishSaveOutcome = WishSaveOutcome.OriginalIntact()
     }
 }

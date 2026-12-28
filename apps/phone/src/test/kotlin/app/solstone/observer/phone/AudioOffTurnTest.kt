@@ -23,7 +23,7 @@ class AudioOffTurnTest {
         for (warm in listOf(false, true)) for (committed in listOf(false, true)) {
             val before = mapOf("audio" to SourceWish.On, "calendar" to SourceWish.On)
             val after = before + ("audio" to SourceWish.Off)
-            val outcome = if (committed) WishSaveOutcome.Committed else WishSaveOutcome.OriginalIntact
+            val outcome = if (committed) WishSaveOutcome.Committed else WishSaveOutcome.OriginalIntact()
             var globalStops = 0
             var observerStops = 0
             var stoppedSession: Boolean? = null
@@ -136,78 +136,34 @@ class AudioOffTurnTest {
     }
 
     @Test
-    fun coldUnreadableWithRemainingSourceNarrowsMask() {
-        var savedWishes: Map<String, SourceWish>? = null
-        var narrowedTypes: Set<CaptureForegroundType>? = null
-        var stoppedSession: Boolean? = null
-        var recordedStopped = false
-        var committedDesiredOff = false
-        var publishedNotice: ReasonCode? = null
-        var noticeCleared = false
-
-        performAudioOff(
-            registrationIds = listOf("audio", "location"),
-            readStore = { WishStoreState.Unreadable },
-            saveResolved = {
-                savedWishes = it
-                WishSaveOutcome.Committed
-            },
-            commitThroughRegistry = null,
-            microphoneGranted = true,
-            cameraGranted = false,
-            locationGranted = true,
-            declared = setOf(CaptureForegroundType.MICROPHONE, CaptureForegroundType.LOCATION),
-            serviceHeld = true,
-            narrowRunningMask = {
-                narrowedTypes = it
-                MaskNarrowResult.Applied
-            },
-            stop = { endSession -> stoppedSession = endSession },
-            recordOwnerStopped = {
-                recordedStopped = true
-                true
-            },
-            commitDesiredOff = {
-                committedDesiredOff = true
-                true
-            },
-            publishNotice = { publishedNotice = it },
-            clearNotice = { noticeCleared = true },
-        )
-
-        assertEquals(
-            mapOf("audio" to SourceWish.Off, "location" to SourceWish.On),
-            savedWishes,
-        )
-        assertEquals(setOf(CaptureForegroundType.LOCATION), narrowedTypes)
-        assertEquals(null, stoppedSession)
-        assertFalse(recordedStopped, "markers must not be recorded when session continues")
-        assertFalse(committedDesiredOff, "desired off must not be committed when session continues")
-        assertEquals(null, publishedNotice)
-        assertTrue(noticeCleared)
-    }
-
-    @Test
-    fun coldUnreadableWithRealFileStoreAndMarkers() {
-        val dir = Files.createTempDirectory("cold-audio-off-real-file").toFile()
+    fun coldUnreadableFailsClosedWithoutOverwritingDisk() {
+        val dir = Files.createTempDirectory("cold-audio-off-unreadable").toFile()
         val file = dir.resolve("source-wishes")
+        val originalDamaged = "corrupted line\n"
+        file.writeText(originalDamaged)
         val store = FileSourceWishStore(file)
 
+        assertEquals(null, audioOffWishes(WishStoreState.Unreadable(), listOf("audio", "location")))
+
+        var saveCalls = 0
+        var narrowCalls = 0
         var stoppedSession: Boolean? = null
         var recordedStopped = false
         var committedDesiredOff = false
-        var narrowCalls = 0
         var publishedNotice: ReasonCode? = null
         var noticeCleared = false
 
         performAudioOff(
             registrationIds = listOf("audio", "location", "camera"),
-            readStore = { WishStoreState.Unreadable },
-            saveResolved = { store.saveAll(it) },
+            readStore = { store.read() },
+            saveResolved = {
+                saveCalls += 1
+                store.saveAll(it)
+            },
             commitThroughRegistry = null,
             microphoneGranted = true,
-            cameraGranted = false,
-            locationGranted = false,
+            cameraGranted = true,
+            locationGranted = true,
             declared = setOf(
                 CaptureForegroundType.MICROPHONE,
                 CaptureForegroundType.LOCATION,
@@ -231,97 +187,67 @@ class AudioOffTurnTest {
             clearNotice = { noticeCleared = true },
         )
 
-        assertEquals("audio\tOff\nlocation\tOn\ncamera\tOn\n", file.readText())
+        assertEquals(0, saveCalls, "unreadable switch file must never be overwritten on cold audio-off")
+        assertEquals(originalDamaged, file.readText(), "disk bytes must remain untouched")
+        assertEquals(0, narrowCalls)
         assertEquals(true, stoppedSession)
-        assertTrue(recordedStopped)
         assertTrue(committedDesiredOff)
-        assertEquals(0, narrowCalls, "narrowRunningMask must not be called when ending session")
+        assertFalse(recordedStopped, "must not record owner stop when switches are unreadable")
+        assertEquals(null, publishedNotice, "must not mask unreadable switches with audio-off notice")
+        assertFalse(noticeCleared)
+    }
+
+    @Test
+    fun warmUnreadableCommitStopsWithoutPublishingAudioChoiceNotSaved() {
+        var saveCalls = 0
+        var narrowCalls = 0
+        var stoppedSession: Boolean? = null
+        var recordedStopped = false
+        var committedDesiredOff = false
+        var publishedNotice: ReasonCode? = null
+
+        performAudioOff(
+            registrationIds = listOf("audio", "location"),
+            readStore = { WishStoreState.Unreadable() },
+            saveResolved = {
+                saveCalls += 1
+                WishSaveOutcome.Committed
+            },
+            commitThroughRegistry = {
+                AudioOffCommit(
+                    outcome = WishSaveOutcome.OriginalIntact("parse error: 1 unreadable line"),
+                    wishesNow = mapOf("audio" to SourceWish.Off, "location" to SourceWish.Off),
+                    storeUnreadable = true,
+                )
+            },
+            microphoneGranted = true,
+            cameraGranted = false,
+            locationGranted = true,
+            declared = setOf(CaptureForegroundType.MICROPHONE, CaptureForegroundType.LOCATION),
+            serviceHeld = true,
+            narrowRunningMask = {
+                narrowCalls += 1
+                MaskNarrowResult.Applied
+            },
+            stop = { endSession -> stoppedSession = endSession },
+            recordOwnerStopped = {
+                recordedStopped = true
+                true
+            },
+            commitDesiredOff = {
+                committedDesiredOff = true
+                true
+            },
+            publishNotice = { publishedNotice = it },
+            clearNotice = {},
+        )
+
+        assertEquals(0, saveCalls)
+        assertEquals(0, narrowCalls)
+        assertEquals(true, stoppedSession)
+        assertTrue(committedDesiredOff)
+        assertFalse(recordedStopped)
         assertEquals(null, publishedNotice)
-        assertTrue(noticeCleared)
-    }
-
-    @Test
-    fun coldUnreadableLocationGrantedSaveOriginalIntact() {
-        var narrowCalls = 0
-        var stoppedSession: Boolean? = null
-        var recordedStopped = false
-        var committedDesiredOff = false
-        var publishedNotice: ReasonCode? = null
-
-        performAudioOff(
-            registrationIds = listOf("audio", "location"),
-            readStore = { WishStoreState.Unreadable },
-            saveResolved = { WishSaveOutcome.OriginalIntact },
-            commitThroughRegistry = null,
-            microphoneGranted = true,
-            cameraGranted = false,
-            locationGranted = true,
-            declared = setOf(CaptureForegroundType.MICROPHONE, CaptureForegroundType.LOCATION),
-            serviceHeld = true,
-            narrowRunningMask = {
-                narrowCalls += 1
-                MaskNarrowResult.Applied
-            },
-            stop = { endSession -> stoppedSession = endSession },
-            recordOwnerStopped = {
-                recordedStopped = true
-                true
-            },
-            commitDesiredOff = {
-                committedDesiredOff = true
-                true
-            },
-            publishNotice = { publishedNotice = it },
-            clearNotice = {},
-        )
-
-        assertEquals(0, narrowCalls, "narrowRunningMask must not be called when save fails")
-        assertTrue(recordedStopped)
-        assertTrue(committedDesiredOff)
-        assertEquals(true, stoppedSession)
-        assertEquals(ReasonCode.AUDIO_CHOICE_NOT_SAVED, publishedNotice)
-    }
-
-    @Test
-    fun coldUnreadableLocationGrantedSaveUncertain() {
-        var narrowCalls = 0
-        var stoppedSession: Boolean? = null
-        var recordedStopped = false
-        var committedDesiredOff = false
-        var publishedNotice: ReasonCode? = null
-
-        performAudioOff(
-            registrationIds = listOf("audio", "location"),
-            readStore = { WishStoreState.Unreadable },
-            saveResolved = { WishSaveOutcome.Uncertain },
-            commitThroughRegistry = null,
-            microphoneGranted = true,
-            cameraGranted = false,
-            locationGranted = true,
-            declared = setOf(CaptureForegroundType.MICROPHONE, CaptureForegroundType.LOCATION),
-            serviceHeld = true,
-            narrowRunningMask = {
-                narrowCalls += 1
-                MaskNarrowResult.Applied
-            },
-            stop = { endSession -> stoppedSession = endSession },
-            recordOwnerStopped = {
-                recordedStopped = true
-                true
-            },
-            commitDesiredOff = {
-                committedDesiredOff = true
-                true
-            },
-            publishNotice = { publishedNotice = it },
-            clearNotice = {},
-        )
-
-        assertEquals(0, narrowCalls, "narrowRunningMask must not be called when save is uncertain")
-        assertTrue(recordedStopped)
-        assertTrue(committedDesiredOff)
-        assertEquals(true, stoppedSession)
-        assertEquals(ReasonCode.AUDIO_CHOICE_NOT_SAVED, publishedNotice)
     }
 
     @Test
@@ -340,7 +266,7 @@ class AudioOffTurnTest {
             },
             commitThroughRegistry = {
                 AudioOffCommit(
-                    outcome = WishSaveOutcome.OriginalIntact,
+                    outcome = WishSaveOutcome.OriginalIntact(),
                     wishesNow = mapOf("audio" to SourceWish.On, "location" to SourceWish.On),
                 )
             },
@@ -411,7 +337,7 @@ class AudioOffTurnTest {
         performAudioOff(
             registrationIds = listOf("audio"),
             readStore = { WishStoreState.Loaded(mapOf("audio" to SourceWish.On)) },
-            saveResolved = { WishSaveOutcome.OriginalIntact },
+            saveResolved = { WishSaveOutcome.OriginalIntact() },
             commitThroughRegistry = null,
             microphoneGranted = true,
             cameraGranted = false,
@@ -462,7 +388,7 @@ class AudioOffTurnTest {
         performAudioOff(
             registrationIds = listOf("audio"),
             readStore = { WishStoreState.Loaded(mapOf("audio" to SourceWish.On)) },
-            saveResolved = { WishSaveOutcome.OriginalIntact },
+            saveResolved = { WishSaveOutcome.OriginalIntact() },
             commitThroughRegistry = null,
             microphoneGranted = true,
             cameraGranted = false,

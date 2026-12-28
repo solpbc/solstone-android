@@ -19,6 +19,30 @@ enum class CaptureForegroundType {
         }
 }
 
+/**
+ * Explicit wish-store read outcome for [ObserverForegroundService].
+ *
+ * Keeping [Unreadable] distinct from [Readable] with an empty set ensures unreadable switches
+ * block foreground starts without calling `onIntakeStartedWithoutObserver()` or misreporting
+ * `PERMISSION_REVOKED`.
+ */
+sealed interface CaptureWishRead {
+    data class Readable(val types: Set<CaptureForegroundType>) : CaptureWishRead
+    data object Unreadable : CaptureWishRead
+}
+
+enum class UnreadableStartForegroundMode {
+    SHORT_SERVICE,
+    UNTYPED,
+}
+
+/**
+ * Selects the brief foreground-entry mode needed to satisfy Android 8+ `startForegroundService`
+ * timeouts when refusing a start for unreadable switches, without claiming capture types.
+ */
+fun unreadableStartForegroundMode(sdkInt: Int): UnreadableStartForegroundMode =
+    if (sdkInt >= 34) UnreadableStartForegroundMode.SHORT_SERVICE else UnreadableStartForegroundMode.UNTYPED
+
 sealed interface MaskNarrowResult {
     data object Applied : MaskNarrowResult
     data object RequestFailed : MaskNarrowResult

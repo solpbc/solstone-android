@@ -1187,6 +1187,7 @@
   <string name="m616e64726f69642e736f757263652e7375626c696e652e617564696f">"마이크로 들어오는 소리"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e">"다니는 곳"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e73637265656e">"화면에 있는 것"</string>
+  <string name="m616e64726f69642e736f757263652e73776974636865732e756e7265616461626c65">"couldn't read saved switches"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e67">"받기"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573">"홈에서 타일을 빼도 소스는 꺼지지 않습니다. 실제로 보는 타일만 홈에 남길 뿐입니다."</string>
   <string name="m616e64726f69642e736f757263652e7475726e2e616761696e">"이 소스 다시 켜기"</string>
@@ -1241,15 +1242,26 @@
   <plurals name="m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e70696c6c">
     <item quantity="other">"⁨%1$s⁩건 검토할 준비가 됨"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e73776974636865732e756e7265616461626c652e70696c6c">"can't read switches"</string>
   <string name="m616e64726f69642e7374617475732e73796e63696e672e6a6f75726e616c">"내 저널에 동기화하는 중…"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"내 저널의 표식 확인을 기다리는 중"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"동기화 대기 중"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e64616d616765642e626f6479">"sources on this device are off because your saved switches file is damaged. choose start with switches off to replace it, then turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e696f2e626f6479">"sources on this device are off because your saved switches couldn't be read. choose try again, or start with switches off and turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6c656164">"couldn't read your saved switches"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6e6f2e64657461696c">"no error details available."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e7265736574">"start with switches off"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479">"this replaces the unreadable switches file and starts sources on this device off. what's in your journal stays there, and files on this device aren't deleted. unsent folder changes are cleared, and you can turn sources back on afterward."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e6661696c6564">"couldn't start with switches off right now."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e7469746c65">"start with switches off?"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e747279696e67">"trying…"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c657465">"삭제"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479">"이 기기에 있는 사본을 삭제하므로 내 저널에 전달되지 않습니다."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"지금은 이 사본을 삭제하지 못했습니다."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"이 기기에서 삭제하시겠습니까?"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"아직 이 기기에 보관 중인 사본입니다. 삭제 버튼이 있는 항목은 삭제할 수 있습니다."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"더 이상 내 저널로 보낼 필요가 없지만, 이 사본을 삭제해도 되는지 확인하지 못했습니다."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e73776974636865732e6c6162656c">"saved switches"</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"오디오"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374">"⁨%1$s⁩ 주소에서 무언가가 이 기기에 응답했지만, 이 기기와 페어링된 저널이 아닙니다. 지금 그 주소를 사용하는 다른 기기이거나, 신원이 초기화된 내 저널일 수 있습니다. \"⁨%2$s⁩\" 아래의 표식이 지금 내 저널에 표시되는 표식과 일치하면 이 기기를 다시 페어링하세요."</string>

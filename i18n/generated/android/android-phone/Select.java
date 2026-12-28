@@ -1079,6 +1079,7 @@ public final class Select {
             case "android.source.subline.audio": return "m616e64726f69642e736f757263652e7375626c696e652e617564696f";
             case "android.source.subline.location": return "m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e";
             case "android.source.subline.screen": return "m616e64726f69642e736f757263652e7375626c696e652e73637265656e";
+            case "android.source.switches.unreadable": return "m616e64726f69642e736f757263652e73776974636865732e756e7265616461626c65";
             case "android.source.taking": return "m616e64726f69642e736f757263652e74616b696e67";
             case "android.source.taking.tile.off.home.does": return "m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573";
             case "android.source.turn.again": return "m616e64726f69642e736f757263652e7475726e2e616761696e";
@@ -1122,15 +1123,26 @@ public final class Select {
                 }
             case "android.status.ready.to.review.lead": return "m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e6c656164";
             case "android.status.ready.to.review.pill": return "m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e70696c6c";
+            case "android.status.switches.unreadable.pill": return "m616e64726f69642e7374617475732e73776974636865732e756e7265616461626c652e70696c6c";
             case "android.status.syncing.journal": return "m616e64726f69642e7374617475732e73796e63696e672e6a6f75726e616c";
             case "android.status.waiting.confirm.journal.s.mark": return "m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b";
             case "android.status.waiting.sync": return "m616e64726f69642e7374617475732e77616974696e672e73796e63";
+            case "android.switches.unreadable.damaged.body": return "m616e64726f69642e73776974636865732e756e7265616461626c652e64616d616765642e626f6479";
+            case "android.switches.unreadable.io.body": return "m616e64726f69642e73776974636865732e756e7265616461626c652e696f2e626f6479";
+            case "android.switches.unreadable.lead": return "m616e64726f69642e73776974636865732e756e7265616461626c652e6c656164";
+            case "android.switches.unreadable.no.detail": return "m616e64726f69642e73776974636865732e756e7265616461626c652e6e6f2e64657461696c";
+            case "android.switches.unreadable.reset": return "m616e64726f69642e73776974636865732e756e7265616461626c652e7265736574";
+            case "android.switches.unreadable.reset.body": return "m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479";
+            case "android.switches.unreadable.reset.failed": return "m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e6661696c6564";
+            case "android.switches.unreadable.reset.title": return "m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e7469746c65";
+            case "android.switches.unreadable.trying": return "m616e64726f69642e73776974636865732e756e7265616461626c652e747279696e67";
             case "android.technical.held.delete": return "m616e64726f69642e746563686e6963616c2e68656c642e64656c657465";
             case "android.technical.held.delete.body": return "m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479";
             case "android.technical.held.remove.failed": return "m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564";
             case "android.technical.held.remove.title": return "m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65";
             case "android.technical.held.section.note": return "m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465";
             case "android.technical.held.unproven.note": return "m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465";
+            case "android.technical.switches.label": return "m616e64726f69642e746563686e6963616c2e73776974636865732e6c6162656c";
             case "android.tile.audio.label": return "m616e64726f69642e74696c652e617564696f2e6c6162656c";
             case "android.tile.glow.label": return "m616e64726f69642e74696c652e676c6f772e6c6162656c";
             case "android.unknownjournal.body.direct": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374";

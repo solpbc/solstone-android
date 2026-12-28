@@ -111,7 +111,16 @@ fun PhoneDeck(
     val readModel = (loadState as? LoadState.Loaded)?.value
     val paired = readModel?.observer?.paired == true
     val foldersState = LocalPhoneFolders.current.state
+    val obsidianState = LocalPhoneObsidian.current.state
+    val screenshotsState = LocalPhoneScreenshots.current.state
+    val calendarState = LocalPhoneCalendar.current.state
     val watchPage = LocalPhoneWatchSource.current
+    val configuredPassiveSourceIds = buildSet {
+        if (foldersState.folders.isNotEmpty()) add("folders")
+        if (obsidianState.configured) add("obsidian")
+        if (screenshotsState.confirmed || screenshotsState.accessGranted) add("screenshots")
+        if (calendarState.permissionGranted || calendarState.resume || calendarState.lastSuccessAt != null) add("calendar")
+    }
     // `home` on screen is what keeps the pin list fresh; the tiles client polls only then.
     val homeVisible by rememberUpdatedState(LocalPhoneTiles.current.onHomeVisible)
     // One `true` and one matching `false` per `home` on screen.
@@ -148,6 +157,7 @@ fun PhoneDeck(
             foldersEffectiveState = foldersEffective,
             watchPage = watchPage,
             localStart = localStart,
+            configuredPassiveSourceIds = configuredPassiveSourceIds,
         )
         Box(Modifier.fillMaxSize().padding(top = ShellMetrics.sectionSpacing)) {
             PhoneSourceGrid(

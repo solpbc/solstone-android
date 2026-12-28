@@ -67,9 +67,14 @@ internal fun partitionDeckSources(
     foldersEffectiveState: SourceState? = null,
     watchPage: WatchSourcePageModel? = null,
     localStart: Boolean = false,
+    configuredPassiveSourceIds: Set<String> = emptySet(),
 ): DeckPartition {
     fun effectiveStateOf(status: SourceStatus): SourceState =
-        if (status.sourceId == "folders" && status.reason != ReasonCode.STORAGE_FULL && foldersEffectiveState != null) {
+        if (
+            status.sourceId == "folders" &&
+            status.reason !in setOf(ReasonCode.STORAGE_FULL, ReasonCode.WISH_STORE_UNREADABLE) &&
+            foldersEffectiveState != null
+        ) {
             foldersEffectiveState
         } else {
             status.state
@@ -81,8 +86,20 @@ internal fun partitionDeckSources(
 
     for (status in sources) {
         val state = effectiveStateOf(status)
+        val unreadable = status.reason == ReasonCode.WISH_STORE_UNREADABLE
         val active = isActiveLocalState(state)
         if (active) totalActiveCount++
+
+        if (unreadable) {
+            // Core phone sources (including location, which has no separate config store) plus any
+            // locally configured passive sources stay on Home; unconfigured passive sources stay in
+            // `+ add more` (still honestly `needs attention` there) rather than flooding Home.
+            val showOnHome = status.sourceId in INTERACTIVE_SOURCE_IDS ||
+                status.sourceId == "location" ||
+                status.sourceId in configuredPassiveSourceIds
+            if (showOnHome) visibleOnHome += status
+            continue
+        }
 
         if (localStart && !active && status.sourceId == "camera") continue
         val isBackground = status.sourceId in BACKGROUND_FEEDER_SOURCE_IDS

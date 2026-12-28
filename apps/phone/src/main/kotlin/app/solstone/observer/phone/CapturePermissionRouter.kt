@@ -19,8 +19,6 @@ fun capturePermissionRoute(
         else -> CapturePermissionRoute.OpenAppSettings
     }
 
-fun permissionResultOpensSettings(): Boolean = false
-
 enum class PriorSourceWish { Unexpressed, Off, On }
 enum class DenialWishWrite { RemoveEntry, KeepOff, KeepOn }
 

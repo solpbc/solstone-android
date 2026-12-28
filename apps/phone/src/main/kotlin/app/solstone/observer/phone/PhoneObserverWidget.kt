@@ -117,10 +117,13 @@ class PhoneWidgetConfirmMarkAction : ActionCallback {
             awaitingMarkConfirmation = phoneAwaitingMarkConfirmation(context),
             promptedConfirmationThisProcess = PhoneShellActivity.promptedConfirmationThisProcess,
         )
+        val app = context.applicationContext as? PhoneApplication
         val intent = Intent(context, PhoneShellActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             if (route == MarkConfirmationRoute.CONFIRM) {
                 putExtra(PhoneShellActivity.EXTRA_OPEN_MARK, true)
+            } else if (app?.isWishStoreUnreadable() == true) {
+                putExtra(PhoneShellActivity.EXTRA_OPEN_STATUS, true)
             }
         }
         context.startActivity(intent)

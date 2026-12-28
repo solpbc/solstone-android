@@ -33,8 +33,6 @@ internal const val TRIGGER_SOURCE_SHORTCUT = "shortcut"
 internal const val TRIGGER_SOURCE_TILE = "tile"
 internal const val TRIGGER_SOURCE_WIDGET = "widget"
 
-internal const val SHORTCUT_ID_AUDIO_TOGGLE = "start_or_stop_audio"
-internal const val SHORTCUT_ID_OPEN_JOURNAL = "open_journal"
 internal const val SHORTCUT_ID_OPEN_GLOW = "open_glow"
 internal const val SHORTCUT_ID_TYPE_GLOW = "type_glow"
 
@@ -103,6 +101,7 @@ internal data class ExternalAudioState(
     val fgsLive: Boolean,
     val micHeld: Boolean,
     val audioWishOn: Boolean,
+    val switchesUnreadable: Boolean = false,
 )
 
 internal fun decideAudioToggle(
@@ -112,10 +111,12 @@ internal fun decideAudioToggle(
     audioWishOn: Boolean,
     micGranted: Boolean,
     isKeyguardLocked: Boolean,
+    switchesUnreadable: Boolean = false,
 ): AudioToggleAction = when {
     ageClosed -> AudioToggleAction.OPEN_SHELL
     fgsLive && (micHeld || audioWishOn) -> AudioToggleAction.STOP
     isKeyguardLocked -> AudioToggleAction.NO_OP
+    switchesUnreadable -> AudioToggleAction.OPEN_AUDIO_SOURCE
     !micGranted -> AudioToggleAction.OPEN_AUDIO_SOURCE
     else -> AudioToggleAction.START
 }

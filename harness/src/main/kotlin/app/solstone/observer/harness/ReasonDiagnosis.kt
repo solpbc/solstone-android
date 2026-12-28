@@ -44,6 +44,7 @@ fun reasonDiagnosis(reason: ReasonCode): String? = when (reason) {
     ReasonCode.LOCATION_SERVICES_OFF -> phoneText("android.source.location.services.off")
     ReasonCode.ENGINE_STOPPED -> phoneText("android.source.engine.stopped")
     ReasonCode.CAMERA_CAPTURE_FAILED -> phoneText("android.source.camera.capture.failed")
+    ReasonCode.WISH_STORE_UNREADABLE -> phoneText("android.source.switches.unreadable")
     ReasonCode.DESIRED_OFF,
     ReasonCode.NONE -> null
 }

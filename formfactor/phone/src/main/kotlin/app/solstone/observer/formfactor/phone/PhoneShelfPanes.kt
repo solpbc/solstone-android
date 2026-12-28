@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.solstone.observer.harness.HarnessPlStatus
+import app.solstone.observer.harness.WishStoreState
 import app.solstone.observer.harness.journalRefusesThisDevice
 import app.solstone.core.identity.JournalMarkPresentation
 
@@ -266,6 +267,7 @@ fun PhoneTechnicalDetailsPane(
     gapDetails: String = phoneText("android.gap.not.run"),
     heldSegments: List<HeldFailedSegmentUi>? = null,
     onRemoveHeldSegment: ((segmentId: String, onDone: (Boolean) -> Unit) -> Unit)? = null,
+    unreadableSwitches: WishStoreState.Unreadable? = null,
 ) {
     val localHeld = LocalPhoneHeldSegments.current
     val effectiveHeld = heldSegments ?: localHeld.items
@@ -390,6 +392,53 @@ fun PhoneTechnicalDetailsPane(
                                 Text(phoneText(HELD_DELETE_ACTION_KEY))
                             }
                         }
+                    }
+                }
+            }
+        }
+        if (unreadableSwitches != null) {
+            val recovery = LocalPhoneSwitchesRecovery.current
+            var switchesCopied by remember(unreadableSwitches.detail) { mutableStateOf(false) }
+            PaneSectionTitle(phoneText("android.technical.switches.label"))
+            PaneCard(Modifier.testTag("technicalSwitchesUnreadableCard")) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (unreadableSwitches.detail.isNotBlank()) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+                        ) {
+                            SelectionContainer {
+                                Text(
+                                    text = unreadableSwitches.detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.testTag("technicalSwitchesUnreadableDetail"),
+                                )
+                            }
+                        }
+                        if (recovery.onCopyDetail != null) {
+                            TextButton(
+                                onClick = { switchesCopied = recovery.onCopyDetail.invoke(unreadableSwitches.detail) },
+                                modifier = Modifier.testTag("technicalSwitchesUnreadableCopy"),
+                            ) {
+                                Text(
+                                    phoneText(
+                                        if (switchesCopied) "android.about.copied" else "android.about.copy",
+                                    ),
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = phoneText("android.switches.unreadable.no.detail"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = shellSecondaryInk,
+                            modifier = Modifier.testTag("technicalSwitchesUnreadableDetail"),
+                        )
                     }
                 }
             }

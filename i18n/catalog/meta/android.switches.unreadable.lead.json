@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Heading in the Android Status pane when the saved switches file on this device cannot be read.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "0d206c9e7d0160d9848f5f29f10c9e7e37672276373ff87d8be064372b34ec1f",
+  "risk": "routine",
+  "auto_merge": true
+}

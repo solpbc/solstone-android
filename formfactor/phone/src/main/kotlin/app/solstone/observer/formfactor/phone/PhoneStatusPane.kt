@@ -187,7 +187,19 @@ internal fun PhoneUnpairedStatusContent(
     onDismiss: () -> Unit = {},
 ) {
     val count = model.waitingCount
-    PaneLead(if (count != null && count > 0) waitingLabel(count) else phoneText("android.setup.local.device"))
+    val unreadable = model.unreadableSwitches
+    if (unreadable != null) {
+        SwitchesUnreadableBlock(
+            failure = unreadable,
+            showLeadHeading = true,
+        )
+        Spacer(Modifier.height(ShellMetrics.sectionSpacing))
+        if (count != null && count > 0) {
+            PaneLead(waitingLabel(count))
+        }
+    } else {
+        PaneLead(if (count != null && count > 0) waitingLabel(count) else phoneText("android.setup.local.device"))
+    }
     if (onCreateJournal != null) {
         Spacer(Modifier.height(ShellMetrics.sectionSpacing))
         androidx.compose.material3.Button(
@@ -240,7 +252,14 @@ internal fun PhonePairedStatusContent(
     onPairAgain: () -> Unit = {},
     onDismiss: () -> Unit = {},
 ) {
-    // Count, then what is waiting, then one row per source, then the journal facts.
+    // Unreadable switches first if present, then count/summary, waiting, intake rows, journal facts.
+    model.unreadableSwitches?.let { unreadable ->
+        SwitchesUnreadableBlock(
+            failure = unreadable,
+            showLeadHeading = true,
+        )
+        Spacer(Modifier.height(ShellMetrics.sectionSpacing))
+    }
     PhonePairedStatusSummary(model, onConfirmMark, onPairAgain)
     PhoneStatusWaitingRows(waiting, onOpenSource, onOpenImport, onDismiss)
     PhoneIntakeStatusRows(onOpenSource, onOpenImport)

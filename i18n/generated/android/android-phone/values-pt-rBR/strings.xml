@@ -1319,6 +1319,7 @@
   <string name="m616e64726f69642e736f757263652e7375626c696e652e617564696f">"som do seu microfone"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e">"por onde você vai"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e73637265656e">"o que está na sua tela"</string>
+  <string name="m616e64726f69642e736f757263652e73776974636865732e756e7265616461626c65">"couldn't read saved switches"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e67">"recebendo"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573">"tirar um tile do início não desativa a fonte. só deixa no início os que você realmente olha."</string>
   <string name="m616e64726f69642e736f757263652e7475726e2e616761696e">"ativar isto de novo"</string>
@@ -1389,15 +1390,26 @@
     <item quantity="many">"⁨%1$s⁩ de prontas para revisar"</item>
     <item quantity="other">"⁨%1$s⁩ prontas para revisar"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e73776974636865732e756e7265616461626c652e70696c6c">"can't read switches"</string>
   <string name="m616e64726f69642e7374617475732e73796e63696e672e6a6f75726e616c">"sincronizando com o seu diário…"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"aguardando você confirmar a marca do seu diário"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"aguardando sincronizar"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e64616d616765642e626f6479">"sources on this device are off because your saved switches file is damaged. choose start with switches off to replace it, then turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e696f2e626f6479">"sources on this device are off because your saved switches couldn't be read. choose try again, or start with switches off and turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6c656164">"couldn't read your saved switches"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6e6f2e64657461696c">"no error details available."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e7265736574">"start with switches off"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479">"this replaces the unreadable switches file and starts sources on this device off. what's in your journal stays there, and files on this device aren't deleted. unsent folder changes are cleared, and you can turn sources back on afterward."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e6661696c6564">"couldn't start with switches off right now."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e7469746c65">"start with switches off?"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e747279696e67">"trying…"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c657465">"excluir"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479">"isto exclui a cópia neste dispositivo, então ela não chega ao seu diário."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"não foi possível excluir esta cópia agora."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"excluir deste dispositivo?"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"cópias ainda retidas neste dispositivo. itens com um botão excluir podem ser excluídos."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"já não precisa ir para o seu diário; não foi possível verificar esta cópia para exclusão."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e73776974636865732e6c6162656c">"saved switches"</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"áudio"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374">"algo respondeu a este dispositivo em ⁨%1$s⁩, e não é o diário com o qual este dispositivo está pareado. pode ser outro dispositivo usando esse endereço agora, ou o seu diário, se a identidade dele foi redefinida. se a marca abaixo de \"⁨%2$s⁩\" corresponder à que o seu diário mostra agora, pareie este dispositivo de novo."</string>

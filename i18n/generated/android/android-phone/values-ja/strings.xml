@@ -1187,6 +1187,7 @@
   <string name="m616e64726f69642e736f757263652e7375626c696e652e617564696f">"マイクからの音"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e">"行った場所"</string>
   <string name="m616e64726f69642e736f757263652e7375626c696e652e73637265656e">"画面の内容"</string>
+  <string name="m616e64726f69642e736f757263652e73776974636865732e756e7265616461626c65">"couldn't read saved switches"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e67">"受け取り"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573">"ホームからタイルを外しても、ソースはオフになりません。実際に見るものだけをホームに残せます。"</string>
   <string name="m616e64726f69642e736f757263652e7475726e2e616761696e">"もう一度オンにする"</string>
@@ -1241,15 +1242,26 @@
   <plurals name="m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e70696c6c">
     <item quantity="other">"⁨%1$s⁩件を確認できます"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e73776974636865732e756e7265616461626c652e70696c6c">"can't read switches"</string>
   <string name="m616e64726f69642e7374617475732e73796e63696e672e6a6f75726e616c">"ジャーナルに同期しています…"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"ジャーナルのしるしの確認を待っています"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"同期待ち"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e64616d616765642e626f6479">"sources on this device are off because your saved switches file is damaged. choose start with switches off to replace it, then turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e696f2e626f6479">"sources on this device are off because your saved switches couldn't be read. choose try again, or start with switches off and turn back on what you want."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6c656164">"couldn't read your saved switches"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6e6f2e64657461696c">"no error details available."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e7265736574">"start with switches off"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479">"this replaces the unreadable switches file and starts sources on this device off. what's in your journal stays there, and files on this device aren't deleted. unsent folder changes are cleared, and you can turn sources back on afterward."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e6661696c6564">"couldn't start with switches off right now."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e7469746c65">"start with switches off?"</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e747279696e67">"trying…"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c657465">"削除"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479">"このデバイス上のコピーを削除するため、ジャーナルには届きません。"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"現在、このコピーを削除できません。"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"このデバイスから削除しますか？"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"このデバイスにまだ残っているコピーです。「削除」ボタンのある項目は削除できます。"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"もうジャーナルに送る必要はありません。このコピーは、削除してよいことを確認できませんでした。"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e73776974636865732e6c6162656c">"saved switches"</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"音声"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374">"⁨%1$s⁩で何かがこのデバイスに応答しましたが、このデバイスとペアリングされているジャーナルではありません。そのアドレスを現在使っている別のデバイスか、アイデンティティがリセットされた自分のジャーナルの可能性があります。「⁨%2$s⁩」の下のしるしが、ジャーナルに現在表示されているしるしと一致する場合は、このデバイスをもう一度ペアリングしてください。"</string>

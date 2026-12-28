@@ -104,7 +104,8 @@ internal fun PhoneDefaultDetailPane(
             is PhoneDefaultDetailStatus.Unpaired -> {
                 val imports = LocalPhoneImport.current.state
                 val hasImportWaiting = imports.rows.isNotEmpty() || imports.interrupted
-                if (status.hasWaiting || hasImportWaiting) {
+                val switchesUnreadable = status.snapshot?.status?.switchesUnreadable == true
+                if (status.hasWaiting || hasImportWaiting || switchesUnreadable) {
                     val model = status.snapshot?.status ?: PhoneStatusModel(
                         paired = false,
                         online = false,

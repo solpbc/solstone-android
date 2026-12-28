@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Section heading in Android technical details showing the read error for the saved switches file.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "7cde881195a44342f3ca417c9a7eebdf42860c3f32a8d21b11ffaa7b486bb63d",
+  "risk": "routine",
+  "auto_merge": true
+}

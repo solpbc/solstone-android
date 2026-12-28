@@ -63,6 +63,9 @@ fun presentAudioOffNotice(
     notice: ReasonCode,
 ): SourcesReadModel? {
     if (model == null || notice == ReasonCode.NONE) return model
+    if (model.unreadableSwitches != null || model.observer.reason == ReasonCode.WISH_STORE_UNREADABLE) {
+        return model
+    }
     val updatedObserver = model.observer.copy(
         state = SourceState.NEEDS_ATTENTION,
         reason = notice,
@@ -84,7 +87,7 @@ fun presentAudioOffNotice(
             source
         }
     }
-    return SourcesReadModel(
+    return model.copy(
         observer = updatedObserver,
         sources = updatedSources,
     )
@@ -106,9 +109,15 @@ fun renderPhoneObserverWidget(
     micHeld: Boolean = false,
 ): PhoneObserverWidgetModel {
     val audio = readModel?.sources?.singleOrNull { it.sourceId == "audio" }
+    val switchesUnreadable = statusModel.switchesUnreadable ||
+        readModel?.unreadableSwitches != null ||
+        readModel?.observer?.reason == ReasonCode.WISH_STORE_UNREADABLE ||
+        audio?.reason == ReasonCode.WISH_STORE_UNREADABLE
     val audioWish = audio?.wish
-    val observer = when (startOutcome) {
-        PhoneWidgetStartOutcome.None -> when {
+    val observer = when {
+        switchesUnreadable -> ObserverStatus(SourceState.NEEDS_ATTENTION, ReasonCode.WISH_STORE_UNREADABLE)
+        startOutcome is PhoneWidgetStartOutcome.Refused -> ObserverStatus(SourceState.OFF, startOutcome.reason)
+        else -> when {
             // ⚠ Ordered before the wish check: an unexpressed source resolves its wish to `Off`, so
             // keying on the wish alone would render it as an owner's choice to be off.
             audio?.wishExpressed == false ->
@@ -116,24 +125,22 @@ fun renderPhoneObserverWidget(
             audioWish == SourceWish.Off -> ObserverStatus(SourceState.OFF, ReasonCode.NONE)
             else -> readModel?.observer ?: ObserverStatus(SourceState.OFF, ReasonCode.NONE)
         }
-        is PhoneWidgetStartOutcome.Refused -> ObserverStatus(SourceState.OFF, startOutcome.reason)
     }
     val audioState = audio?.state ?: SourceState.OFF
-    val presentation = if (notice != ReasonCode.NONE) {
-        ObserverStatus(SourceState.NEEDS_ATTENTION, notice)
-    } else {
-        when {
-            observer.state == SourceState.NEEDS_ATTENTION -> observer
-            audioState != SourceState.ON -> ObserverStatus(audioState, audio?.reason ?: ReasonCode.NONE)
-            else -> observer
-        }
+    val presentation = when {
+        switchesUnreadable -> ObserverStatus(SourceState.NEEDS_ATTENTION, ReasonCode.WISH_STORE_UNREADABLE)
+        notice != ReasonCode.NONE -> ObserverStatus(SourceState.NEEDS_ATTENTION, notice)
+        startOutcome is PhoneWidgetStartOutcome.Refused -> observer
+        observer.state == SourceState.NEEDS_ATTENTION -> observer
+        audioState != SourceState.ON -> ObserverStatus(audioState, audio?.reason ?: ReasonCode.NONE)
+        else -> observer
     }
-    val audioWishOn = if (readModel == null && (notice == ReasonCode.AUDIO_CHOICE_NOT_SAVED || notice == ReasonCode.AUDIO_CHOICE_NOT_SAVED_STOP_NOT_DURABLE)) {
-        true
-    } else {
-        audioWish == SourceWish.On
+    val audioWishOn = when {
+        switchesUnreadable -> false
+        readModel == null && (notice == ReasonCode.AUDIO_CHOICE_NOT_SAVED || notice == ReasonCode.AUDIO_CHOICE_NOT_SAVED_STOP_NOT_DURABLE) -> true
+        else -> audioWish == SourceWish.On
     }
-    val audioChecked = if (notice != ReasonCode.NONE) {
+    val audioChecked = if (switchesUnreadable || notice != ReasonCode.NONE) {
         false
     } else {
         observer.state == SourceState.ON && audioState == SourceState.ON
@@ -148,7 +155,7 @@ fun renderPhoneObserverWidget(
     // Unreadable and Absent: we could not read the sources, which is not the same as reading them
     // and finding nothing wrong. ⛔ Rendering "fine" over an unknown is the confident wrongness the
     // honest-state rules exist to prevent.
-    val needsAttention = if (notice != ReasonCode.NONE) {
+    val needsAttention = if (switchesUnreadable || notice != ReasonCode.NONE) {
         true
     } else {
         readModel == null ||
@@ -158,8 +165,13 @@ fun renderPhoneObserverWidget(
             presentation.reason !in setOf(ReasonCode.NONE, ReasonCode.MICROPHONE_SILENCED)
     }
     val diagnosis = reasonDiagnosis(presentation.reason)
-    // Home-screen audio observer widgets are isolated from import review/attention pill changes.
-    val widgetStatus = statusModel.copy(importReviewCount = 0, importsNeedAttention = false)
+    // Home-screen audio observer widgets are isolated from import review/attention pill changes,
+    // and strip `unreadableSwitches` from the sync line so line 3 does not repeat the line-2 fault.
+    val widgetStatus = statusModel.copy(
+        importReviewCount = 0,
+        importsNeedAttention = false,
+        unreadableSwitches = null,
+    )
     val syncText = if (keptCurrent) statusPillText(widgetStatus) else linkFreeStatusLine(widgetStatus)
     val custody = audioCustodyLines(statusModel)
     val remainingCustody = custody.filter { it != syncText }
@@ -167,7 +179,11 @@ fun renderPhoneObserverWidget(
     return PhoneObserverWidgetModel(
         audioChecked = audioChecked,
         audioWishOn = audioWishOn,
-        stateWord = if (readModel == null && notice == ReasonCode.NONE) STATUS_UNAVAILABLE else sourceStateCopy(presentation.state),
+        stateWord = if (readModel == null && !switchesUnreadable && notice == ReasonCode.NONE && startOutcome !is PhoneWidgetStartOutcome.Refused) {
+            STATUS_UNAVAILABLE
+        } else {
+            sourceStateCopy(presentation.state)
+        },
         needsAttention = needsAttention,
         reason = presentation.reason,
         awaitingMarkConfirmation = statusModel.awaitingMarkConfirmation,

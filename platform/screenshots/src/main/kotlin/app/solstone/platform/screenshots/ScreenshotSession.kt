@@ -302,6 +302,18 @@ class ScreenshotSession internal constructor(
     fun onOwnerStopRequested() = checks.submit { notePause(stopped = true); refresh() }
     fun onPauseChanged() = checks.submit { notePause(pausedNow()); refresh() }
 
+    /** Reconciles saved book state and scheduling right after `source-wishes` recovers or resets. */
+    fun onSwitchesReadable() = checks.submit {
+        settleWhatIsOwed()
+        if (book.confirmed && wishOn()) {
+            checks.scheduleBackground(backgroundCheckWanted(book, wishOn = true))
+            checks.reschedule()
+        } else if (!owesSave()) {
+            checks.stopScheduling()
+        }
+        refresh()
+    }
+
     /** The owner's own pause of this source. A screenshot taken while it holds never comes in. */
     fun pause() = submitHold {
         if (!canChangeBook() || !book.confirmed) return@submitHold

@@ -3,49 +3,54 @@
 
 package app.solstone.observer.phone
 
-import app.solstone.core.i18n.phoneText
-
-import android.app.Notification
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
-import java.util.concurrent.CopyOnWriteArraySet
+import android.os.SystemClock
 import app.solstone.core.diagnostics.DiagEvent
-import app.solstone.core.sources.CALENDAR_STREAM
-import app.solstone.core.sources.SOURCES_WITHOUT_OBSERVER
 import app.solstone.core.model.ReasonCode
-import app.solstone.core.model.SourceState
+import app.solstone.core.sources.CALENDAR_STREAM
 import app.solstone.core.spool.GapNoticeStore
-import app.solstone.core.spool.ownerMaterialExists
 import app.solstone.core.spool.formatGapTechnicalDetails
+import app.solstone.core.spool.ownerMaterialExists
 import app.solstone.observer.formfactor.phone.PhoneGapStatus
-import app.solstone.observer.formfactor.phone.PhoneStatusModel
-import app.solstone.observer.formfactor.phone.withAdmission
-import app.solstone.observer.harness.ObserverStatus
-import app.solstone.observer.harness.SourcesReadModel
-import app.solstone.platform.identity.file.CommitMarkerStatus
-import app.solstone.platform.identity.file.PairingCommitMarker
-import java.io.File
-import java.time.ZoneId
-import app.solstone.observer.formfactor.phone.PhoneWidgetStartOutcome
+import app.solstone.observer.formfactor.phone.PhoneIntakeNotificationModel
 import app.solstone.observer.formfactor.phone.PhoneObserverWidgetModel
-import app.solstone.observer.formfactor.phone.phoneStatusSnapshotOf
-import app.solstone.observer.formfactor.phone.presentAudioOffNotice
-import app.solstone.observer.formfactor.phone.renderPhoneObserverWidget
+import app.solstone.observer.formfactor.phone.PhoneStatusModel
+import app.solstone.observer.formfactor.phone.derivePhoneIntakeNotification
+import app.solstone.observer.formfactor.phone.withAdmission
+import app.solstone.observer.harness.FileSourceWishStore
 import app.solstone.observer.harness.HarnessBacklogStatus
-import app.solstone.observer.harness.SourceWish
+import app.solstone.observer.harness.SharedPreferencesDesiredObservingStore
 import app.solstone.observer.harness.SourceToggleResult
-import app.solstone.observer.harness.WishSaveOutcome
-import app.solstone.observer.scaffold.ForegroundSourceActivation
+import app.solstone.observer.harness.SourceWish
+import app.solstone.observer.harness.SourcesReadModel
+import app.solstone.observer.harness.WishStoreState
 import app.solstone.observer.scaffold.ObserverAppContainer
 import app.solstone.observer.scaffold.ObserverApplication
 import app.solstone.observer.scaffold.ObserverRuntimeContainer
-import app.solstone.observer.scaffold.captureSourceIdentities
-import app.solstone.platform.fgs.CaptureForegroundType
+import app.solstone.platform.calendar.CalendarRuntimes
+import app.solstone.platform.calendar.CalendarSession
+import app.solstone.platform.fgs.ObserverForegroundService
+import app.solstone.platform.fgs.ObserverNotification
+import app.solstone.platform.identity.file.CommitMarkerStatus
+import app.solstone.platform.identity.file.PairingCommitMarker
+import app.solstone.platform.tilehost.SolstoneTileHost
+import app.solstone.platform.tilehost.TileProcessSupport
+import app.solstone.platform.work.DialDiagnostics
 import app.solstone.platform.work.KeyedJournal
+import app.solstone.platform.work.SyncScheduler
+import app.solstone.platform.work.SyncWorker
 import app.solstone.platform.work.authorizedPairing
+import app.solstone.platform.work.installPushRegistration
+import app.solstone.platform.work.observeAuthorizedPairing
 import app.solstone.platform.work.openAuthorizedClient
+import app.solstone.platform.work.segmentDestination
+import app.solstone.platform.work.syncStores
+import java.io.File
+import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,41 +60,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import android.os.SystemClock
-import java.util.concurrent.atomic.AtomicLong
-import app.solstone.platform.fgs.captureForegroundTypeForSourceId
-import app.solstone.platform.fgs.effectiveCapturePlan
-import app.solstone.platform.fgs.ObserverForegroundService
-import app.solstone.platform.fgs.ObserverForegroundService.ObserverIntakeStartHandler
-import app.solstone.platform.fgs.ObserverForegroundService.ObserverWidgetStartHandler
-import app.solstone.platform.fgs.ObserverNotification
-import app.solstone.platform.fgs.ObserverNotificationDecorator
-import app.solstone.platform.fgs.shouldOfferStartAction
-import app.solstone.platform.work.DialDiagnostics
-import app.solstone.platform.work.SyncWorker
-
-import app.solstone.observer.formfactor.phone.EXTRA_PHONE_ROUTE
-import app.solstone.observer.formfactor.phone.PhoneIntakeNotificationModel
-import app.solstone.observer.formfactor.phone.PhoneRoute
-import app.solstone.observer.formfactor.phone.derivePhoneIntakeNotification
-import app.solstone.observer.formfactor.phone.derivePhoneIntakeNotificationCatching
-import app.solstone.observer.formfactor.phone.encodePhoneRoute
-
-import app.solstone.platform.calendar.CalendarRuntimes
-import app.solstone.platform.calendar.CalendarSession
-import app.solstone.platform.tilehost.SolstoneTileHost
-import app.solstone.platform.tilehost.TileProcessSupport
-import app.solstone.platform.work.SyncScheduler
-import app.solstone.platform.work.installPushRegistration
-import app.solstone.platform.work.observeAuthorizedPairing
-import app.solstone.platform.work.segmentDestination
-import app.solstone.platform.work.syncStores
-
-import android.content.pm.PackageManager
-import app.solstone.platform.fgs.AndroidPermissionStatusReader
-import app.solstone.observer.harness.FileSourceWishStore
-import app.solstone.observer.harness.WishStoreState
-import app.solstone.observer.harness.SharedPreferencesDesiredObservingStore
 
 // Access belongs to the app, even while a source is off or its UI has not loaded.
 internal fun Context.mayReleaseTree(treeUri: String): Boolean =
@@ -174,25 +144,15 @@ class PhoneApplication : ObserverApplication(
         return app.solstone.platform.folders.FoldersRuntimes.current
     }
 
-    private lateinit var widgetCoordinator: PhoneWidgetCoordinator
-    private lateinit var widgetStartOutcomes: PhoneWidgetStartOutcomeStore
-    private lateinit var audioOffNotices: PhoneAudioOffNoticeStore
-    @Volatile private var cachedWidgetModel = emptyWidgetModel()
-    @Volatile private var cachedIntakeModel = derivePhoneIntakeNotification(
-        snapshot = null,
-        fgsLive = false,
-        desiredOn = false,
-    )
-    @Volatile private var inactiveNotificationRequested = false
-    @Volatile private var suppressInactiveReplacement = false
+    internal lateinit var intake: PhoneIntakeController
+        private set
+    @Volatile private var earlyIntakeModel: PhoneIntakeNotificationModel =
+        derivePhoneIntakeNotification(snapshot = null, fgsLive = false, desiredOn = false)
     @Volatile internal var sourceReadOverride: ((ObserverRuntimeContainer?) -> SourcesReadModel?)? = null
 
     private val nextPendingGlowId = AtomicLong(0L)
     private val pendingShortcutGlowState = MutableStateFlow<PendingShortcutGlow?>(null)
     internal val pendingShortcutGlow: StateFlow<PendingShortcutGlow?> = pendingShortcutGlowState.asStateFlow()
-
-    @Volatile private var pendingExternalAudioStartSource: String? = null
-    @Volatile private var pendingExternalAudioStartAtMs: Long = 0L
 
     internal fun armPendingShortcutGlow(typing: Boolean): PendingShortcutGlow {
         val armed = PendingShortcutGlow(
@@ -213,31 +173,19 @@ class PhoneApplication : ObserverApplication(
         pendingShortcutGlowState.update { current -> clearPendingGlow(current, matchingId) }
     }
 
-    internal fun noteExternalAudioStart(source: String) {
-        pendingExternalAudioStartAtMs = SystemClock.elapsedRealtime()
-        pendingExternalAudioStartSource = source
-    }
+    internal fun noteExternalAudioStart(source: String) = intake.noteExternalAudioStart(source)
 
-    private fun takeExternalAudioStartSource(): String {
-        val source = pendingExternalAudioStartSource
-        val atMs = pendingExternalAudioStartAtMs
-        pendingExternalAudioStartSource = null
-        return resolveExternalAudioTriggerSource(source, atMs, SystemClock.elapsedRealtime())
-    }
-
-    internal fun audioStateForExternal(): ExternalAudioState {
-        return ExternalAudioState(
-            fgsLive = ObserverForegroundService.heldCaptureForegroundTypes != null,
-            micHeld = audioMicHeld(),
-            audioWishOn = widgetModel().audioWishOn,
-        )
-    }
+    internal fun audioStateForExternal(): ExternalAudioState = intake.audioStateForExternal()
 
     internal fun hasStoredWidgetStartRefusal(): Boolean =
-        ::widgetStartOutcomes.isInitialized && widgetStartOutcomes.read() is PhoneWidgetStartOutcome.Refused
+        ::intake.isInitialized && intake.hasStoredWidgetStartRefusal()
 
     internal fun hasAudioOffNotice(): Boolean =
-        ::audioOffNotices.isInitialized && audioOffNotices.read() != ReasonCode.NONE
+        ::intake.isInitialized && intake.hasAudioOffNotice()
+
+    internal fun isWishStoreUnreadable(): Boolean =
+        if (::intake.isInitialized) intake.isWishStoreUnreadable()
+        else FileSourceWishStore(filesDir.resolve("source-wishes")).read() is WishStoreState.Unreadable
 
     /**
      * Whether glow may ask for [permissions], or send the owner to system settings for them.
@@ -261,6 +209,11 @@ class PhoneApplication : ObserverApplication(
     }
 
     internal fun onAgeGateClosed() {
+        if (::intake.isInitialized) {
+            intake.onAgeGateClosed()
+        } else {
+            SharedPreferencesDesiredObservingStore(this).commitDesiredOff()
+        }
         clearPendingShortcutGlow()
         PhoneShortcuts.refresh(this)
         notifyTileStateChanged(immediate = true)
@@ -318,12 +271,12 @@ class PhoneApplication : ObserverApplication(
         JournalPushPoster(this).renameChannelIfPresent()
         ImportUploadNotification.renameChannelIfPresent(this)
         ExportDownloadNotification.renameChannelIfPresent(this)
-        ObserverNotification.stopAction?.let { action ->
-            ObserverNotification.stopAction = Notification.Action.Builder(0, ObserverNotification.TEXT_STOP, action.actionIntent).build()
+        if (::intake.isInitialized) {
+            intake.refreshStopActionLabel()
+            // The widget fits its lines to the text scale and bold-text setting, so a change to either
+            // re-fits it; the host would otherwise redraw the old line set at the new size.
+            intake.refreshWidgetAndUpdate()
         }
-        // The widget fits its lines to the text scale and bold-text setting, so a change to either
-        // re-fits it; the host would otherwise redraw the old line set at the new size.
-        if (::widgetCoordinator.isInitialized) refreshWidgetAndUpdate()
         if (runtime.containerIfInitialized != null) sourcesCatalog.refresh(force = false)
         PhoneShortcuts.refresh(this)
         notifyTileStateChanged()
@@ -339,9 +292,8 @@ class PhoneApplication : ObserverApplication(
             AgeSignalGate.install(this)
         }
         app.solstone.observer.formfactor.shared.AndroidPhoneText(this).install()
-        // Field initializers run before attachment; resolve their display placeholders again.
-        cachedWidgetModel = emptyWidgetModel()
-        cachedIntakeModel = derivePhoneIntakeNotification(snapshot = null, fgsLive = false, desiredOn = false)
+        earlyIntakeModel = derivePhoneIntakeNotification(snapshot = null, fgsLive = false, desiredOn = false)
+        if (::intake.isInitialized) intake.resetCachedModelsForLocale()
     }
 
     override fun onCreate() {
@@ -395,115 +347,15 @@ class PhoneApplication : ObserverApplication(
         }
         ImportUploadNotification.renameChannelIfPresent(this)
         ExportDownloadNotification.renameChannelIfPresent(this)
-        ObserverForegroundService.captureWishTypes = {
-            val store = FileSourceWishStore(filesDir.resolve("source-wishes"))
-            val base = when (val read = store.read()) {
-                is WishStoreState.Unreadable -> null
-                WishStoreState.Absent -> emptySet()
-                is WishStoreState.Loaded -> {
-                    val wishes = read.wishes
-                    val set = linkedSetOf<CaptureForegroundType>()
-                    if (wishes["audio"] == SourceWish.On) set.add(CaptureForegroundType.MICROPHONE)
-                    if (wishes["location"] == SourceWish.On) set.add(CaptureForegroundType.LOCATION)
-                    if (wishes["camera"] == SourceWish.On) set.add(CaptureForegroundType.CAMERA)
-                    set
-                }
-            }
-            if (ObserverForegroundService.isSessionPromotable()) {
-                if (base != null) base + CaptureForegroundType.MEDIA_PROJECTION else null
-            } else {
-                base
-            }
-        }
-        audioOffNotices = PhoneAudioOffNoticeStore(applicationContext)
-        widgetStartOutcomes = PhoneWidgetStartOutcomeStore(applicationContext)
-        widgetCoordinator = PhoneWidgetCoordinator(applicationContext)
-        runtime.onContainerInitialized(::onContainerInitialized)
-        ObserverNotification.decorator = ObserverNotificationDecorator(::decorateObserverNotification)
-        ObserverNotification.startAction = startCaptureAction(applicationContext, isRunning = false, hasEnabledSources = false)
-        val stopPendingIntent = PendingIntent.getBroadcast(
-            applicationContext,
-            STOP_CAPTURE_REQUEST_CODE,
-            Intent(applicationContext, PhoneObserverStopReceiver::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        intake = PhoneIntakeController(
+            app = this,
+            applyWidgetPairing = ::widgetPairing,
+            readStoredRefusal = ::storedRefusal,
+            onStatusBacklogRead = ::onIntakeStatusBacklogRead,
+            onNotifyTiles = ::notifyTileStateChanged,
         )
-        @Suppress("DEPRECATION")
-        ObserverNotification.stopAction = Notification.Action.Builder(0, ObserverNotification.TEXT_STOP, stopPendingIntent).build()
-        ObserverForegroundService.onForegroundChanged = { live ->
-            // Running, so no longer refused. Kept, it would come back after a restart as a fault on whatever is on by then.
-            if (live) widgetStartOutcomes.clear()
-            if (!live && suppressInactiveReplacement) {
-                suppressInactiveReplacement = false
-                inactiveNotificationRequested = false
-            } else {
-                inactiveNotificationRequested = !live
-            }
-            refreshWidgetAndUpdate()
-        }
-        ObserverForegroundService.intakeStartHandler = object : ObserverIntakeStartHandler {
-            /** The notification's start is the owner asking, as any switch is, so it clears the stop. */
-            private fun ownerAskedToStart() {
-                PhoneDiagLog.appendRaw("kind=intake action=start from=notification")
-                OwnerStoppedStore(this@PhoneApplication).clear()
-                audioOffNotices.clear()
-            }
-
-            override fun onIntakeStartedWithoutObserver() {
-                ownerAskedToStart()
-                // Before the next line, which reads the last refusal back.
-                widgetStartOutcomes.clear()
-                // The notification outlives the process, and the sources that go on by themselves start with this.
-                runtime.container()
-                refreshWidgetAndUpdate()
-            }
-
-            override fun onIntakeStarted() {
-                ownerAskedToStart()
-                val readiness = runtime.container().controller.startWhenAlreadyForeground()
-                if (!readiness.allowed) return onIntakeStartRefused(readiness.blockers.first())
-                widgetStartOutcomes.clear()
-                refreshWidgetAndUpdate()
-            }
-
-            override fun onIntakeStartRefused(reason: ReasonCode) {
-                PhoneDiagLog.appendRaw("kind=intake action=start_refused reason=${reason.name} from=notification")
-                runtime.container().controller.recordStartRefusal()
-                widgetStartOutcomes.recordRefusal(reason)
-                refreshWidgetAndUpdate()
-            }
-        }
-        ObserverForegroundService.widgetStartHandler = object : ObserverWidgetStartHandler {
-            override fun onForegroundServiceStarted(sourceId: String) {
-                // ⚠ Turning a source on from the home-screen widget is the owner asking, exactly
-                // like the in-app toggle — so it clears the stop, or resume would refuse to bring
-                // the service back and the widget would look broken. ⛔ And it is the same event
-                // for the event log: a toggle that only the shell records leaves the widget's own
-                // switches invisible to an owner reading back what happened.
-                val triggerSource = takeExternalAudioStartSource()
-                PhoneDiagLog.appendRaw("kind=source id=$sourceId wish=on from=$triggerSource")
-                OwnerStoppedStore(this@PhoneApplication).clear()
-                when (val activation = runtime.container().activateSourceWhenAlreadyForeground(sourceId)) {
-                    is ForegroundSourceActivation.Actuated -> if (activation.result == SourceToggleResult.Applied) {
-                        widgetStartOutcomes.clear()
-                        if (sourceId == PHONE_WIDGET_AUDIO_SOURCE_ID) {
-                            audioOffNotices.clear()
-                        }
-                    }
-                    is ForegroundSourceActivation.StartRefused -> {
-                        runtime.containerIfInitialized?.controller?.recordStartRefusal()
-                        widgetStartOutcomes.recordRefusal(activation.reason)
-                    }
-                }
-                refreshWidgetAndUpdate()
-            }
-
-            override fun onForegroundServiceStartRefused(sourceId: String, reason: ReasonCode) {
-                takeExternalAudioStartSource()
-                runtime.containerIfInitialized?.controller?.recordStartRefusal()
-                widgetStartOutcomes.recordRefusal(reason)
-                refreshWidgetAndUpdate()
-            }
-        }
+        intake.installServiceHooks()
+        runtime.onContainerInitialized(::onContainerInitialized)
     }
 
     private fun widgetPairing(status: PhoneStatusModel): PhoneStatusModel {
@@ -515,29 +367,7 @@ class PhoneApplication : ObserverApplication(
         return status.withAdmission(active = online, pairedOffline = saved)
     }
 
-    internal fun widgetModel(): PhoneObserverWidgetModel {
-        if (runtime.containerIfInitialized != null) return cachedWidgetModel
-        val now = System.currentTimeMillis()
-        val zone = ZoneId.systemDefault()
-        val status = coldPhoneStatus(filesDir, cacheDir, now, zone).copy(
-            awaitingMarkConfirmation = runCatching { phoneAwaitingMarkConfirmation(this) }.getOrDefault(false),
-            refused = runCatching { storedRefusal() }.getOrDefault(false),
-        )
-        return renderPhoneObserverWidget(
-            readModel = SourcesReadModel(
-                observer = ObserverStatus(SourceState.OFF, ReasonCode.NONE),
-                sources = emptyList(),
-            ),
-            statusModel = widgetPairing(status),
-            startOutcome = PhoneWidgetStartOutcome.None,
-            notice = audioOffNotices.read(),
-            keptCurrent = ObserverForegroundService.heldCaptureForegroundTypes != null,
-            micHeld = audioMicHeld(),
-        )
-    }
-
-    private fun audioMicHeld(): Boolean =
-        ObserverForegroundService.heldCaptureForegroundTypes?.contains(CaptureForegroundType.MICROPHONE) == true
+    internal fun widgetModel(): PhoneObserverWidgetModel = intake.widgetModel()
 
     private fun storedRefusal(): Boolean {
         val stores = syncStores(applicationContext)
@@ -545,212 +375,36 @@ class PhoneApplication : ObserverApplication(
         return stores.pairingRefusalStore?.refusedFor(pairing) == true
     }
 
-    internal fun intakeModel(): PhoneIntakeNotificationModel = cachedIntakeModel
+    internal fun intakeModel(): PhoneIntakeNotificationModel =
+        if (::intake.isInitialized) intake.cachedIntakeModel else earlyIntakeModel
 
-    internal fun turnAudioOffFromWidget() {
-        turnAudioOffFromExternal(TRIGGER_SOURCE_WIDGET)
-    }
+    internal fun turnAudioOffFromWidget() = intake.turnAudioOffFromWidget()
 
-    internal fun turnAudioOffFromExternal(source: String) {
-        val safeSource = when (source) {
-            TRIGGER_SOURCE_SHORTCUT, TRIGGER_SOURCE_TILE, TRIGGER_SOURCE_WIDGET -> source
-            else -> TRIGGER_SOURCE_WIDGET
-        }
-        PhoneDiagLog.appendRaw("kind=source id=$PHONE_WIDGET_AUDIO_SOURCE_ID wish=off from=$safeSource")
-        performAudioOffInternal()
-        refreshWidgetAndUpdate()
-    }
+    internal fun turnAudioOffFromExternal(source: String) = intake.turnAudioOffFromExternal(source)
 
     internal fun recordExternalAudioStartRefusal(
         reason: ReasonCode,
         error: String? = null,
         source: String? = null,
-    ) {
-        val pendingSource = takeExternalAudioStartSource()
-        val resolvedSource = when (source ?: pendingSource) {
-            TRIGGER_SOURCE_SHORTCUT, TRIGGER_SOURCE_TILE, TRIGGER_SOURCE_WIDGET -> source ?: pendingSource
-            else -> TRIGGER_SOURCE_WIDGET
-        }
-        PhoneDiagLog.appendRaw(
-            "kind=source id=$PHONE_WIDGET_AUDIO_SOURCE_ID action=start_refused reason=${reason.name} error=${error ?: "unknown"} from=$resolvedSource",
-        )
-        ObserverForegroundService.widgetStartHandler?.onForegroundServiceStartRefused(PHONE_WIDGET_AUDIO_SOURCE_ID, reason)
-        ObserverForegroundService.postAttentionNotification(applicationContext)
-        notifyTileStateChanged()
-    }
+    ) = intake.recordExternalAudioStartRefusal(reason = reason, error = error, source = source)
 
-    internal fun turnAudioOffFromApp() {
-        performAudioOffInternal()
-        refreshWidgetAndUpdate()
-    }
+    internal fun turnAudioOffFromApp() = intake.turnAudioOffFromApp()
 
-    private fun performAudioOffInternal() {
-        val container = runtime.containerIfInitialized
-        val permissions = container?.controller?.permissionStatus ?: AndroidPermissionStatusReader(this).read()
-        val declared = ObserverForegroundService.declaredCaptureForegroundTypes ?: emptySet()
-        val serviceHeld = ObserverForegroundService.heldCaptureForegroundTypes != null
-        val registrationIds = captureSourceIdentities().map { it.sourceId }
-        val wishStore = FileSourceWishStore(filesDir.resolve("source-wishes"))
-        val ownerStoppedStore = OwnerStoppedStore(this)
-        val desiredStore = SharedPreferencesDesiredObservingStore(this)
-
-        val commitThroughRegistry: (() -> AudioOffCommit)? = if (container != null) {
-            {
-                val preWishes = container.sources.snapshot().sources.associate { it.sourceId to it.wish }
-                when (val result = container.sources.setWish(PHONE_WIDGET_AUDIO_SOURCE_ID, SourceWish.Off)) {
-                    is SourceToggleResult.NotSaved -> AudioOffCommit(result.outcome, preWishes)
-                    else -> {
-                        val postWishes = container.sources.snapshot().sources.associate { it.sourceId to it.wish }
-                        AudioOffCommit(WishSaveOutcome.Committed, postWishes)
-                    }
-                }
-            }
-        } else {
-            null
-        }
-
-        performAudioOff(
-            registrationIds = registrationIds,
-            readStore = { wishStore.read() },
-            saveResolved = { wishStore.saveAll(it) },
-            commitThroughRegistry = commitThroughRegistry,
-            microphoneGranted = permissions.microphoneGranted,
-            cameraGranted = permissions.cameraGranted,
-            locationGranted = permissions.locationGranted,
-            declared = declared,
-            serviceHeld = serviceHeld,
-            mediaProjectionPromotable = ObserverForegroundService.isSessionPromotable(),
-            narrowRunningMask = { ObserverForegroundService.narrowRunningMask(it) },
-            stop = { endSession ->
-                if (serviceHeld) {
-                    suppressInactiveReplacement = true
-                    inactiveNotificationRequested = false
-                    ObserverForegroundService.stop(this)
-                } else if (endSession) {
-                    ObserverForegroundService.stop(this)
-                }
-                if (container != null) {
-                    if (endSession) {
-                        container.controller.stop()
-                    } else {
-                        container.sources.stopEnginesOutside(emptySet())
-                    }
-                }
-            },
-            recordOwnerStopped = { ownerStoppedStore.recordStopped() },
-            commitDesiredOff = { desiredStore.commitDesiredOff() },
-            publishNotice = { audioOffNotices.recordNotice(it) },
-            clearNotice = { audioOffNotices.clear() },
-        )
-    }
-
-    internal fun applyEffectiveCapture(ownerTurnedSourceOff: Boolean) {
-        // Consent handoff and service entry run on main. Serialize resume reconciliation
-        // with them so an off snapshot cannot stop a newly requested foreground service.
-        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                applyEffectiveCapture(ownerTurnedSourceOff)
-            }
-            return
-        }
-        if (ObserverForegroundService.screenConsentToken != null) return
-        val container = runtime.containerIfInitialized ?: return
-        val permissions = container.controller.permissionStatus
-        val declared = ObserverForegroundService.declaredCaptureForegroundTypes ?: emptySet()
-        val wishedTypes = container.sources.snapshot().sources
-            .filter { it.wish == SourceWish.On }
-            .mapNotNull { captureForegroundTypeForSourceId(it.sourceId) }
-            .toSet()
-        val plan = effectiveCapturePlan(
-            microphoneGranted = permissions.microphoneGranted,
-            cameraGranted = permissions.cameraGranted,
-            locationGranted = permissions.locationGranted,
-            declared = declared,
-            wishedOn = wishedTypes,
-            liveHeld = ObserverForegroundService.heldCaptureForegroundTypes,
-            mediaProjectionPromotable = ObserverForegroundService.isSessionPromotable(),
-        )
-
-        if (plan.endSession) {
-            if (ownerTurnedSourceOff && container.sources.snapshot().sources.none {
-                    it.sourceId in SOURCES_WITHOUT_OBSERVER && it.wish == SourceWish.On
-                }) {
-                OwnerStoppedStore(this).recordStopped()
-            }
-            SharedPreferencesDesiredObservingStore(this).commitDesiredOff()
-            if (ObserverForegroundService.heldCaptureForegroundTypes != null) {
-                suppressInactiveReplacement = true
-            }
-            inactiveNotificationRequested = false
-            container.controller.stop()
-        } else {
-            val liveHeld = ObserverForegroundService.heldCaptureForegroundTypes
-            if (liveHeld != null && liveHeld != plan.types) {
-                ObserverForegroundService.refreshRunningCaptureTypes(this)
-            }
-            container.sources.stopEnginesOutside(plan.types)
-        }
-        CalendarRuntimes.current?.onResume()
-    }
+    internal fun applyEffectiveCapture(ownerTurnedSourceOff: Boolean) =
+        intake.applyEffectiveCapture(ownerTurnedSourceOff = ownerTurnedSourceOff)
 
     /** The owner turned [sourceId] on, it is saved, and its permission is there. */
-    internal fun beginSource(sourceId: String, container: ObserverAppContainer) {
-        if (sourceId == PHONE_WIDGET_AUDIO_SOURCE_ID) audioOffNotices.clear()
-        OwnerStoppedStore(this).clear()
-        container.controller.ensureObserving()
+    internal fun beginSource(sourceId: String, container: ObserverAppContainer) =
+        intake.beginSource(sourceId, container)
+
+    internal fun stopObserverFromNotification() = intake.stopObserverFromNotification()
+
+    internal fun addStoreRecoveryListener(listener: () -> Unit) {
+        if (::intake.isInitialized) intake.addStoreRecoveryListener(listener)
     }
 
-    private fun handlePhoneResume(container: ObserverAppContainer) {
-        val permissions = container.controller.refreshPermissions()
-        val requestStore = CapturePermissionRequestStore(this)
-        val awaiting = requestStore.readAwaiting()
-        var grantCalledEnsureObserving = false
-        if (awaiting != null) {
-            // The request is over, whether or not its answer was delivered.
-            container.sources.setPermissionRequestInFlight(null)
-            if (awaiting.sourceId == CALENDAR_STREAM) {
-                // Resume must not write calendar On or Off. The setup pane owns that wish.
-                requestStore.clearAwaiting()
-            } else {
-                val required = container.sources.requiredPermissions(awaiting.sourceId)
-                val granted = required.isNotEmpty() && required.all {
-                    checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
-                }
-                if (granted) {
-                    val result = container.sources.setWish(awaiting.sourceId, SourceWish.On)
-                    if (sourceOnStep(result, granted = true) == SourceOnStep.BEGIN) {
-                        beginSource(awaiting.sourceId, container)
-                        if (ObserverForegroundService.heldCaptureForegroundTypes != null) {
-                            ObserverForegroundService.refreshRunningCaptureTypes(this)
-                        }
-                        grantCalledEnsureObserving = true
-                    }
-                    requestStore.clearAwaiting()
-                } else {
-                    when (denialWishWrite(awaiting.priorWish)) {
-                        DenialWishWrite.RemoveEntry -> container.sources.clearExpressedWish(awaiting.sourceId)
-                        DenialWishWrite.KeepOff -> container.sources.setWish(awaiting.sourceId, SourceWish.Off)
-                        DenialWishWrite.KeepOn -> Unit
-                    }
-                    requestStore.clearAwaiting()
-                }
-            }
-        }
-        if (!grantCalledEnsureObserving) {
-            applyEffectiveCapture(ownerTurnedSourceOff = false)
-        }
-    }
-
-    internal fun stopObserverFromNotification() {
-        // ⚠ Recorded BEFORE the stop, so a process death between the two cannot lose the owner's
-        // decision and leave resume free to restart intake.
-        val stopSaved = OwnerStoppedStore(this).recordStopped()
-        CalendarRuntimes.current?.onOwnerStopped()
-        app.solstone.platform.obsidian.ObsidianRuntimes.current?.onOwnerStopRequested(stopSaved)
-        app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.onOwnerStopRequested()
-        app.solstone.platform.folders.FoldersRuntimes.current?.onOwnerStopRequested()
-        ObserverForegroundService.clearScreenConsent()
-        runtime.containerIfInitialized?.controller?.stop()
+    internal fun removeStoreRecoveryListener(listener: () -> Unit) {
+        if (::intake.isInitialized) intake.removeStoreRecoveryListener(listener)
     }
 
     /**
@@ -807,12 +461,12 @@ class PhoneApplication : ObserverApplication(
                 val accepted = result is SourceToggleResult.Applied || result is SourceToggleResult.AwaitingObserver
                 accepted
             },
-            ownerStopWitness = { OwnerStoppedStore(this).stopWitness() },
+            ownerStopWitness = { intake.ownerStopped.stopWitness() },
             onSealed = { SyncScheduler.enqueueFollowUp(this, phoneSpec.stream) },
             onChanged = { container.sources.refreshSubscribers() },
         ).onProcessStart()
         obsidianStopObservation?.close()
-        obsidianStopObservation = OwnerStoppedStore(this).observeStop {
+        obsidianStopObservation = intake.ownerStopped.observeStop {
             app.solstone.platform.obsidian.ObsidianRuntimes.current?.onPauseChanged()
         }
     }
@@ -840,13 +494,13 @@ class PhoneApplication : ObserverApplication(
                 )
                 result is SourceToggleResult.Applied || result is SourceToggleResult.AwaitingObserver
             },
-            ownerStopped = { OwnerStoppedStore(this).ownerStopped() },
+            ownerStopped = { intake.isOwnerStopped() },
             onSealed = { SyncScheduler.enqueueFollowUp(this, phoneSpec.stream) },
             onChanged = { container.sources.refreshSubscribers() },
             isTurnedOff = { container.sources.isReadAndNotOn(app.solstone.core.sources.SCREENSHOTS_STREAM) },
         ).onProcessStart()
         screenshotsStopObservation?.close()
-        screenshotsStopObservation = OwnerStoppedStore(this).observeStop {
+        screenshotsStopObservation = intake.ownerStopped.observeStop {
             app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.onPauseChanged()
         }
     }
@@ -883,12 +537,10 @@ class PhoneApplication : ObserverApplication(
                 result is SourceToggleResult.Applied || result is SourceToggleResult.AwaitingObserver
             },
             clearWish = { container.sources.clearExpressedWish(app.solstone.core.sources.FOLDERS_SOURCE_ID) },
-            ownerStopped = { OwnerStoppedStore(this).ownerStopped() },
+            ownerStopped = { intake.isOwnerStopped() || container.sources.storeUnreadable },
+            switchesUnreadable = { container.sources.storeUnreadable },
             onQueued = { SyncScheduler.enqueueFollowUp(this, phoneSpec.stream) },
-            onChanged = {
-                container.sources.refreshSubscribers()
-                refreshWidgetAndUpdate()
-            },
+            onChanged = { container.sources.refreshSubscribers() },
             openLiveClient = {
                 val active = stores.authorizedPairing { !AgeSignalGate.closed() } ?: return@FoldersSession null
                 runCatching {
@@ -923,7 +575,7 @@ class PhoneApplication : ObserverApplication(
             },
         ).onProcessStart()
         foldersStopObservation?.close()
-        foldersStopObservation = OwnerStoppedStore(this).observeStop {
+        foldersStopObservation = intake.ownerStopped.observeStop {
             app.solstone.platform.folders.FoldersRuntimes.current?.onPauseChanged()
         }
     }
@@ -942,12 +594,12 @@ class PhoneApplication : ObserverApplication(
                 checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
             },
             wishOn = {
-                !OwnerStoppedStore(this).ownerStopped() && container.sources.snapshot().sources.any { it.sourceId == CALENDAR_STREAM && it.wish == SourceWish.On }
+                !intake.isOwnerStopped() && container.sources.snapshot().sources.any { it.sourceId == CALENDAR_STREAM && it.wish == SourceWish.On }
             },
             setEnabled = { on ->
                 val result = container.sources.setWish(CALENDAR_STREAM, if (on) SourceWish.On else SourceWish.Off)
                 val accepted = result is SourceToggleResult.Applied || result is SourceToggleResult.AwaitingObserver
-                if (accepted && on) OwnerStoppedStore(this).clear()
+                if (accepted && on) intake.ownerStopped.clear()
                 accepted
             },
             onSealed = { SyncScheduler.enqueueFollowUp(this, phoneSpec.stream) },
@@ -957,8 +609,8 @@ class PhoneApplication : ObserverApplication(
         CalendarRuntimes.current?.onProcessStart()
         calendarStopObservation?.close()
         // The stop itself reaches calendar from the action that records it.
-        calendarStopObservation = OwnerStoppedStore(this).observeStop {
-            if (!OwnerStoppedStore(this).ownerStopped()) CalendarRuntimes.current?.onResume()
+        calendarStopObservation = intake.ownerStopped.observeStop {
+            if (!intake.isOwnerStopped()) CalendarRuntimes.current?.onResume()
         }
     }
 
@@ -1017,199 +669,71 @@ class PhoneApplication : ObserverApplication(
     }
 
     private fun onContainerInitialized(container: ObserverRuntimeContainer) {
-        inactiveNotificationRequested = false
-        widgetCoordinator.resetDedupe()
         sharedSources // Restore or retire the pairing-bound view before showing the shell.
         sourcesCatalog // Subscribe to pairing/confirmation changes before showing the shell.
         tilePins // Restore or clear the pairing's stored pin list before showing the shell.
         followPairing()
         if (BuildConfig.GLOW) glow.follow()
-        // ⚠ Installed here rather than passed in, because the container is shared with surfaces that
-        // have no stop control. Without it a stopped source reads `setting up / getting ready…`
-        // while nothing is getting ready.
+        intake.onContainerInitialized(container)
         (container as? ObserverAppContainer)?.let { app ->
-            val stopped = OwnerStoppedStore(this)
-            app.ownerStoppedProvider = { stopped.ownerStopped() }
-            app.onScreenOwnerStart = { stopped.clear() }
-            app.phoneResumeHandler = { handlePhoneResume(app) }
-            app.sources.onStoreReadAgain = { applyEffectiveCapture(ownerTurnedSourceOff = false) }
             startCalendarSession(app)
             startObsidianSession(app)
             startScreenshotsSession(app)
             startFoldersSession(app)
         }
-        container.controller.onEffectiveCaptureEmpty = {
-            applyEffectiveCapture(ownerTurnedSourceOff = false)
-        }
-        if (widgetStartOutcomes.read() is PhoneWidgetStartOutcome.Refused) {
-            container.controller.recordStartRefusal()
-        }
-        container.setBackgroundStatusRefreshListener {
-            widgetCoordinator.refreshAndUpdateIfChanged {
-                refreshWidgetModel(container)
-                cachedWidgetModel
-            }
-        }
-        container.sources.subscribe {
-            refreshWidgetAndUpdate()
-        }
-        refreshWidgetAndUpdate()
+        intake.refreshWidgetAndUpdate()
     }
 
     internal fun notifyKeyedConnectivityChanged() {
-        if (::widgetCoordinator.isInitialized) refreshWidgetAndUpdate()
+        if (::intake.isInitialized) intake.refreshWidgetAndUpdate()
     }
 
     /** Draws the widget again as it stands, for a tap that changed nothing. */
-    internal fun redrawWidget() = widgetCoordinator.updateAll()
-
-    private fun refreshWidgetAndUpdate() {
-        widgetCoordinator.refreshAndUpdateAll {
-            refreshWidgetModel()
-            cachedWidgetModel
-        }
-    }
+    internal fun redrawWidget() = intake.redrawWidget()
 
     @Synchronized
     internal fun refreshWidgetModel(
         container: ObserverRuntimeContainer? = runtime.containerIfInitialized,
-        readSources: () -> SourcesReadModel? = {
-            val override = sourceReadOverride
-            if (override != null) override(container) else container?.sources?.snapshot()
-        },
+        readSources: (() -> SourcesReadModel?)? = null,
     ) {
-        val desiredOn = container?.controller?.desiredOn ?: false
-        val fgsLive = ObserverForegroundService.heldCaptureForegroundTypes != null
-        var readModel: SourcesReadModel? = null
-        cachedIntakeModel = derivePhoneIntakeNotificationCatching(
-            supplier = {
-                readSources().also { readModel = it }
-            },
-            fgsLive = fgsLive,
-            desiredOn = desiredOn,
-        )
-        val hasEnabledSources = readModel?.sources?.any { it.wish == SourceWish.On } == true
-        if (readModel?.sources?.any { it.sourceId == PHONE_WIDGET_AUDIO_SOURCE_ID && it.state == SourceState.ON } == true) {
-            widgetStartOutcomes.clear()
-        }
-        ObserverNotification.startAction = startCaptureAction(applicationContext, fgsLive, hasEnabledSources)
-        // Publish the prepared result even when the source read failed. Neither a
-        // second source read nor the journal status read may suppress this update.
-        if (fgsLive) {
-            ObserverForegroundService.refreshOngoingNotification(applicationContext, cachedIntakeModel.stateWord == phoneText("android.push.needs.attention"))
-        } else if (inactiveNotificationRequested) {
-            ObserverForegroundService.refreshAttentionNotification(applicationContext, stopped = !desiredOn)
+        if (readSources != null) {
+            intake.refreshIntakeAndWidget(container = container, readSources = readSources)
         } else {
-            ObserverForegroundService.refreshInactiveNotification(applicationContext, stopped = !desiredOn)
+            intake.refreshIntakeAndWidget(container = container)
         }
+    }
 
-        val now = System.currentTimeMillis()
-        val zone = ZoneId.systemDefault()
-        val statusRead = container?.let { initialized ->
+    private fun onIntakeStatusBacklogRead(
+        backlog: HarnessBacklogStatus,
+        model: PhoneStatusModel,
+        readModel: SourcesReadModel?,
+    ) {
+        statusListeners.forEach { listener -> runCatching { listener(backlog) } }
+        val container = runtime.containerIfInitialized
+        val advertised = readModel?.let {
             runCatching {
-                val backlog = PhoneStatusSupplier.forContainer(initialized).invoke()
-                statusListeners.forEach { listener -> runCatching { listener(backlog) } }
-                phoneStatusSnapshotOf(
-                    backlog = backlog,
-                    registered = readModel?.sources.orEmpty(),
-                    awaitingMarkConfirmation = phoneAwaitingMarkConfirmation(applicationContext),
-                    recoveryCompleted = initialized.recoveryCompleted,
-                    audioAwaitingCustody = phoneAudioAwaitingCustody(applicationContext, initialized),
-                    gaps = phoneGapStatus(applicationContext, now, zone),
-                ).status
-            }
+                // A heartbeat establishes contact only. A committed bundle establishes a configured courier.
+                val received = (container as? ObserverAppContainer)?.persistenceDatabase()?.watchSourceDao()?.firstReceiptEpochMs()
+                val contact = if (received != null) app.solstone.observer.phone.wear.PhoneWatchContactStore(this).read() else null
+                val expectedVersion = if (contact?.isGarmin == true) {
+                    app.solstone.core.watch.courier.GarminSlv3Protocol.PROTO_VERSION
+                } else {
+                    app.solstone.core.watch.courier.WatchCourierProtocol.PROTOCOL_VERSION
+                }
+                val watchState = when {
+                    received == null -> null
+                    contact?.version != null && contact.version != expectedVersion -> "needs_attention"
+                    else -> "on"
+                }
+                declaration(it, watchState)
+            }.getOrNull()
         }
-        // A status read that failed knows nothing about the link, which is not the same as not paired.
-        val statusModel = widgetPairing(statusRead?.getOrNull() ?: coldPhoneStatus(filesDir, cacheDir, now, zone))
-        statusRead?.getOrNull()?.let { model ->
-            val advertised = readModel?.let {
-                runCatching {
-                    // A heartbeat establishes contact only. A committed bundle establishes a configured courier.
-                    val received = (container as? ObserverAppContainer)?.persistenceDatabase()?.watchSourceDao()?.firstReceiptEpochMs()
-                    val contact = if (received != null) app.solstone.observer.phone.wear.PhoneWatchContactStore(this).read() else null
-                    val expectedVersion = if (contact?.isGarmin == true) {
-                        app.solstone.core.watch.courier.GarminSlv3Protocol.PROTO_VERSION
-                    } else {
-                        app.solstone.core.watch.courier.WatchCourierProtocol.PROTOCOL_VERSION
-                    }
-                    val watchState = when {
-                        received == null -> null
-                        contact?.version != null && contact.version != expectedVersion -> "needs_attention"
-                        else -> "on"
-                    }
-                    declaration(it, watchState)
-                }.getOrNull()
-            }
-            val online = model.online || (keyedSyncEnabled && !AgeSignalGate.closed() &&
-                (syncStores(this).keyedJournal().observed.value as? KeyedJournal.Admission)?.isAlive() == true)
-            sharedSources.update(online, advertised)
-            tilePins.onConnectivityChanged(online)
-        }
-        val notice = audioOffNotices.read()
-        val presentedReadModel = presentAudioOffNotice(readModel, notice)
-        cachedWidgetModel = renderPhoneObserverWidget(
-            readModel = presentedReadModel,
-            statusModel = statusModel,
-            startOutcome = widgetStartOutcomes.read(),
-            notice = notice,
-            keptCurrent = fgsLive,
-            micHeld = audioMicHeld(),
-        )
-        notifyTileStateChanged()
+        val online = model.online || (keyedSyncEnabled && !AgeSignalGate.closed() &&
+            (syncStores(this).keyedJournal().observed.value as? KeyedJournal.Admission)?.isAlive() == true)
+        sharedSources.update(online, advertised)
+        tilePins.onConnectivityChanged(online)
     }
 
-    private fun startCaptureAction(
-        context: Context,
-        isRunning: Boolean,
-        hasEnabledSources: Boolean,
-    ): Notification.Action? {
-        if (!shouldOfferStartAction(isRunning = isRunning, hasEnabledSources = hasEnabledSources)) return null
-        val pendingIntent = PendingIntent.getForegroundService(
-            context,
-            START_CAPTURE_REQUEST_CODE,
-            ObserverForegroundService.intakeStartIntent(context),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        @Suppress("DEPRECATION")
-        return Notification.Action.Builder(0, ObserverNotification.TEXT_START_INTAKE, pendingIntent).build()
-    }
-
-    private fun decorateObserverNotification(context: Context, builder: Notification.Builder) {
-        // Notification decoration performs no Room or filesystem I/O; it renders only the snapshot
-        // refreshed from background work.
-        val model = cachedIntakeModel
-        builder.setContentText(model.stateWord)
-        val routeIntent = pendingIntentForRoute(context, model.route)
-        if (routeIntent != null) {
-            builder.setContentIntent(routeIntent)
-        }
-    }
-
-    private fun pendingIntentForRoute(context: Context, route: PhoneRoute?): PendingIntent? {
-        val launchIntent = if (route != null) {
-            Intent(context, PhoneShellActivity::class.java).apply {
-                putExtra(EXTRA_PHONE_ROUTE, encodePhoneRoute(route))
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-        } else {
-            context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            } ?: return null
-        }
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        return PendingIntent.getActivity(
-            context,
-            PHONE_ROUTE_REQUEST_CODE,
-            launchIntent,
-            flags,
-        )
-    }
-
-    private companion object {
-        const val START_CAPTURE_REQUEST_CODE = 201
-        const val STOP_CAPTURE_REQUEST_CODE = 202
-        const val PHONE_ROUTE_REQUEST_CODE = 203
-    }
 }
 
 internal fun phoneAudioAwaitingCustody(context: Context, container: app.solstone.observer.scaffold.ObserverRuntimeContainer?): Boolean =
@@ -1240,7 +764,13 @@ internal fun phoneGapStatus(
     zone: ZoneId = ZoneId.systemDefault(),
 ): PhoneGapStatus = liveGapStatus(context.filesDir, nowEpochMs, zone)
 
-internal fun coldPhoneStatus(filesDir: File, cacheDir: File, nowEpochMs: Long, zone: ZoneId): PhoneStatusModel {
+internal fun coldPhoneStatus(
+    filesDir: File,
+    cacheDir: File,
+    nowEpochMs: Long,
+    zone: ZoneId,
+    unreadableSwitches: WishStoreState.Unreadable? = null,
+): PhoneStatusModel {
     val gaps = coldGapStatus(filesDir, nowEpochMs, zone)
     return PhoneStatusModel(
         paired = coldPaired(filesDir),
@@ -1254,6 +784,7 @@ internal fun coldPhoneStatus(filesDir: File, cacheDir: File, nowEpochMs: Long, z
         unknownPresent = gaps.unknownPresent,
         gapTechnicalDetails = gaps.technicalDetails,
         connectivityKnown = false,
+        unreadableSwitches = unreadableSwitches,
     )
 }
 

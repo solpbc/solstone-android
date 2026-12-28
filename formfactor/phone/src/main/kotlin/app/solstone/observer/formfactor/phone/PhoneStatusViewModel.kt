@@ -129,15 +129,19 @@ class PhoneStatusViewModel(
         }
     }
 
-    private fun snapshotOf(backlog: HarnessBacklogStatus): PhoneStatusSnapshot = phoneStatusSnapshotOf(
-        backlog = backlog,
-        registered = sources.snapshot().sources,
-        awaitingMarkConfirmation = awaitingMarkConfirmation(),
-        recoveryCompleted = recoveryCompleted(),
-        audioAwaitingCustody = audioAwaitingCustody(),
-        gaps = gapStatus(),
-        unknownJournals = unknownJournals(),
-    )
+    private fun snapshotOf(backlog: HarnessBacklogStatus): PhoneStatusSnapshot {
+        val sourcesSnapshot = sources.snapshot()
+        return phoneStatusSnapshotOf(
+            backlog = backlog,
+            registered = sourcesSnapshot.sources,
+            awaitingMarkConfirmation = awaitingMarkConfirmation(),
+            recoveryCompleted = recoveryCompleted(),
+            audioAwaitingCustody = audioAwaitingCustody(),
+            gaps = gapStatus(),
+            unknownJournals = unknownJournals(),
+            unreadableSwitches = sourcesSnapshot.unreadableSwitches,
+        )
+    }
 }
 
 /** The activity's start and resume for the status clock. */

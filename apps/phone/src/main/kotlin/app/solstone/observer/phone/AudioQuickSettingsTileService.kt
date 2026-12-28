@@ -60,14 +60,19 @@ class AudioQuickSettingsTileService : TileService() {
                 audioWishOn = state.audioWishOn,
                 micGranted = granted(Manifest.permission.RECORD_AUDIO),
                 isKeyguardLocked = false,
+                switchesUnreadable = state.switchesUnreadable,
             )
         ) {
             AudioToggleAction.OPEN_SHELL, AudioToggleAction.NO_OP -> refreshTile()
             AudioToggleAction.STOP -> {
                 app.turnAudioOffFromExternal(TRIGGER_SOURCE_TILE)
                 // stopService() clears heldCaptureForegroundTypes asynchronously in onDestroy();
-                // update the tile directly from the committed off-notice result so it does not linger active.
-                val nextState = if (app.hasAudioOffNotice()) SourceState.NEEDS_ATTENTION else SourceState.OFF
+                // update the tile directly from the committed off-notice/unreadable result so it does not linger active.
+                val nextState = if (app.hasAudioOffNotice() || app.isWishStoreUnreadable()) {
+                    SourceState.NEEDS_ATTENTION
+                } else {
+                    SourceState.OFF
+                }
                 applyPresentation(
                     AudioTilePresentation(
                         state = AudioTileVisualState.INACTIVE,

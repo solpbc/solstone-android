@@ -8,6 +8,7 @@ import app.solstone.core.i18n.phoneText
 import app.solstone.core.pl.JournalVersionFreshness
 import app.solstone.core.pl.JournalVersionReading
 import app.solstone.core.pl.UnknownJournalSighting
+import app.solstone.observer.harness.WishStoreState
 import java.time.ZoneId
 
 fun PhoneStatusModel.withAdmission(
@@ -38,6 +39,7 @@ fun PhoneStatusModel.withPairingToFinish(waitingForMark: Boolean): PhoneStatusMo
 )
 
 enum class StatusPillKind {
+    SWITCHES_UNREADABLE,
     CONNECTED,
     IMPORT_REVIEW,
     IMPORT_ATTENTION,
@@ -96,7 +98,12 @@ data class PhoneStatusModel(
     val pendingCountKnown: Boolean = true,
     /** Pairing stopped partway, before there was a mark to confirm. */
     val pairingUnfinished: Boolean = false,
+    /** Non-null when `source-wishes` exists on disk and cannot be read; all sources failed closed. */
+    val unreadableSwitches: WishStoreState.Unreadable? = null,
 ) {
+    val switchesUnreadable: Boolean
+        get() = unreadableSwitches != null
+
     val waitingCount: Int?
         get() = pendingCount.takeIf { connectivityKnown && pendingCountKnown }
 }
@@ -119,7 +126,12 @@ fun journalVersionDisplayText(reading: JournalVersionReading?): String = when (r
     JournalVersionFreshness.CURRENT -> reading.version.orEmpty()
 }
 
-fun statusPillKind(
+/**
+ * Underlying pairing/connection pill kind, ignoring [PhoneStatusModel.unreadableSwitches].
+ * Used by Status Pane summaries so pairing refusal, mark confirmation, offline, and waiting counts
+ * remain visible directly below the unreadable-switches block.
+ */
+internal fun connectionPillKind(
     model: PhoneStatusModel,
     nowEpochMs: Long = statusWallNow(),
     zone: ZoneId = ZoneId.systemDefault(),
@@ -156,6 +168,16 @@ fun statusPillKind(
     else -> StatusPillKind.CONNECTED
 }
 
+fun statusPillKind(
+    model: PhoneStatusModel,
+    nowEpochMs: Long = statusWallNow(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): StatusPillKind = if (model.switchesUnreadable) {
+    StatusPillKind.SWITCHES_UNREADABLE
+} else {
+    connectionPillKind(model, nowEpochMs, zone)
+}
+
 val STATUS_CONNECTING get() = phoneText("android.journalmark.connecting")
 val STATUS_WAITING_TO_SYNC_LEAD get() = phoneText("android.status.waiting.sync")
 val STATUS_ON_THIS_DEVICE get() = phoneText("android.import.device")
@@ -186,6 +208,7 @@ fun statusPillText(
     nowEpochMs: Long = statusWallNow(),
     zone: ZoneId = ZoneId.systemDefault(),
 ): String {
+    if (model.switchesUnreadable) return phoneText("android.status.switches.unreadable.pill")
     if (!model.connectivityKnown) return coldStatusLine(model, nowEpochMs, zone)
     return when {
     !model.paired -> phoneText("android.setup.local.device")
@@ -239,6 +262,7 @@ fun linkFreeStatusLine(
     nowEpochMs: Long = statusWallNow(),
     zone: ZoneId = ZoneId.systemDefault(),
 ): String? = when {
+    model.switchesUnreadable -> phoneText("android.status.switches.unreadable.pill")
     !model.paired -> phoneText("android.setup.local.device")
     model.refused -> PAIR_AGAIN
     model.awaitingMarkConfirmation -> phoneText("android.status.confirm.mark")
@@ -273,7 +297,7 @@ fun statusPaneCopy(
     importsHeldForJournal: Boolean = false,
 ): StatusPaneCopy? {
     val summary = pairedStatusSummary(model, nowEpochMs, zone) ?: return null
-    val kind = statusPillKind(model, nowEpochMs, zone)
+    val kind = connectionPillKind(model, nowEpochMs, zone)
     val offlinePairAgain = kind == StatusPillKind.OFFLINE &&
         model.connectivityKnown &&
         model.networkPresent &&
@@ -288,7 +312,7 @@ fun statusPaneCopy(
         effectiveImportsNeedYou -> phoneText("android.status.imports.need")
         effectiveImportsReview > 0 -> phoneText("android.status.ready.to.review.lead", "count" to (effectiveImportsReview))
         anyHeldForJournal -> phoneText("android.status.journal.needs.update")
-        model.unknownPresent -> phoneText("android.status.nothing.waiting.sync")
+        model.unknownPresent || model.switchesUnreadable -> phoneText("android.status.nothing.waiting.sync")
         else -> phoneText("android.status.all.caught.up")
     }
     val lead = when (summary.lead) {
@@ -317,7 +341,7 @@ fun statusPaneCopy(
                     if (model.glowsHeldForJournal) lines += GLOWS_HELD_SUB
                     if (effectiveImportsHeldForJournal) lines += IMPORTS_HELD_SUB
                 }
-                model.unknownPresent -> Unit
+                model.unknownPresent || model.switchesUnreadable -> Unit
                 else -> lines += phoneText("android.status.everything.journal")
             }
             StatusPillKind.SYNCING -> if (model.pendingCount > 0) {
@@ -346,6 +370,7 @@ fun statusPaneCopy(
             StatusPillKind.PAIRING_UNFINISHED -> lines += phoneText("android.pairing.approval.pending")
             StatusPillKind.UNAVAILABLE -> Unit
             StatusPillKind.NOT_PAIRED -> Unit
+            StatusPillKind.SWITCHES_UNREADABLE -> Unit
         }
     }
     if (anyHeldForJournal && kind !in setOf(

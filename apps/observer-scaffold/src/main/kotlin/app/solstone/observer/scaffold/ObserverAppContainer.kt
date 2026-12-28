@@ -295,6 +295,9 @@ class ObserverAppContainer(
     val inFlightScreenIds: Set<String>
         get() = captureSetup.inFlightScreenIds()
     @Volatile var onScreenOwnerStart: (() -> Unit)? = null
+    @Volatile var onScreenEndedHook: (() -> Unit)? = null
+    /** False when the host app owns Notification 101 refreshes (e.g. phone intake controller). */
+    @Volatile var managesServiceNotification: Boolean = true
     private val deferredStart: DeferredStart = DeferredStart(
         ready = { recoveryCompleted },
         later = { task -> background.execute(task) },
@@ -433,7 +436,7 @@ class ObserverAppContainer(
                         val current = controller.diagnostics()
                         backgroundStatusRefreshListener?.invoke()
                         sources.refreshSubscribersIfChanged()
-                        refreshServiceNotification(current)
+                        if (managesServiceNotification) refreshServiceNotification(current)
                     }
                     scheduleConnectionChange()
                 }
@@ -481,8 +484,15 @@ class ObserverAppContainer(
                     controller.ensureObserving()
                 }
             }
-            fun endScreen() = screenEnded(sources, controller, later = { step -> mainHandler.post { step() } }) {
-                ObserverForegroundService.refreshRunningCaptureTypes(context)
+            fun endScreen() {
+                val hook = onScreenEndedHook
+                if (hook != null) {
+                    hook()
+                } else {
+                    screenEnded(sources, controller, later = { step -> mainHandler.post { step() } }) {
+                        ObserverForegroundService.refreshRunningCaptureTypes(context)
+                    }
+                }
             }
             ObserverForegroundService.onScreenSessionEnded = { endScreen() }
             ObserverForegroundService.onScreenStorageBlocked = {
@@ -688,11 +698,35 @@ class ObserverAppContainer(
         backgroundStatusRefreshListener = listener
     }
 
-    fun activateSourceWhenAlreadyForeground(sourceId: String): ForegroundSourceActivation {
+    fun activateSourceWhenAlreadyForeground(
+        sourceId: String,
+        onWishCommitted: () -> Unit = {},
+    ): ForegroundSourceActivation {
         require(sources.snapshot().sources.any { it.sourceId == sourceId }) { "unknown source $sourceId" }
-        val readiness = controller.startWhenAlreadyForeground()
-        if (!readiness.allowed) return ForegroundSourceActivation.StartRefused(readiness.blockers.first())
-        return ForegroundSourceActivation.Actuated(sources.setWish(sourceId, SourceWish.On))
+        val readiness = controller.startReadiness(ObserverStartMode.ForegroundServiceStart)
+        if (!readiness.allowed) {
+            controller.recordStartRefusal()
+            return ForegroundSourceActivation.StartRefused(readiness.blockers.first())
+        }
+        val wishResult = sources.setWish(sourceId, SourceWish.On, onCommitted = onWishCommitted)
+        if (wishResult is SourceToggleResult.NotSaved) {
+            return ForegroundSourceActivation.Actuated(wishResult)
+        }
+        val started = controller.startWhenAlreadyForeground()
+        if (!started.allowed) {
+            return ForegroundSourceActivation.StartRefused(started.blockers.first())
+        }
+        val effectiveResult = if (wishResult == SourceToggleResult.AwaitingObserver && activePipeline != null) {
+            SourceToggleResult.Applied
+        } else {
+            wishResult
+        }
+        return ForegroundSourceActivation.Actuated(effectiveResult)
+    }
+
+    /** Executes work on this container's off-main background executor. */
+    fun runOffMain(task: () -> Unit) {
+        background.execute(task)
     }
 
     private fun newPipeline(): CapturePipeline =

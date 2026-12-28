@@ -40,8 +40,18 @@ fun supportReportFields(
 fun supportState(status: PhoneDefaultDetailStatus): String = when (status) {
     PhoneDefaultDetailStatus.Loading -> "loading"
     PhoneDefaultDetailStatus.Failed -> "status unavailable"
-    is PhoneDefaultDetailStatus.Unpaired -> "not paired"
-    is PhoneDefaultDetailStatus.Paired -> statusPillText(status.snapshot.status.clearedForSupport())
+    is PhoneDefaultDetailStatus.Unpaired -> {
+        val unreadable = status.snapshot?.status?.unreadableSwitches
+        if (unreadable != null) switchesUnreadableSupportState(unreadable.detail) else "not paired"
+    }
+    is PhoneDefaultDetailStatus.Paired -> {
+        val unreadable = status.snapshot.status.unreadableSwitches
+        if (unreadable != null) {
+            switchesUnreadableSupportState(unreadable.detail)
+        } else {
+            statusPillText(status.snapshot.status.clearedForSupport())
+        }
+    }
 }
 
 private fun formEncode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())

@@ -42,11 +42,6 @@ class CapturePermissionRouteTest {
     }
 
     @Test
-    fun permissionResultDoesNotOpenSettings() {
-        assertEquals(false, permissionResultOpensSettings())
-    }
-
-    @Test
     fun denialWishWriteRules() {
         assertEquals(DenialWishWrite.RemoveEntry, denialWishWrite(PriorSourceWish.Unexpressed))
         assertEquals(DenialWishWrite.KeepOff, denialWishWrite(PriorSourceWish.Off))
@@ -56,7 +51,7 @@ class CapturePermissionRouteTest {
     /** Only [SourceOnStep.BEGIN] clears the owner's stop and starts intake. */
     @Test
     fun turningASourceOnBeginsOnlyOnceItIsSavedAndPermitted() {
-        val notSaved = SourceToggleResult.NotSaved(WishSaveOutcome.OriginalIntact)
+        val notSaved = SourceToggleResult.NotSaved(WishSaveOutcome.OriginalIntact())
         for (granted in listOf(false, true)) assertEquals(SourceOnStep.NOT_SAVED, sourceOnStep(notSaved, granted))
         for (saved in listOf(SourceToggleResult.Applied, SourceToggleResult.AwaitingObserver)) {
             assertEquals(SourceOnStep.ASK, sourceOnStep(saved, granted = false))

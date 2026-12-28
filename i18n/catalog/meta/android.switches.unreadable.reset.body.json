@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Confirmation dialog body on Android explaining what replacing the unreadable switches file does and does not affect.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 280,
+  "source_revision": "b230775fb38a3c007aad0ac1e0bff7a911ba874b3746c8f94ed53bc6180dca5c",
+  "risk": "routine",
+  "auto_merge": true
+}

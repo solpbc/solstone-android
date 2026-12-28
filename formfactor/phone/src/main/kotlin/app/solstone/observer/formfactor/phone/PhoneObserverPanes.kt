@@ -315,6 +315,7 @@ private fun PhoneDetailContent(
                 ?.status
                 ?.gapTechnicalDetails
                 ?: phoneText("android.gap.not.run"),
+            unreadableSwitches = unreadableSwitchesIn(loadState),
         )
         PhoneRoute.EventLog -> PhoneEventLogPane(loadEventLog = loadEventLog, modifier = modifier)
         PhoneRoute.ProblemReports -> PhoneProblemReportsPane(
@@ -341,12 +342,23 @@ private fun PhoneDetailContent(
             journalDeliveredBy = journalDeliveredBy,
             modifier = modifier,
         )
-        PhoneRoute.CalendarSetup -> PhoneCalendarPane(
-            modifier = modifier,
-            verdict = sourceStateIn(loadState, "calendar"),
-            onCreateJournal = onSetOneUp,
-            onConnectJournal = onAlreadyHaveOne,
-        )
+        PhoneRoute.CalendarSetup -> {
+            val unreadable = unreadableSwitchesIn(loadState)
+            if (unreadable != null) {
+                PassiveSourceSwitchesUnreadablePane(
+                    route = PhoneRoute.CalendarSetup,
+                    failure = unreadable,
+                    modifier = modifier,
+                )
+            } else {
+                PhoneCalendarPane(
+                    modifier = modifier,
+                    verdict = sourceStateIn(loadState, "calendar"),
+                    onCreateJournal = onSetOneUp,
+                    onConnectJournal = onAlreadyHaveOne,
+                )
+            }
+        }
         PhoneRoute.Help -> PhoneHelpPane(
             reading = journalVersion,
             status = defaultDetailStatus,
@@ -392,6 +404,14 @@ private fun PhoneDetailContent(
                     )
                 }
             }
+        } else if (top.sourceId in setOf("calendar", "obsidian", "screenshots", "folders") &&
+            unreadableSwitchesIn(loadState) != null
+        ) {
+            PassiveSourceSwitchesUnreadablePane(
+                route = top,
+                failure = requireNotNull(unreadableSwitchesIn(loadState)),
+                modifier = modifier,
+            )
         } else if (top.sourceId == "calendar") PhoneCalendarPane(
             modifier = modifier,
             verdict = sourceStateIn(loadState, "calendar"),
@@ -436,6 +456,26 @@ private fun PhoneDetailContent(
 /** The state word a source page leads with, from the same read model the deck tile draws from. */
 internal fun sourceStateIn(loadState: LoadState<SourcesReadModel>, sourceId: String): SourceState? =
     (loadState as? LoadState.Loaded)?.value?.sources?.firstOrNull { it.sourceId == sourceId }?.state
+
+internal fun unreadableSwitchesIn(loadState: LoadState<SourcesReadModel>): app.solstone.observer.harness.WishStoreState.Unreadable? =
+    (loadState as? LoadState.Loaded)?.value?.unreadableSwitches
+
+@Composable
+private fun PassiveSourceSwitchesUnreadablePane(
+    route: PhoneRoute,
+    failure: app.solstone.observer.harness.WishStoreState.Unreadable,
+    modifier: Modifier = Modifier,
+) {
+    PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(route) }) {
+        Spacer(Modifier.height(ShellMetrics.sectionGap))
+        SourceVerdict(SourceState.NEEDS_ATTENTION)
+        Spacer(Modifier.height(ShellMetrics.sectionGap))
+        SwitchesUnreadableBlock(
+            failure = failure,
+            showLeadHeading = false,
+        )
+    }
+}
 
 internal fun sourceReasonIn(loadState: LoadState<SourcesReadModel>, sourceId: String): ReasonCode? =
     (loadState as? LoadState.Loaded)?.value?.sources?.firstOrNull { it.sourceId == sourceId }?.reason

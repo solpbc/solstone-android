@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Explanation shown in Android Status and source detail when an I/O error prevents reading the saved switches file.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 240,
+  "source_revision": "eb10a7e97883ac6c4101d77c6ecde82e79c96bbfb8ba6cacaaff71ade08cf635",
+  "risk": "routine",
+  "auto_merge": true
+}

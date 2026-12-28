@@ -16,17 +16,69 @@ val STATUS_UNAVAILABLE get() = phoneText("android.phone.status.unavailable")
 data class PhoneIntakeNotificationModel(
     val stateWord: String,
     val route: PhoneRoute?,
+    val openStatus: Boolean = false,
+)
+
+private val OFF_SURFACE_ATTENTION_REASONS = setOf(
+    ReasonCode.AUDIO_CHOICE_NOT_SAVED,
+    ReasonCode.AUDIO_CHOICE_NOT_SAVED_STOP_NOT_DURABLE,
+    ReasonCode.AUDIO_CHOICE_SAVED_STOP_NOT_DURABLE,
+    ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY,
 )
 
 fun derivePhoneIntakeNotification(
     snapshot: SourcesReadModel?,
     fgsLive: Boolean,
     desiredOn: Boolean,
+    notice: ReasonCode = ReasonCode.NONE,
+    startOutcome: PhoneWidgetStartOutcome = PhoneWidgetStartOutcome.None,
 ): PhoneIntakeNotificationModel {
     if (snapshot == null) {
+        if (notice in OFF_SURFACE_ATTENTION_REASONS || startOutcome is PhoneWidgetStartOutcome.Refused) {
+            return PhoneIntakeNotificationModel(
+                stateWord = phoneText("android.push.needs.attention"),
+                route = PhoneRoute.SourceDetail("audio"),
+            )
+        }
         return PhoneIntakeNotificationModel(
             stateWord = STATUS_UNAVAILABLE,
             route = null,
+        )
+    }
+
+    val switchesUnreadable = snapshot.unreadableSwitches != null ||
+        snapshot.observer.reason == ReasonCode.WISH_STORE_UNREADABLE ||
+        snapshot.sources.any { it.reason == ReasonCode.WISH_STORE_UNREADABLE }
+    if (switchesUnreadable) {
+        return PhoneIntakeNotificationModel(
+            stateWord = phoneText("android.push.needs.attention"),
+            route = null,
+            openStatus = true,
+        )
+    }
+
+    val offNoticeSources = snapshot.sources.filter {
+        it.state == SourceState.NEEDS_ATTENTION && it.reason in OFF_SURFACE_ATTENTION_REASONS
+    }
+    if (offNoticeSources.isNotEmpty()) {
+        return PhoneIntakeNotificationModel(
+            stateWord = phoneText("android.push.needs.attention"),
+            route = PhoneRoute.SourceDetail(offNoticeSources.minOf { it.sourceId }),
+        )
+    }
+    if (snapshot.observer.state == SourceState.NEEDS_ATTENTION &&
+        snapshot.observer.reason in OFF_SURFACE_ATTENTION_REASONS
+    ) {
+        return PhoneIntakeNotificationModel(
+            stateWord = phoneText("android.push.needs.attention"),
+            route = PhoneRoute.SourceDetail("audio"),
+        )
+    }
+
+    if (notice in OFF_SURFACE_ATTENTION_REASONS || startOutcome is PhoneWidgetStartOutcome.Refused) {
+        return PhoneIntakeNotificationModel(
+            stateWord = phoneText("android.push.needs.attention"),
+            route = PhoneRoute.SourceDetail("audio"),
         )
     }
 
@@ -91,12 +143,16 @@ fun derivePhoneIntakeNotificationCatching(
     supplier: () -> SourcesReadModel?,
     fgsLive: Boolean,
     desiredOn: Boolean,
+    notice: ReasonCode = ReasonCode.NONE,
+    startOutcome: PhoneWidgetStartOutcome = PhoneWidgetStartOutcome.None,
 ): PhoneIntakeNotificationModel =
     runCatching {
         derivePhoneIntakeNotification(
             snapshot = supplier(),
             fgsLive = fgsLive,
             desiredOn = desiredOn,
+            notice = notice,
+            startOutcome = startOutcome,
         )
     }.getOrElse {
         PhoneIntakeNotificationModel(

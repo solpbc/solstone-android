@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Button label on Android that replaces an unreadable saved switches file with all sources off.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "424b36e9af215bdb962308e97db578c181e9d704554d9dcf30c076c69783e036",
+  "risk": "routine",
+  "auto_merge": true
+}

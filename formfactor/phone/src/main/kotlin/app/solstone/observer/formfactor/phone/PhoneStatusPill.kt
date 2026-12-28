@@ -112,6 +112,7 @@ internal fun PhoneStatusPill(
     // appearances rather than pinning a light-ground grey.
     val calm = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
     val mark = when (kind) {
+        StatusPillKind.SWITCHES_UNREADABLE -> TileDotMark.DIAMOND
         StatusPillKind.CONNECTED, StatusPillKind.SYNCING -> TileDotMark.DISC
         StatusPillKind.WAITING,
         StatusPillKind.CONNECTING,
@@ -126,6 +127,7 @@ internal fun PhoneStatusPill(
         -> TileDotMark.RING
     }
     val dotColor = when (kind) {
+        StatusPillKind.SWITCHES_UNREADABLE -> MaterialTheme.colorScheme.error
         StatusPillKind.CONNECTED -> LocalStatusOnGreen.current
         StatusPillKind.SYNCING -> MaterialTheme.colorScheme.primaryContainer
         StatusPillKind.IMPORT_REVIEW -> MaterialTheme.colorScheme.outline

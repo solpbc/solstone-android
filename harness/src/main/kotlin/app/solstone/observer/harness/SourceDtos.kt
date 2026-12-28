@@ -48,6 +48,7 @@ data class SourceStatus(
 data class SourcesReadModel(
     val observer: ObserverStatus,
     val sources: List<SourceStatus>,
+    val unreadableSwitches: WishStoreState.Unreadable? = null,
 )
 
 data class SourceRegistration(

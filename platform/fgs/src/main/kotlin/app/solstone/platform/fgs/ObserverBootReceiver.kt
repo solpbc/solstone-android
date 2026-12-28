@@ -13,6 +13,7 @@ import android.os.Build
 class ObserverBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (ObserverForegroundService.startClosed()) return
         val persistedDesiredOn = context
             .getSharedPreferences(ObserverRuntimePrefs.PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(ObserverRuntimePrefs.KEY_DESIRED_ON, false)

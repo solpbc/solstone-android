@@ -8,7 +8,8 @@ import app.solstone.core.model.ReasonCode
 import app.solstone.observer.formfactor.phone.PhoneWidgetStartOutcome
 
 class PhoneWidgetStartOutcomeStore(context: Context) {
-    private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences = (context.applicationContext ?: context)
+        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     fun read(): PhoneWidgetStartOutcome {
         val reason = preferences.getString(KEY_REASON, null) ?: return PhoneWidgetStartOutcome.None
@@ -17,13 +18,11 @@ class PhoneWidgetStartOutcomeStore(context: Context) {
             ?: PhoneWidgetStartOutcome.None
     }
 
-    fun recordRefusal(reason: ReasonCode) {
-        preferences.edit().putString(KEY_REASON, reason.name).apply()
-    }
+    fun recordRefusal(reason: ReasonCode): Boolean =
+        preferences.edit().putString(KEY_REASON, reason.name).commit()
 
-    fun clear() {
-        preferences.edit().remove(KEY_REASON).apply()
-    }
+    fun clear(): Boolean =
+        preferences.edit().remove(KEY_REASON).commit()
 
     private companion object {
         const val PREFERENCES_NAME = "phone_widget_start_outcome"

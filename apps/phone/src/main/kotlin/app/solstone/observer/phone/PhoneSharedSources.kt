@@ -58,7 +58,7 @@ internal fun declaration(
     }.toMutableList()
     if (watchState != null) nonFolderRows += mapOf("source" to "watch", "state" to watchState)
 
-    val folderRows = if (folders != null && folders.capability != false) {
+    val folderRows = if (model.unreadableSwitches == null && folders != null && folders.capability != false) {
         val slotsLeft = (MAX_DECLARATION_ENTRIES - nonFolderRows.size).coerceAtLeast(0)
         val candidates = folders.folders
             .filter { it.mode == FolderMode.ON || it.mode == FolderMode.PAUSED }

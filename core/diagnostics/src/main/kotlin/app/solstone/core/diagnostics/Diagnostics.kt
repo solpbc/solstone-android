@@ -66,6 +66,9 @@ data class SourceFacts(
   // ⚠ Whether a stopped engine with `engineStartIssued && !engineRunning` reflects a real device
   // reboot (default true, preserving existing reboot callers) rather than an in-process worker exit.
   val deviceRebooted: Boolean = true,
+  // ⚠ Whether the saved switch store exists on disk but could not be read. Takes precedence over
+  // `!wishExpressed` so an unreadable switch store never reads as never-set-up or owner-chosen off.
+  val switchesUnreadable: Boolean = false,
 )
 
 // NONE is correct for off, on, paused, and setting up. Only a needs-attention row with NONE is a
@@ -73,11 +76,15 @@ data class SourceFacts(
 // NONE by design.
 fun reduce(f: SourceFacts): Pair<SourceState, ReasonCode> =
     when {
-        // 🔴 FIRST, and that position is the requirement rather than a detail. A source the owner has
-        // never asked for has not FAILED — it has not been set up, and reporting it as a fault
-        // manufactures an owner intent and then blames them for it. Four branches below carry no
-        // `desiredOn` gate (`permissionGranted`, `pairing == REVOKED`, `identityPersistenceOk`,
-        // `storageOk`), so anything short of first lets one of them claim a never-chosen source.
+        // 🔴 FIRST: an existing switch store that could not be read fails closed for every source.
+        // Checking this before `!wishExpressed` keeps unreadable switches visibly in `needs attention`
+        // instead of misreporting them as `ready to set up` or owner-chosen `off`.
+        f.switchesUnreadable -> SourceState.NEEDS_ATTENTION to ReasonCode.WISH_STORE_UNREADABLE
+        // 🔴 Before fault branches: a source the owner has never asked for has not FAILED — it has
+        // not been set up, and reporting it as a fault manufactures an owner intent and then blames
+        // them for it. Four branches below carry no `desiredOn` gate (`permissionGranted`,
+        // `pairing == REVOKED`, `identityPersistenceOk`, `storageOk`), so anything short of this
+        // position lets one of them claim a never-chosen source.
         !f.wishExpressed -> SourceState.READY_TO_SET_UP to ReasonCode.NONE
         // 🔴 Before the fault branch, and for the same reason `!wishExpressed` is before it: the
         // owner has just said yes and the system is asking them. Reporting `needs attention:

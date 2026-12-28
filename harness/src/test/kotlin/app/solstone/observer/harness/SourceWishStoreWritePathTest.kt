@@ -67,13 +67,52 @@ class SourceWishStoreWritePathTest {
         }
         assertEquals(WishStoreState.Loaded(emptyMap()), read(""))
         assertEquals(WishStoreState.Loaded(emptyMap()), read("\n\n"))
-        for (damaged in listOf("audio", "audio\tO", "\u0000\u0000\u0000", "audio On\ncamera Off")) {
-            assertEquals(WishStoreState.Unreadable, read(damaged), damaged)
+        for (damaged in listOf("audio", "audio\tO", "\u0000\u0000\u0000", "audio On\ncamera Off", "\tOn")) {
+            val state = read(damaged)
+            assertIs<WishStoreState.Unreadable>(state, damaged)
+            assertEquals(WishStoreReadFailureKind.DAMAGED_CONTENT, state.kind, damaged)
+            assertTrue(state.detail.startsWith("parse error:"), "unexpected detail for $damaged: ${state.detail}")
+            assertFalse(state.detail.contains("audio"), "detail must not leak raw line text: ${state.detail}")
+            assertFalse(state.detail.contains("camera"), "detail must not leak raw line text: ${state.detail}")
         }
         assertEquals(
             WishStoreState.Loaded(mapOf("audio" to SourceWish.On, "later-source" to SourceWish.On, "camera" to SourceWish.Off)),
             read("audio\tOn\n\nlater-source\tOn\ncamera\t\naudio\t?\n"),
         )
+    }
+
+    @Test
+    fun unreadableIoAndInvalidUtf8ClassifyKindAndSanitizeDetails() {
+        val dir = Files.createTempDirectory("wish-io-sanitize").toFile()
+        val asDir = dir.resolve("source-wishes-dir")
+        assertTrue(asDir.mkdir())
+        val dirState = FileSourceWishStore(asDir).read()
+        assertIs<WishStoreState.Unreadable>(dirState)
+        assertEquals(WishStoreReadFailureKind.IO_ERROR, dirState.kind)
+        assertTrue(dirState.detail.isNotBlank())
+        assertFalse(dirState.detail.contains(asDir.absolutePath), "must strip file path: ${dirState.detail}")
+
+        val badUtf8 = dir.resolve("bad-utf8")
+        badUtf8.writeBytes(byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x80.toByte()))
+        val utf8State = FileSourceWishStore(badUtf8).read()
+        assertIs<WishStoreState.Unreadable>(utf8State)
+        assertEquals(WishStoreReadFailureKind.DAMAGED_CONTENT, utf8State.kind)
+        assertTrue(utf8State.detail.contains("MalformedInputException") || utf8State.detail.contains("CharacterCodingException"), utf8State.detail)
+
+        val codingDetail = sanitizeWishStoreError(java.nio.charset.MalformedInputException(1))
+        assertTrue(codingDetail.startsWith("MalformedInputException"), codingDetail)
+
+        val target = java.io.File("/data/user/0/app.solstone/files/source-wishes")
+        val ioErr = java.io.IOException(
+            "/data/user/0/app.solstone/files/source-wishes: open failed: EACCES (Permission denied) token=abc123456789012345678901234 https://journal.local/x 192.168.1.5:7657",
+        )
+        val sanitized = sanitizeWishStoreError(ioErr, target)
+        assertTrue(sanitized.startsWith("IOException:"), sanitized)
+        assertTrue(sanitized.contains("EACCES (Permission denied)"), sanitized)
+        assertFalse(sanitized.contains("/data/user"), sanitized)
+        assertFalse(sanitized.contains("abc123456789"), sanitized)
+        assertFalse(sanitized.contains("journal.local"), sanitized)
+        assertFalse(sanitized.contains("192.168.1.5"), sanitized)
     }
 
     @Test
@@ -98,7 +137,8 @@ class SourceWishStoreWritePathTest {
             },
         )
         val res2 = failingWriteStore.saveAll(mapOf("audio" to SourceWish.On))
-        assertEquals(WishSaveOutcome.OriginalIntact, res2)
+        assertIs<WishSaveOutcome.OriginalIntact>(res2)
+        assertTrue(res2.detail?.startsWith("write failed:") == true)
         assertEquals("audio\tOff\n", file.readText())
 
         val failingForceStore = FileSourceWishStore(
@@ -110,7 +150,7 @@ class SourceWishStoreWritePathTest {
             },
         )
         val res3 = failingForceStore.saveAll(mapOf("audio" to SourceWish.On))
-        assertEquals(WishSaveOutcome.OriginalIntact, res3)
+        assertIs<WishSaveOutcome.OriginalIntact>(res3)
         assertEquals("audio\tOff\n", file.readText())
 
         // 3. moveAtomic throws AtomicMoveNotSupportedException, then moveReplace throws without changing target -> OriginalIntact
@@ -126,7 +166,7 @@ class SourceWishStoreWritePathTest {
             },
         )
         val res4 = failingFallbackMoveStore.saveAll(mapOf("audio" to SourceWish.On))
-        assertEquals(WishSaveOutcome.OriginalIntact, res4)
+        assertIs<WishSaveOutcome.OriginalIntact>(res4)
         assertEquals("audio\tOff\n", file.readText())
 
         // 4. Failure during/after move where target file was altered -> Uncertain
@@ -144,7 +184,7 @@ class SourceWishStoreWritePathTest {
             },
         )
         val res5 = uncertainStore.saveAll(mapOf("audio" to SourceWish.On))
-        assertEquals(WishSaveOutcome.Uncertain, res5)
+        assertIs<WishSaveOutcome.Uncertain>(res5)
     }
 
     @Test
@@ -163,7 +203,7 @@ class SourceWishStoreWritePathTest {
             },
         )
 
-        assertEquals(WishSaveOutcome.Uncertain, store.saveAll(mapOf("audio" to SourceWish.Off)))
+        assertIs<WishSaveOutcome.Uncertain>(store.saveAll(mapOf("audio" to SourceWish.Off)))
         assertFalse(file.exists())
     }
 
@@ -193,7 +233,7 @@ class SourceWishStoreWritePathTest {
 
         val result = registry.setWish("audio", SourceWish.Off)
         assertIs<SourceToggleResult.NotSaved>(result)
-        assertEquals(WishSaveOutcome.OriginalIntact, (result as SourceToggleResult.NotSaved).outcome)
+        assertIs<WishSaveOutcome.OriginalIntact>(result.outcome)
 
         // Verify in-memory wish was rolled back to On
         val audioRow = registry.snapshot().sources.single { it.sourceId == "audio" }

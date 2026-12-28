@@ -114,10 +114,14 @@ class SourceRegistry(
     /** Ids the owner has actually expressed a wish for. ⛔ Not the same set as [wishes]'s keys. */
     private val expressed = LinkedHashSet<String>()
 
-    /** A store that exists and would not read. ⛔ Not the same as one that is absent. */
-    @Volatile private var storeUnreadable = false
+    /** A store that exists and would not read, with its sanitized diagnostic failure. */
+    @Volatile private var unreadableState: WishStoreState.Unreadable? = null
 
-    /** Runs after a store that would not read was read again and that changed what is on. */
+    val storeUnreadable: Boolean get() = unreadableState != null
+
+    fun unreadableState(): WishStoreState.Unreadable? = unreadableState
+
+    /** Runs after a store that would not read becomes readable again or is explicitly reset. */
     @Volatile var onStoreReadAgain: (() -> Unit)? = null
 
     /** The one source whose permission dialog is on screen, if any. */
@@ -137,31 +141,13 @@ class SourceRegistry(
                 expressed.addAll(persisted.keys)
             }
             WishStoreState.Absent -> Unit
-            WishStoreState.Unreadable -> {
-                // ⛔ Do NOT fall through to "nothing expressed". A store that will not read tells us
-                // nothing about what the owner chose, so we keep today's behaviour — every source
-                // resolves on and actuates — rather than reporting the whole install as never-set-up.
-                //
-                // 🔴 **[persisted] is filled here, and that is the load-bearing half.** Marking the
-                // ids expressed and stopping left `persisted` empty, so the resolution below fell to
-                // `?: SourceWish.Off` and an unreadable store reported every source as **`off`** —
-                // the owner's own deliberate choice — and actuated none of them. That is the same
-                // catastrophe this branch exists to prevent, reached through the other door, and
-                // *worse* than the one it was written against: `ready to set up` at least says
-                // nothing was asked for, while `off` claims the owner asked for silence.
-                //
-                // ⚠ Filling `persisted` also decides what an owner act writes: `persistWish` sends
-                // `persisted.toMap()`, so the first explicit choice **repairs the file** with the
-                // full honest resolved state. ⛔ Nothing writes before that — [backfill] returns
-                // early while [storeUnreadable] — so unreadable bytes are never overwritten by a
-                // guess, only by an owner.
-                storeUnreadable = true
-                registrations.filter {
-                    it.sourceId != "screen" && it.sourceId !in SOURCES_WITHOUT_OBSERVER
-                }.forEach {
-                    expressed.add(it.sourceId)
-                    persisted[it.sourceId] = SourceWish.On
-                }
+            is WishStoreState.Unreadable -> {
+                // ⛔ Fail closed for every source. An unreadable switch store tells us nothing about
+                // what the owner chose, so nothing actuates and every source surfaces `NEEDS_ATTENTION`
+                // with `WISH_STORE_UNREADABLE` (with `wishExpressed = false` so detail views never claim
+                // the owner chose `Off`). The unreadable file on disk stays untouched until a retry
+                // succeeds or the owner explicitly chooses to start with switches off.
+                unreadableState = state
             }
         }
         // 🔴 `?: SourceWish.Off`, and the flip is the behaviour half of this rule. A source the owner
@@ -177,7 +163,8 @@ class SourceRegistry(
 
     override fun snapshot(): SourcesReadModel {
         val inputs = controller.globalFactInputs()
-        val globalFacts = sourceFactsFor(inputs)
+        val unreadable = unreadableState
+        val globalFacts = sourceFactsFor(inputs).copy(switchesUnreadable = unreadable != null)
         // ⚠ The observer row is an aggregate, not a source, so it has no wish of its own to express.
         // Leaving the fact at its `true` default keeps it out of the new branch deliberately.
         val (state, reason) = reduce(globalFacts)
@@ -188,13 +175,30 @@ class SourceRegistry(
                 paired = globalFacts.pairing == PairingFact.PAIRED,
             ),
             sources = bound.map { it.status(globalFacts, inputs.permissionStatus) },
+            unreadableSwitches = unreadable,
         )
     }
 
-    override fun setWish(sourceId: String, wish: SourceWish): SourceToggleResult {
-        readStoreAgain()
+    override fun setWish(sourceId: String, wish: SourceWish): SourceToggleResult =
+        setWish(sourceId, wish, onCommitted = {})
+
+    fun setWish(
+        sourceId: String,
+        wish: SourceWish,
+        onCommitted: () -> Unit,
+    ): SourceToggleResult {
+        val isScreenSessionOff = sourceId == "screen" && wish == SourceWish.Off
+        if (!isScreenSessionOff) {
+            tryReadStoreAgain()
+        }
         val wrapper = synchronized(lock) {
             if (sourceId !in wishes) return SourceToggleResult.UnknownSource
+            if (!isScreenSessionOff) {
+                val unreadable = unreadableState
+                if (unreadable != null) {
+                    return SourceToggleResult.NotSaved(WishSaveOutcome.OriginalIntact(unreadable.detail))
+                }
+            }
             // ⛔ One source's act writes one source's entry. Persisting the default-filled map here
             // is what manufactured expressed wishes for every other source.
             val outcome = persistWish(sourceId, wish)
@@ -203,40 +207,117 @@ class SourceRegistry(
             }
             bound.first { it.sourceId == sourceId }
         }
+        onCommitted()
         val result = wrapper.actuate(retryFailedStart = wish == SourceWish.On)
         notifyListeners()
         return result
     }
 
     /**
-     * Read a store that wouldn't read once more, before it is written or relied on. Every entry in it
-     * counts from then on, so a write for one source keeps the others' saved wishes.
+     * Non-destructively retries reading an unreadable switch store.
+     *
+     * Returns `true` when the store is readable (either already readable or just recovered), or
+     * `false` if it remains unreadable (updating [unreadableState] with the latest sanitized error).
      */
-    private fun readStoreAgain() {
+    fun tryReadStoreAgain(): Boolean {
+        var recovered = false
+        var detailChanged = false
         val changed = synchronized(lock) {
-            if (!storeUnreadable) return
-            val loaded = (wishStore.read() as? WishStoreState.Loaded)?.withoutScreenOn() ?: return
-            val before = wishes.toMap()
-            // What [expressOffIfUnexpressed] couldn't save. An entry in the store goes before it.
-            val owedOff = persisted.filter { (id, wish) -> wish == SourceWish.Off && id !in loaded }
-            storeUnreadable = false
-            persisted.clear()
-            persisted.putAll(loaded + owedOff)
-            // A live screen session is never in the store.
-            expressed.retainAll(setOf("screen"))
-            expressed.addAll(persisted.keys)
-            bound.filter { it.sourceId != "screen" }
-                .forEach { wishes[it.sourceId] = persisted[it.sourceId] ?: SourceWish.Off }
-            // If this isn't saved, it still counts now and goes with the next save.
-            if (owedOff.isNotEmpty()) wishStore.saveAll(persisted.toMap())
-            // As at a normal start, so a source without an entry goes on where it would have started.
-            backfill(controller.permissionStatus)
-            bound.filter { wishes[it.sourceId] != before[it.sourceId] }
+            val previousUnreadable = unreadableState ?: return true
+            when (val read = wishStore.read()) {
+                is WishStoreState.Unreadable -> {
+                    unreadableState = read
+                    detailChanged = read != previousUnreadable
+                    emptyList()
+                }
+                WishStoreState.Absent -> {
+                    val before = wishes.toMap()
+                    val owedOff = persisted.filter { (_, wish) -> wish == SourceWish.Off }
+                    unreadableState = null
+                    recovered = true
+                    persisted.clear()
+                    persisted.putAll(owedOff)
+                    expressed.retainAll(setOf("screen"))
+                    expressed.addAll(persisted.keys)
+                    bound.filter { it.sourceId != "screen" }
+                        .forEach { wishes[it.sourceId] = persisted[it.sourceId] ?: SourceWish.Off }
+                    if (owedOff.isNotEmpty()) wishStore.saveAll(persisted.toMap())
+                    backfill(controller.permissionStatus)
+                    bound.filter { wishes[it.sourceId] != before[it.sourceId] }
+                }
+                is WishStoreState.Loaded -> {
+                    val loaded = read.withoutScreenOn()
+                    val before = wishes.toMap()
+                    // What [expressOffIfUnexpressed] couldn't save. An entry in the store goes before it.
+                    val owedOff = persisted.filter { (id, wish) -> wish == SourceWish.Off && id !in loaded }
+                    unreadableState = null
+                    recovered = true
+                    persisted.clear()
+                    persisted.putAll(loaded + owedOff)
+                    // A live screen session is never in the store.
+                    expressed.retainAll(setOf("screen"))
+                    expressed.addAll(persisted.keys)
+                    bound.filter { it.sourceId != "screen" }
+                        .forEach { wishes[it.sourceId] = persisted[it.sourceId] ?: SourceWish.Off }
+                    // If this isn't saved, it still counts now and goes with the next save.
+                    if (owedOff.isNotEmpty()) wishStore.saveAll(persisted.toMap())
+                    // As at a normal start, so a source without an entry goes on where it would have started.
+                    backfill(controller.permissionStatus)
+                    bound.filter { wishes[it.sourceId] != before[it.sourceId] }
+                }
+            }
         }
-        changed.forEach { it.actuate() }
-        notifyListeners()
-        // Posted, so a choice that is being saved now is in place first.
-        if (changed.isNotEmpty()) main.post { onStoreReadAgain?.invoke() }
+        if (recovered) {
+            changed.forEach { it.actuate() }
+            notifyListeners()
+            // Posted, so a choice that is being saved now is in place first.
+            main.post { onStoreReadAgain?.invoke() }
+            return true
+        }
+        if (detailChanged) {
+            notifyListeners()
+        }
+        return false
+    }
+
+    /**
+     * Explicit owner recovery action: replaces the switches store with an explicit all-off store
+     * for capture-permission sources (so neither Welcome nor permission backfill re-enables
+     * anything on future launches). Honors the owner's confirmed choice even if a transient read
+     * error cleared concurrently before confirmation reached this lock.
+     */
+    fun resetUnreadableStore(): WishSaveOutcome {
+        var changed: List<BoundSource> = emptyList()
+        val outcome = synchronized(lock) {
+            val before = wishes.toMap()
+            val resetMap = LinkedHashMap<String, SourceWish>()
+            // Preserve any in-memory owedOff entries recorded while unreadable.
+            persisted.filter { (_, wish) -> wish == SourceWish.Off }.forEach { (id, wish) ->
+                resetMap[id] = wish
+            }
+            // Write explicit `Off` for every capture-permission source (excluding `screen`, which
+            // never persists `On`) so `backfill()` will never resurrect granted permissions on
+            // resume or process restart, while passive sources remain unexpressed until configured.
+            bound.filter { it.registration.captureForegroundType != null && it.sourceId != "screen" }
+                .forEach { resetMap[it.sourceId] = SourceWish.Off }
+            val saveOutcome = wishStore.saveAll(resetMap)
+            if (saveOutcome is WishSaveOutcome.Committed) {
+                unreadableState = null
+                persisted.clear()
+                persisted.putAll(resetMap)
+                expressed.retainAll(setOf("screen"))
+                expressed.addAll(persisted.keys)
+                bound.filter { it.sourceId != "screen" }
+                    .forEach { wishes[it.sourceId] = persisted[it.sourceId] ?: SourceWish.Off }
+                changed = bound.filter { wishes[it.sourceId] != before[it.sourceId] }
+            }
+            saveOutcome
+        }
+        if (outcome is WishSaveOutcome.Committed) {
+            changed.forEach { it.actuate() }
+            notifyListeners()
+        }
+        return outcome
     }
 
     private fun WishStoreState.Loaded.withoutScreenOn(): Map<String, SourceWish> =
@@ -265,7 +346,7 @@ class SourceRegistry(
             if (priorWish != null) wishes[sourceId] = priorWish else wishes.remove(sourceId)
         } else {
             // The file now holds exactly [persisted], so it no longer counts as one that wouldn't read.
-            storeUnreadable = false
+            unreadableState = null
         }
         return outcome
     }
@@ -380,23 +461,20 @@ class SourceRegistry(
      * it has no entry for the source, or with the next choice that replaces it.
      */
     fun expressOffIfUnexpressed(sourceId: String): Boolean {
-        readStoreAgain()
-        // With an unreadable store it was assumed on, so it may have been started and be waiting for
-        // the permission.
-        var assumedOn: BoundSource? = null
+        tryReadStoreAgain()
         val wrote = synchronized(lock) {
             if (sourceId !in wishes) return false
             if (!storeUnreadable && sourceId in expressed) return false
             wishes[sourceId] = SourceWish.Off
             if (storeUnreadable) {
+                // Record owedOff in memory without overwriting the unreadable file; if the store
+                // later recovers without an entry for this source, owedOff keeps it off.
                 persisted[sourceId] = SourceWish.Off
-                assumedOn = bound.first { it.sourceId == sourceId }
                 false
             } else {
                 persistWish(sourceId, SourceWish.Off) is WishSaveOutcome.Committed
             }
         }
-        assumedOn?.actuate()
         notifyListeners()
         return wrote
     }
@@ -407,11 +485,11 @@ class SourceRegistry(
      * sources now has a saved entry; ⛔ on false the caller must not ask, because the grant could turn
      * a source on.
      *
-     * ⚠ Unlike [expressOffIfUnexpressed], a store that would not read changes nothing here: a source
-     * assumed on may be the owner's own, and not asking is enough to keep the two apart.
+     * ⚠ Unlike [expressOffIfUnexpressed], a store that would not read changes nothing here and
+     * returns false so external permission prompts stay blocked while switches cannot be read.
      */
     fun expressOffBeforeAsking(permissions: Collection<String>): Boolean {
-        readStoreAgain()
+        tryReadStoreAgain()
         val sourceIds = bound.map { it.sourceId }.filter { id -> requiredPermissions(id).any { it in permissions } }
         val settled = synchronized(lock) {
             !storeUnreadable && sourceIds.filter { it !in expressed }.all {
@@ -438,7 +516,7 @@ class SourceRegistry(
     }
 
     fun clearExpressedWish(sourceId: String): Boolean {
-        readStoreAgain()
+        tryReadStoreAgain()
         if (storeUnreadable) return false
         val changed = synchronized(lock) {
             if (sourceId !in expressed) return true
@@ -482,7 +560,7 @@ class SourceRegistry(
 
     /** Whether the store was read and doesn't say `On`. ⛔ A store that would not read says nothing either way. */
     fun isReadAndNotOn(sourceId: String): Boolean {
-        readStoreAgain()
+        tryReadStoreAgain()
         return synchronized(lock) { !storeUnreadable && persisted[sourceId] != SourceWish.On }
     }
 
@@ -602,6 +680,7 @@ class SourceRegistry(
             val facts = selectedFacts.copy(
                 wishExpressed = isExpressed,
                 permissionRequestInFlight = permissionRequestFor == sourceId,
+                switchesUnreadable = globalFacts.switchesUnreadable,
             )
             val (state, reason) = reduce(facts)
             return SourceStatus(

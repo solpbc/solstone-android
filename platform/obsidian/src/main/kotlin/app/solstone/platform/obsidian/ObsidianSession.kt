@@ -210,6 +210,15 @@ class ObsidianSession(
         stopRequested = true
         checks.submit { if (!saved) fault = "wish_not_saved"; refresh() }
     }
+
+    /** Reconciles scheduling and UI state right after `source-wishes` recovers or resets. */
+    fun onSwitchesReadable() = checks.submit {
+        settleWhatIsOwed()
+        if (backgroundWanted()) checks.scheduleBackground() else checks.stopScheduling()
+        checks.reschedule()
+        refresh()
+        if (allowsDelivery()) checks.checkNow()
+    }
     private fun acknowledgeOwnerStop(token: String?) {
         if (token == null) ledger.remove(global, "settings", "owner_stop_ack")
         else ledger.put(global, "settings", "owner_stop_ack", token)

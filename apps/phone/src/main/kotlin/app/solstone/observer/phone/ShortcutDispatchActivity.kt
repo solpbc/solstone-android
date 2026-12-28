@@ -68,8 +68,15 @@ class ShortcutDispatchActivity : Activity() {
     }
 
     private fun handleWidgetAudioStart(app: PhoneApplication) {
-        // Told that nothing is running, the decision has no reason to turn audio off.
-        val nothingRunning = ExternalAudioState(fgsLive = false, micHeld = false, audioWishOn = false)
+        // Told that nothing is running, the decision has no reason to turn audio off, while still
+        // consulting unreadable-switches state so a broken switch file opens diagnosis instead of
+        // attempting to start capture.
+        val nothingRunning = ExternalAudioState(
+            fgsLive = false,
+            micHeld = false,
+            audioWishOn = false,
+            switchesUnreadable = app.isWishStoreUnreadable(),
+        )
         val answer = answerAudioTap(app, TRIGGER_SOURCE_WIDGET) { nothingRunning }
         // The switch flips itself on the tap. A start redraws the widget; without one, it would go on reading on.
         if (answer != AudioToggleAction.START) app.redrawWidget()
@@ -93,6 +100,7 @@ class ShortcutDispatchActivity : Activity() {
             audioWishOn = state.audioWishOn,
             micGranted = granted(Manifest.permission.RECORD_AUDIO),
             isKeyguardLocked = locked,
+            switchesUnreadable = state.switchesUnreadable,
         )
         when (answer) {
             AudioToggleAction.OPEN_SHELL -> openShell()
