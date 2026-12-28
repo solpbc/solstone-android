@@ -1407,6 +1407,7 @@ class FolderEngine(
                 updated.files[unread.relPath] = unread.copy(modifiedMs = fromMs)
             }
         }
+        val firstSights = HashMap<String, FolderSight>()
         val settlingBefore = photoSettlingDeadlinesMs.remove(updated.id)
         // A plain rename doesn't bring the file itself.
         val waitingPaths = updated.pending
@@ -1431,6 +1432,7 @@ class FolderEngine(
                 val existing = updated.files[file.relPath]
                 val knownShot = existing?.kind == FileKind.SCREENSHOT
                 if (isDelayedPhotoWrite(updated, file, nowMs, knownShot)) {
+                    if (existing == null) firstSights[file.relPath] = folder.inventory.sight(file, nowMs, wasSettingUp)
                     settlingPaths.add(file.relPath)
                     recordSettleDeadline(updated.id, file.metadata.modifiedMs)
                     continue
@@ -1534,7 +1536,7 @@ class FolderEngine(
         }
 
         val finalRecord = updated.copy(
-            inventory = folder.inventory.recording(walk, updated, nowMs),
+            inventory = folder.inventory.recording(walk, updated, nowMs, firstSights),
             cantRead = unreadable,
             backfillTotal = if (queuedNow > 0L) updated.backfillDone + queuedNow else updated.backfillTotal,
         )

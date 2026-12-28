@@ -371,16 +371,23 @@ class PhotoFolderEngineTest {
         }
         val engine = open()
         val id = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "DCIM/Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
-        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        val old = clock.nowMs() - 864_000_000L
+        fs.put(PRIMARY_CAMERA_TREE, "there.jpg", buildSyntheticJpeg(dateTimeOriginal = "2026:07:01 10:00:00"), modifiedMs = old)
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
         clock.advanceMs(5_000L)
         val fresh = clock.nowMs()
         fs.put(PRIMARY_CAMERA_TREE, "new.jpg", buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 12:00:00"), modifiedMs = fresh)
         engine.scanAll(id)
         assertNotNull(engine.nextPhotoSettleDelayMs())
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
         clock.advanceMs(50_000L)
         val restarted = open()
         restarted.scanAll(id)
-        val addition = restarted.folderById(id)!!.pending.single()
+        val pending = restarted.folderById(id)!!.pending
+        val previous = pending.single { it.relPath == "there.jpg" }
+        assertEquals(true, previous.alreadyThere)
+        assertEquals(old, previous.eventMs)
+        val addition = pending.single { it.relPath == "new.jpg" }
         assertEquals(false, addition.alreadyThere)
         assertEquals(fresh, addition.eventMs)
     }
