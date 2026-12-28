@@ -42,6 +42,12 @@ data class PhoneObserverWidgetModel(
     val syncText: String?,
     val syncDetail: String? = null,
     val colors: Set<PhoneObserverWidgetColorRole>,
+    /**
+     * Whether a tap turns audio off. ⚠ Not [audioChecked]: a live microphone can sit behind a switch
+     * that shows off, and the owner must always be able to stop it. With nothing live, a switch that
+     * shows off turns audio on, whatever was saved.
+     */
+    val tapTurnsAudioOff: Boolean = false,
 )
 
 private val FGS_CAPTURE_SOURCE_IDS = setOf("audio", "camera", "location", "screen")
@@ -97,6 +103,7 @@ fun renderPhoneObserverWidget(
     startOutcome: PhoneWidgetStartOutcome,
     notice: ReasonCode = ReasonCode.NONE,
     keptCurrent: Boolean = true,
+    micHeld: Boolean = false,
 ): PhoneObserverWidgetModel {
     val audio = readModel?.sources?.singleOrNull { it.sourceId == "audio" }
     val audioWish = audio?.wish
@@ -173,5 +180,6 @@ fun renderPhoneObserverWidget(
             add(PhoneObserverWidgetColorRole.CONTENT)
             add(if (needsAttention) PhoneObserverWidgetColorRole.ATTENTION else PhoneObserverWidgetColorRole.ACTIVE)
         },
+        tapTurnsAudioOff = keptCurrent && (micHeld || audioWishOn),
     )
 }

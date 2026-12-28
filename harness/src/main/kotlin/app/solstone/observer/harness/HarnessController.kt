@@ -98,6 +98,7 @@ class HarnessController(
     private val currentDeviceLabel: () -> String = { deviceLabel },
 ) {
 
+    /** ⛔ Set before the lifecycle is told, both ways: it may start on another thread, and goes by this. */
     var desiredOn: Boolean
         get() = desiredObservingStore.isDesiredOn()
         private set(value) {
@@ -173,8 +174,8 @@ class HarnessController(
             lastStartRefused = true
             return false
         }
-        observerLifecycle.start()
         desiredOn = true
+        observerLifecycle.start()
         lastStartRefused = false
         opportunisticSync?.start()
         return true
@@ -186,8 +187,8 @@ class HarnessController(
             lastStartRefused = true
             return readiness
         }
-        observerLifecycle.startWhenAlreadyForeground()
         desiredOn = true
+        observerLifecycle.startWhenAlreadyForeground()
         lastStartRefused = false
         opportunisticSync?.start()
         return readiness
@@ -199,8 +200,8 @@ class HarnessController(
 
     fun stop() {
         opportunisticSync?.stop()
-        observerLifecycle.stop()
         desiredOn = false
+        observerLifecycle.stop()
         lastStartRefused = false
     }
 
@@ -310,13 +311,21 @@ class HarnessController(
     }
 
     fun ensureObserving() {
-        if (blockStartWhenEffectiveEmpty?.invoke() == true) {
-            val blocked = onEffectiveCaptureEmpty
-            if (blocked != null) blocked() else stop()
-            return
-        }
+        if (stopIfNothingToTakeIn()) return
         desiredOn = true
         reconcile(ObserverStartMode.VisibleStart)
+    }
+
+    /**
+     * Stops intake, and stops wanting it, when no source that is on can be taken in. Also for a source
+     * that ended without the owner turning it off: left wanted, intake with nothing to do reads as a
+     * fault. ⚠ Never recorded as the owner's stop. Returns whether it stopped.
+     */
+    fun stopIfNothingToTakeIn(): Boolean {
+        if (blockStartWhenEffectiveEmpty?.invoke() != true) return false
+        val blocked = onEffectiveCaptureEmpty
+        if (blocked != null) blocked() else stop()
+        return true
     }
 
     fun withScanSession(block: () -> Unit): Boolean {

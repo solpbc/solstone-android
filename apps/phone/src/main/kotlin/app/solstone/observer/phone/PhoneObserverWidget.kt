@@ -127,7 +127,7 @@ internal fun PhoneObserverWidgetContent(model: PhoneObserverWidgetModel) {
     val content = colorFor(PhoneObserverWidgetColorRole.CONTENT)
     val attention = colorFor(PhoneObserverWidgetColorRole.ATTENTION)
     val label = sourceLabel(PHONE_WIDGET_AUDIO_SOURCE_ID)
-    val action = if (model.audioWishOn) {
+    val action = if (model.tapTurnsAudioOff) {
         actionRunCallback<PhoneWidgetOffAction>()
     } else {
         actionStartService(

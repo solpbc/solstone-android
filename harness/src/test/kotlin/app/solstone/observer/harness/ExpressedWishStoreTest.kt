@@ -6,6 +6,7 @@ package app.solstone.observer.harness
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SilencedFact
 import app.solstone.core.model.SourceState
+import app.solstone.core.sources.SOURCES_WITHOUT_OBSERVER
 import app.solstone.core.sources.EmissionSink
 import app.solstone.core.sources.SourceCondition
 import app.solstone.platform.fgs.CaptureForegroundType
@@ -803,6 +804,62 @@ class ExpressedWishStoreTest {
             mapOf("audio" to SourceWish.On, "location" to SourceWish.Off, "camera" to SourceWish.Off),
             store.writes.single(),
         )
+    }
+
+    /** Saves are atomic, so this is rare. Read as no entry, the granted camera would turn itself on. */
+    @Test
+    fun aSourceWhoseSavedLineIsDamagedStaysOffAndTheRestKeepTheirChoices() {
+        val file = java.nio.file.Files.createTempDirectory("harness-damaged").toFile().resolve("source-wishes")
+        file.writeText("audio\tOn\ncamera\tOf\n")
+        val fakes = threeRunningFakes()
+        val f = fixture(permissionStatus = grantedPermissions(), snapshot = snapshot())
+        f.desiredStore.setDesiredOn(true)
+        val registry = registryOver(f, fakes, FileSourceWishStore(file))
+        registry.engines.forEach { it.start(EmissionSink { }) }
+
+        val wishes = registry.snapshot().sources.associate { it.sourceId to it.wish }
+        assertEquals(mapOf("audio" to SourceWish.On, "location" to SourceWish.On, "camera" to SourceWish.Off), wishes)
+        assertEquals(0, fakes.getValue("camera").startCalls)
+        assertEquals(1, fakes.getValue("audio").startCalls)
+    }
+
+    @Test
+    fun sourcesOutsideTheObserverAreNeverAssumedOnWhenTheStoreCannotBeRead() {
+        val store = UnreadableWishStore()
+        val outside = SOURCES_WITHOUT_OBSERVER.map { calendarRegistration().copy(sourceId = it) }
+        val registry = SourceRegistry(
+            fixture(permissionStatus = grantedPermissions(), snapshot = snapshot()).controller,
+            listOf(reg("audio", CaptureForegroundType.MICROPHONE), reg("location", CaptureForegroundType.LOCATION)) + outside,
+            MainPoster { it() },
+            store,
+        )
+        registry.snapshot().sources.filter { it.sourceId in SOURCES_WITHOUT_OBSERVER }.forEach {
+            assertEquals(SourceWish.Off, it.wish, it.sourceId)
+            assertFalse(it.wishExpressed, it.sourceId)
+        }
+        registry.setWish("location", SourceWish.Off)
+        assertEquals(listOf(mapOf("audio" to SourceWish.On, "location" to SourceWish.Off)), store.writes)
+    }
+
+    @Test
+    fun aStoreThatCouldNotBeReadCountsAsReadOnceAChoiceIsSavedOverIt() {
+        val store = UnreadableWishStore()
+        val registry = SourceRegistry(
+            fixture(permissionStatus = allDenied(), snapshot = snapshot()).controller,
+            listOf(
+                reg("audio", CaptureForegroundType.MICROPHONE),
+                reg("screen", CaptureForegroundType.MEDIA_PROJECTION),
+                screenshotsRegistration(),
+            ),
+            MainPoster { it() },
+            store,
+        )
+        registry.setWish("screen", SourceWish.Off)
+        assertTrue(store.writes.isEmpty())
+        assertFalse(registry.isReadAndNotOn("screenshots"), "ending a screen session saves nothing")
+
+        registry.setWish("audio", SourceWish.Off)
+        assertTrue(registry.isReadAndNotOn("screenshots"))
     }
 
     /** A registry made while its saved file is there and can't be read. By the time [act] runs it can. */

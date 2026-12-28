@@ -272,6 +272,7 @@ class PhoneObserverWidgetRuntimeTest {
                 PhoneObserverWidgetColorRole.CONTENT,
                 PhoneObserverWidgetColorRole.ATTENTION,
             ),
+            tapTurnsAudioOff = true,
         )
 
     private val application: PhoneApplication

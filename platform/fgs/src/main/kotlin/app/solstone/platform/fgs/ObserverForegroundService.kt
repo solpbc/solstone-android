@@ -114,6 +114,12 @@ class ObserverForegroundService : Service() {
                         removeForegroundNotification()
                         stopSelf()
                     }
+                    // Only now, because these can set the whole app up, and Android waits for the entry above.
+                    if (isIntakeStart) {
+                        // With nothing wanted that needs this service, no one refused: the rest goes on without it.
+                        if (wished?.isEmpty() == true) intakeStartHandler?.onIntakeStartedWithoutObserver()
+                        else dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
+                    }
                     return if (stopAction.restartSticky) START_STICKY else START_NOT_STICKY
                 }
 
@@ -159,10 +165,7 @@ class ObserverForegroundService : Service() {
                     if (plan.dispatchRehydrate) {
                         dispatchRehydrate(hook)
                     }
-                    widgetSourceId?.let(::dispatchWidgetStartAccepted)
-                    if (isIntakeStart && widgetSourceId == null) {
-                        intakeStartHandler?.invoke()
-                    }
+                    dispatchStartAccepted(widgetSourceId, isIntakeStart)
                     if (plan.postAttentionOn102) {
                         postAttentionNotification(this)
                     }
@@ -197,18 +200,18 @@ class ObserverForegroundService : Service() {
                     dispatchForegroundChanged(true)
                 } catch (e: SecurityException) {
                     handleStartFailure(this, e.javaClass.simpleName)
-                    widgetSourceId?.let { dispatchWidgetStartRefused(it, ReasonCode.PERMISSION_REVOKED) }
+                    dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
                     stopSelf()
                     return START_STICKY
                 } catch (e: IllegalArgumentException) {
                     handleStartFailure(this, e.javaClass.simpleName)
-                    widgetSourceId?.let { dispatchWidgetStartRefused(it, ReasonCode.PERMISSION_REVOKED) }
+                    dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
                     stopSelf()
                     return START_STICKY
                 } catch (e: RuntimeException) {
                     handleStartFailure(this, e.javaClass.simpleName)
                     val reason = widgetRefusalReasonForStartException(e.javaClass.simpleName)
-                    widgetSourceId?.let { dispatchWidgetStartRefused(it, reason) }
+                    dispatchStartRefused(widgetSourceId, isIntakeStart, reason)
                     stopSelf()
                     return START_STICKY
                 }
@@ -243,10 +246,7 @@ class ObserverForegroundService : Service() {
                 if (plan.dispatchRehydrate) {
                     dispatchRehydrate(hook)
                 }
-                widgetSourceId?.let(::dispatchWidgetStartAccepted)
-                if (isIntakeStart && widgetSourceId == null) {
-                    intakeStartHandler?.invoke()
-                }
+                dispatchStartAccepted(widgetSourceId, isIntakeStart)
                 if (plan.postAttentionOn102) {
                     postAttentionNotification(this)
                 }
@@ -274,10 +274,7 @@ class ObserverForegroundService : Service() {
             if (plan.dispatchRehydrate) {
                 dispatchRehydrate(hook)
             }
-            widgetSourceId?.let(::dispatchWidgetStartAccepted)
-            if (isIntakeStart && widgetSourceId == null) {
-                intakeStartHandler?.invoke()
-            }
+            dispatchStartAccepted(widgetSourceId, isIntakeStart)
             if (plan.postAttentionOn102) {
                 postAttentionNotification(this)
             }
@@ -303,7 +300,7 @@ class ObserverForegroundService : Service() {
         )
         if (!plan.enterForeground) {
             handleStartFailure(this, "EmptyCaptureForegroundSubset")
-            widgetSourceId?.let { dispatchWidgetStartRefused(it, ReasonCode.PERMISSION_REVOKED) }
+            dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
             stopSelf()
             return START_STICKY
         }
@@ -324,18 +321,18 @@ class ObserverForegroundService : Service() {
             dispatchForegroundChanged(true)
         } catch (e: SecurityException) {
             handleStartFailure(this, e.javaClass.simpleName)
-            widgetSourceId?.let { dispatchWidgetStartRefused(it, ReasonCode.PERMISSION_REVOKED) }
+            dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
             stopSelf()
             return START_STICKY
         } catch (e: IllegalArgumentException) {
             handleStartFailure(this, e.javaClass.simpleName)
-            widgetSourceId?.let { dispatchWidgetStartRefused(it, ReasonCode.PERMISSION_REVOKED) }
+            dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
             stopSelf()
             return START_STICKY
         } catch (e: RuntimeException) {
             handleStartFailure(this, e.javaClass.simpleName)
             val reason = widgetRefusalReasonForStartException(e.javaClass.simpleName)
-            widgetSourceId?.let { dispatchWidgetStartRefused(it, reason) }
+            dispatchStartRefused(widgetSourceId, isIntakeStart, reason)
             stopSelf()
             return START_STICKY
         }
@@ -347,10 +344,7 @@ class ObserverForegroundService : Service() {
         if (plan.dispatchRehydrate) {
             dispatchRehydrate(hook)
         }
-        widgetSourceId?.let(::dispatchWidgetStartAccepted)
-        if (isIntakeStart && widgetSourceId == null) {
-            intakeStartHandler?.invoke()
-        }
+        dispatchStartAccepted(widgetSourceId, isIntakeStart)
         if (plan.postAttentionOn102) {
             postAttentionNotification(this)
         }
@@ -489,6 +483,17 @@ class ObserverForegroundService : Service() {
             widgetStartHandler?.onForegroundServiceStartRefused(sourceId, reason)
         }
 
+        /** A widget start names its source. The notification's start names none and stands for all of them. */
+        fun dispatchStartAccepted(widgetSourceId: String?, isIntakeStart: Boolean) {
+            if (widgetSourceId != null) dispatchWidgetStartAccepted(widgetSourceId)
+            else if (isIntakeStart) intakeStartHandler?.onIntakeStarted()
+        }
+
+        fun dispatchStartRefused(widgetSourceId: String?, isIntakeStart: Boolean, reason: ReasonCode) {
+            if (widgetSourceId != null) dispatchWidgetStartRefused(widgetSourceId, reason)
+            else if (isIntakeStart) intakeStartHandler?.onIntakeStartRefused(reason)
+        }
+
         fun dispatchLifecycle(line: String) {
             lifecycleDiag?.invoke(line)
         }
@@ -580,7 +585,7 @@ class ObserverForegroundService : Service() {
             Intent(context, ObserverForegroundService::class.java).putExtra(EXTRA_INTAKE_START, true)
 
         @Volatile
-        var intakeStartHandler: (() -> Unit)? = null
+        var intakeStartHandler: ObserverIntakeStartHandler? = null
 
         private fun dispatchForegroundChanged(live: Boolean) {
             runCatching { onForegroundChanged?.invoke(live) }.onFailure {
@@ -718,6 +723,13 @@ class ObserverForegroundService : Service() {
 
     fun interface ObserverServiceRehydrator {
         fun onForegroundServiceStarted()
+    }
+
+    interface ObserverIntakeStartHandler {
+        fun onIntakeStarted()
+        /** Nothing that is on needs the observer, so it isn't started. */
+        fun onIntakeStartedWithoutObserver()
+        fun onIntakeStartRefused(reason: ReasonCode)
     }
 
     interface ObserverWidgetStartHandler {

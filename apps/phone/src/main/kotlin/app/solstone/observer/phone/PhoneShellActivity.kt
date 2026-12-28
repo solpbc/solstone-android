@@ -3890,8 +3890,11 @@ class PhoneShellActivity : ComponentActivity() {
      * on `needs attention` / `permissions needed` with **no system dialog in between** — a fault
      * word arriving as the direct result of saying yes. ⛔ Do not split the two: the toggle and the
      * prompt are one owner action.
+     *
+     * ⚠ Their stop is cleared, and intake started, only once the permission is there ([sourceOnStep]).
+     * An owner who paused and then says no to the dialog is still paused.
      */
-    private fun onSourceWish(sourceId: String, wish: SourceWish) {
+    internal fun onSourceWish(sourceId: String, wish: SourceWish) {
         if (sourceId == "obsidian") {
             if (wish == SourceWish.On) enableObsidian() else ObsidianRuntimes.current?.turnOff()
             return
@@ -3904,22 +3907,17 @@ class PhoneShellActivity : ComponentActivity() {
         if (wish == SourceWish.On) {
             val prior = priorWishFor(sourceId)
             val result = sourcesViewModel.setWish(sourceId, SourceWish.On)
-            if (result is app.solstone.observer.harness.SourceToggleResult.NotSaved) {
-                return
+            val granted = container.sources.requiredPermissions(sourceId).all {
+                checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
             }
-            if (sourceId == "audio") {
-                PhoneAudioOffNoticeStore(this).clear()
+            when (sourceOnStep(result, granted)) {
+                SourceOnStep.NOT_SAVED -> Unit
+                SourceOnStep.ASK -> routePermissionRequest(sourceId, prior)
+                SourceOnStep.BEGIN -> {
+                    (application as PhoneApplication).beginSource(sourceId, container)
+                    requestNotificationsOnce()
+                }
             }
-            ownerStopped.clear()
-            container.controller.ensureObserving()
-            val missing = container.sources.requiredPermissions(sourceId).any {
-                checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
-            }
-            if (missing) {
-                routePermissionRequest(sourceId, prior)
-                return
-            }
-            requestNotificationsOnce()
         } else {
             if (sourceId == "audio") {
                 (application as? PhoneApplication)?.turnAudioOffFromApp()
@@ -4427,13 +4425,11 @@ class PhoneShellActivity : ComponentActivity() {
             if (awaiting != null) {
                 if (allGranted) {
                     val result = sourcesViewModel.setWish(awaiting.sourceId, SourceWish.On)
-                    if (result !is app.solstone.observer.harness.SourceToggleResult.NotSaved && awaiting.sourceId == "audio") {
-                        PhoneAudioOffNoticeStore(this).clear()
-                    }
-                    ownerStopped.clear()
-                    container.controller.ensureObserving()
-                    if (ObserverForegroundService.heldCaptureForegroundTypes != null) {
-                        ObserverForegroundService.refreshRunningCaptureTypes(applicationContext)
+                    if (sourceOnStep(result, granted = true) == SourceOnStep.BEGIN) {
+                        (application as PhoneApplication).beginSource(awaiting.sourceId, container)
+                        if (ObserverForegroundService.heldCaptureForegroundTypes != null) {
+                            ObserverForegroundService.refreshRunningCaptureTypes(applicationContext)
+                        }
                     }
                     capturePermissionRequests.clearAwaiting()
                 } else {

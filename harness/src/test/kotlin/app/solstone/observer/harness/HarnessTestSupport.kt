@@ -31,12 +31,16 @@ internal class FakeLifecycle : ObserverLifecycle {
     var starts = 0
     var stops = 0
     var restarts = 0
+    var onStart: () -> Unit = {}
+    var onStop: () -> Unit = {}
 
     override fun start() {
+        onStart()
         starts += 1
     }
 
     override fun stop() {
+        onStop()
         stops += 1
     }
 

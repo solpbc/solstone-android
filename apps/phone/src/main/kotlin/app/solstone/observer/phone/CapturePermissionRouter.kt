@@ -3,6 +3,8 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.observer.harness.SourceToggleResult
+
 enum class CapturePermissionRoute { AlreadyGranted, RequestDialog, OpenAppSettings }
 
 fun capturePermissionRoute(
@@ -28,3 +30,16 @@ fun denialWishWrite(prior: PriorSourceWish): DenialWishWrite =
         PriorSourceWish.Off -> DenialWishWrite.KeepOff
         PriorSourceWish.On -> DenialWishWrite.KeepOn
     }
+
+/** What is left to do once turning a source on has tried to save the choice. */
+enum class SourceOnStep { NOT_SAVED, ASK, BEGIN }
+
+/**
+ * ⛔ The owner's stop is cleared and intake started only at [SourceOnStep.BEGIN]. Before their answer
+ * to the permission request there is nothing to start, and they may still say no.
+ */
+fun sourceOnStep(saved: SourceToggleResult, granted: Boolean): SourceOnStep = when {
+    saved is SourceToggleResult.NotSaved -> SourceOnStep.NOT_SAVED
+    !granted -> SourceOnStep.ASK
+    else -> SourceOnStep.BEGIN
+}

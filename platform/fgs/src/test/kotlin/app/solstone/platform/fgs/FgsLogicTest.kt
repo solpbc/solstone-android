@@ -350,6 +350,38 @@ class FgsLogicTest {
     }
 
     @Test
+    fun eachStartReportsToTheSurfaceItCameFrom() {
+        val heard = mutableListOf<String>()
+        ObserverForegroundService.widgetStartHandler = object : ObserverForegroundService.ObserverWidgetStartHandler {
+            override fun onForegroundServiceStarted(sourceId: String) { heard += "widget started $sourceId" }
+            override fun onForegroundServiceStartRefused(sourceId: String, reason: ReasonCode) { heard += "widget refused $reason" }
+        }
+        ObserverForegroundService.intakeStartHandler = object : ObserverForegroundService.ObserverIntakeStartHandler {
+            override fun onIntakeStarted() { heard += "intake started" }
+            override fun onIntakeStartedWithoutObserver() { heard += "intake started without the observer" }
+            override fun onIntakeStartRefused(reason: ReasonCode) { heard += "intake refused $reason" }
+        }
+        try {
+            for ((widget, intake) in listOf("audio" to false, null to true, null to false)) {
+                ObserverForegroundService.dispatchStartAccepted(widget, intake)
+                ObserverForegroundService.dispatchStartRefused(widget, intake, ReasonCode.PERMISSION_REVOKED)
+            }
+        } finally {
+            ObserverForegroundService.widgetStartHandler = null
+            ObserverForegroundService.intakeStartHandler = null
+        }
+        assertEquals(
+            listOf(
+                "widget started audio",
+                "widget refused PERMISSION_REVOKED",
+                "intake started",
+                "intake refused PERMISSION_REVOKED",
+            ),
+            heard,
+        )
+    }
+
+    @Test
     fun widgetStartRefusalHasNoReportingChannelOtherThanTheInstalledHandler() {
         ObserverForegroundService.widgetStartHandler = null
         ObserverForegroundService.dispatchWidgetStartRefused("audio", ReasonCode.FOREGROUND_START_NOT_ALLOWED)

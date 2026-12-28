@@ -4,7 +4,7 @@
 package app.solstone.observer.phone
 
 import app.solstone.core.model.ReasonCode
-import app.solstone.core.sources.CALENDAR_STREAM
+import app.solstone.core.sources.SOURCES_WITHOUT_OBSERVER
 import app.solstone.observer.harness.SourceWish
 import app.solstone.observer.harness.WishSaveOutcome
 import app.solstone.observer.harness.WishStoreState
@@ -107,10 +107,9 @@ fun performAudioOff(
     )
 
     if (plan.endSession) {
-        // Calendar and screenshots take things in with no capture session, so turning the last capture
-        // off is not the owner stopping them.
-        val stoppedOk = wishesNow[CALENDAR_STREAM] == SourceWish.On ||
-            wishesNow[app.solstone.core.sources.SCREENSHOTS_STREAM] == SourceWish.On || recordOwnerStopped()
+        // These take things in with no capture session, so turning the last capture off is not the
+        // owner stopping them.
+        val stoppedOk = SOURCES_WITHOUT_OBSERVER.any { wishesNow[it] == SourceWish.On } || recordOwnerStopped()
         val desiredOk = commitDesiredOff()
         stop(true)
         if (!stoppedOk || !desiredOk) {

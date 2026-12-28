@@ -3,6 +3,8 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.observer.harness.SourceToggleResult
+import app.solstone.observer.harness.WishSaveOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -51,4 +53,14 @@ class CapturePermissionRouteTest {
         assertEquals(DenialWishWrite.KeepOn, denialWishWrite(PriorSourceWish.On))
     }
 
+    /** Only [SourceOnStep.BEGIN] clears the owner's stop and starts intake. */
+    @Test
+    fun turningASourceOnBeginsOnlyOnceItIsSavedAndPermitted() {
+        val notSaved = SourceToggleResult.NotSaved(WishSaveOutcome.OriginalIntact)
+        for (granted in listOf(false, true)) assertEquals(SourceOnStep.NOT_SAVED, sourceOnStep(notSaved, granted))
+        for (saved in listOf(SourceToggleResult.Applied, SourceToggleResult.AwaitingObserver)) {
+            assertEquals(SourceOnStep.ASK, sourceOnStep(saved, granted = false))
+            assertEquals(SourceOnStep.BEGIN, sourceOnStep(saved, granted = true))
+        }
+    }
 }

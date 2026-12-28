@@ -19,7 +19,9 @@ import app.solstone.observer.formfactor.phone.EXTRA_PHONE_ROUTE
 import app.solstone.observer.formfactor.phone.PhoneRoute
 import app.solstone.observer.formfactor.phone.decodePhoneRoute
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
+import app.solstone.observer.formfactor.phone.STATUS_UNAVAILABLE
 import app.solstone.observer.formfactor.phone.statusPillText
+import app.solstone.observer.harness.FileSourceWishStore
 import app.solstone.observer.harness.HarnessBacklogStatus
 import app.solstone.observer.harness.HarnessPlStatus
 import app.solstone.observer.harness.PresentedConnection
@@ -30,6 +32,7 @@ import app.solstone.testing.validDirectPairLink
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -214,6 +217,106 @@ class PhoneObserverNotificationRuntimeTest {
             assertTrue(intent.getBooleanExtra(ObserverForegroundService.EXTRA_INTAKE_START, false))
             assertFalse(intent.hasExtra(ObserverForegroundService.EXTRA_WIDGET_SOURCE_ID))
         }
+    }
+
+    private fun startFromNotification() {
+        context.startForegroundService(ObserverForegroundService.intakeStartIntent(context))
+    }
+
+    private fun audioState() = application.runtime.containerIfInitialized?.sources?.snapshot()?.sources
+        ?.single { it.sourceId == "audio" }?.state
+
+    private fun assertRunsAsTheOwnerAsked() {
+        waitUntil("the owner's stop cleared") { !OwnerStoppedStore(context).ownerStopped() }
+        waitUntil("audio on") { audioState() == app.solstone.core.model.SourceState.ON }
+        assertTrue(requireNotNull(application.runtime.containerIfInitialized).controller.desiredOn)
+    }
+
+    @Test
+    fun startingFromTheNotificationUndoesTheOwnersStop() {
+        ActivityScenario.launch(app.solstone.observer.scaffold.ObserverActivity::class.java).use {
+            val container = obtainObserverContainer()
+            assertTrue(waitForRecovery(container))
+            container.sources.setWish("audio", SourceWish.On)
+            assertTrue(container.controller.start())
+            waitForForegroundServiceEntered()
+            context.sendBroadcast(Intent(context, PhoneObserverStopReceiver::class.java))
+            waitUntil("the owner's stop") { OwnerStoppedStore(context).ownerStopped() && !container.controller.desiredOn }
+            waitForForegroundServiceStopped()
+            assertEquals(app.solstone.core.model.SourceState.PAUSED, audioState())
+
+            startFromNotification()
+            assertRunsAsTheOwnerAsked()
+        }
+    }
+
+    @Test
+    fun startingFromTheNotificationWorksBeforeAnythingElseHasOpened() {
+        // With no choice saved, location's permission turns it on while the app sets up, after the service has
+        // started for the microphone alone. That mustn't keep audio from starting.
+        for (saved in listOf(mapOf("audio" to SourceWish.On, "location" to SourceWish.Off), mapOf("audio" to SourceWish.On))) {
+            resetObserverRuntime()
+            waitForForegroundServiceStopped()
+            resetPersistence(context)
+            FileSourceWishStore(context.filesDir.resolve("source-wishes")).saveAll(saved)
+            assertTrue(OwnerStoppedStore(context).recordStopped())
+            assertNull(application.runtime.containerIfInitialized)
+
+            startFromNotification()
+            assertRunsAsTheOwnerAsked()
+        }
+    }
+
+    /** Obsidian runs without the observer, so there is nothing to start, but the owner has still asked. */
+    @Test
+    fun startingFromTheNotificationUndoesTheStopWhenNothingNeedsTheObserver() {
+        FileSourceWishStore(context.filesDir.resolve("source-wishes"))
+            .saveAll(mapOf("audio" to SourceWish.Off, "location" to SourceWish.Off, "obsidian" to SourceWish.On))
+        assertTrue(OwnerStoppedStore(context).recordStopped())
+        // As when the app has been closed since: nothing is set up yet, and only this start can do it.
+        assertNull(application.runtime.containerIfInitialized)
+        PhoneWidgetStartOutcomeStore(context).recordRefusal(app.solstone.core.model.ReasonCode.PERMISSION_REVOKED)
+        ObserverNotification.startAction = null
+
+        startFromNotification()
+        waitUntil("the owner's stop cleared") { !OwnerStoppedStore(context).ownerStopped() }
+        waitUntil("the app set up") { application.runtime.containerIfInitialized != null }
+        waitUntil("the sources read") { ObserverNotification.startAction != null }
+        assertNotEquals(STATUS_UNAVAILABLE, application.intakeModel().stateWord)
+        waitForForegroundServiceStopped()
+        val controller = requireNotNull(application.runtime.containerIfInitialized).controller
+        assertFalse(controller.desiredOn)
+        assertFalse(controller.lastStartRefused)
+    }
+
+    @Test
+    fun aRefusedNotificationStartShowsOnTheWidget() {
+        val container = obtainObserverContainer()
+        assertTrue(waitForRecovery(container))
+        container.sources.setWish("audio", SourceWish.On)
+        ObserverForegroundService.dispatchStartRefused(null, true, app.solstone.core.model.ReasonCode.FOREGROUND_START_NOT_ALLOWED)
+        assertTrue(container.controller.lastStartRefused)
+        assertFalse(container.controller.desiredOn)
+        // The widget keeps its own copy, for when the app isn't running to say why.
+        assertEquals(
+            app.solstone.observer.formfactor.phone.PhoneWidgetStartOutcome.Refused(app.solstone.core.model.ReasonCode.FOREGROUND_START_NOT_ALLOWED),
+            PhoneWidgetStartOutcomeStore(context).read(),
+        )
+        waitUntil("the widget says why") {
+            application.widgetModel().reason == app.solstone.core.model.ReasonCode.FOREGROUND_START_NOT_ALLOWED
+        }
+    }
+
+    @Test
+    fun aRefusedNotificationStartSaysWhyBeforeAnythingElseHasOpened() {
+        FileSourceWishStore(context.filesDir.resolve("source-wishes")).saveAll(mapOf("audio" to SourceWish.On))
+        assertNull(application.runtime.containerIfInitialized)
+        ObserverNotification.startAction = null
+
+        ObserverForegroundService.dispatchStartRefused(null, true, app.solstone.core.model.ReasonCode.PERMISSION_REVOKED)
+        waitUntil("the sources read") { ObserverNotification.startAction != null }
+        assertTrue(requireNotNull(application.runtime.containerIfInitialized).controller.lastStartRefused)
+        assertNotEquals(STATUS_UNAVAILABLE, application.intakeModel().stateWord)
     }
 
     @Test

@@ -10,6 +10,7 @@ import app.solstone.core.model.SilencedFact
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.sources.ContinuousSourceEngine
 import app.solstone.core.sources.EmissionSink
+import app.solstone.core.sources.SOURCES_WITHOUT_OBSERVER
 import app.solstone.core.sources.SourceCondition
 import app.solstone.platform.fgs.CaptureForegroundType
 import app.solstone.platform.fgs.ObserverForegroundService
@@ -156,10 +157,7 @@ class SourceRegistry(
                 // guess, only by an owner.
                 storeUnreadable = true
                 registrations.filter {
-                    it.sourceId != "screen" &&
-                        it.sourceId != "calendar" &&
-                        it.sourceId != "screenshots" &&
-                        it.sourceId != "folders"
+                    it.sourceId != "screen" && it.sourceId !in SOURCES_WITHOUT_OBSERVER
                 }.forEach {
                     expressed.add(it.sourceId)
                     persisted[it.sourceId] = SourceWish.On
@@ -265,6 +263,9 @@ class SourceRegistry(
             if (priorPersisted != null) persisted[sourceId] = priorPersisted else persisted.remove(sourceId)
             if (!priorExpressed) expressed.remove(sourceId)
             if (priorWish != null) wishes[sourceId] = priorWish else wishes.remove(sourceId)
+        } else {
+            // The file now holds exactly [persisted], so it no longer counts as one that wouldn't read.
+            storeUnreadable = false
         }
         return outcome
     }
@@ -733,4 +734,16 @@ class SourceRegistry(
             }
         }
     }
+}
+
+/**
+ * The screen session ended without the owner turning it off: Android took it away, or storage ran out. With nothing
+ * else on, the observer stops too, and otherwise [holdWhatIsLeft].
+ *
+ * ⚠ That part waits for [later]. This can run inside the service's own start or destroy, and stopping a service that
+ * still owes Android a foreground entry ends the app.
+ */
+fun screenEnded(sources: SourceRegistry, controller: HarnessController, later: MainPoster, holdWhatIsLeft: () -> Unit) {
+    sources.setWish("screen", SourceWish.Off)
+    later.post { if (!controller.stopIfNothingToTakeIn()) holdWhatIsLeft() }
 }

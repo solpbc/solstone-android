@@ -99,19 +99,19 @@ class FileSourceWishStore(
         val text = runCatching { file.readText(StandardCharsets.UTF_8) }.getOrNull()
             ?: return WishStoreState.Unreadable
         val loaded = LinkedHashMap<String, SourceWish>()
-        text.lineSequence().forEach { line ->
-            val trimmed = line.trim()
-            if (trimmed.isEmpty()) return@forEach
-            val tab = trimmed.indexOf('\t')
-            if (tab <= 0) return@forEach
-            val id = trimmed.substring(0, tab)
-            val wish = when (trimmed.substring(tab + 1)) {
-                "On" -> SourceWish.On
-                "Off" -> SourceWish.Off
-                else -> return@forEach
+        val damaged = mutableListOf<String>()
+        text.lineSequence().map(String::trim).filter(String::isNotEmpty).forEach { line ->
+            val id = line.substringBefore('\t').trim()
+            when (line.substringAfter('\t', "")) {
+                "On" -> loaded[id] = SourceWish.On
+                "Off" -> loaded[id] = SourceWish.Off
+                else -> damaged += id
             }
-            if (id.isNotBlank()) loaded[id] = wish
         }
+        if (loaded.isEmpty() && damaged.isNotEmpty()) return WishStoreState.Unreadable
+        // A line that names a source and lost its value may have been an `Off`. Left out, a granted
+        // permission would turn that source on.
+        damaged.forEach { loaded.putIfAbsent(it, SourceWish.Off) }
         return WishStoreState.Loaded(loaded)
     }
 

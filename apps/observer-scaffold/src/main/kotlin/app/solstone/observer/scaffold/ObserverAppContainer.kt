@@ -37,6 +37,7 @@ import app.solstone.observer.harness.SourceRegistry
 import app.solstone.observer.harness.SourceRuntimeSnapshot
 import app.solstone.observer.harness.SourceToggleResult
 import app.solstone.observer.harness.SourceWish
+import app.solstone.observer.harness.screenEnded
 import app.solstone.observer.harness.sourceRuntimeSnapshotFromEngines
 import app.solstone.observer.harness.VisibleCaptureOwnerRegistry
 import app.solstone.platform.camera.still.SingleHolderCameraLock
@@ -195,9 +196,9 @@ class ObserverAppContainer(
             if (it != null) wakeStatusPoll()
         },
         canStart = { recoveryCompleted },
-        onStartDeferred = { deferredStartMode = ObserverStartMode.VisibleStart },
-        onAlreadyForegroundStartDeferred = { deferredStartMode = ObserverStartMode.ForegroundServiceStart },
-        onStartCancelled = { deferredStartMode = null },
+        onStartDeferred = { deferredStart.defer(ObserverStartMode.VisibleStart) },
+        onAlreadyForegroundStartDeferred = { deferredStart.defer(ObserverStartMode.ForegroundServiceStart) },
+        onStartCancelled = { deferredStart.cancel() },
         destroySeam = destroyWaitSeam,
         isDesiredOn = { controller.desiredOn },
         isVisibleOwnerPresent = { captureAuthority.isVisibleOwnerPresent() },
@@ -259,7 +260,16 @@ class ObserverAppContainer(
     val inFlightScreenIds: Set<String>
         get() = captureSetup.inFlightScreenIds()
     @Volatile var onScreenOwnerStart: (() -> Unit)? = null
-    @Volatile private var deferredStartMode: ObserverStartMode? = null
+    private val deferredStart: DeferredStart = DeferredStart(
+        ready = { recoveryCompleted },
+        later = { task -> background.execute(task) },
+        start = { mode ->
+            // Already in the foreground and allowed, this does what it would have done at once. Reconciling
+            // instead would start nothing at all while any one source lacks its foreground type.
+            if (mode != ObserverStartMode.ForegroundServiceStart) controller.reconcile(mode)
+            else lifecycle.startWhenAlreadyForeground()
+        },
+    )
 
     /**
      * Journal checks run here, never on [background]: a check can take seconds (a saved address
@@ -437,13 +447,13 @@ class ObserverAppContainer(
                     controller.ensureObserving()
                 }
             }
-            ObserverForegroundService.onScreenSessionEnded = {
-                sources.setWish("screen", SourceWish.Off)
+            fun endScreen() = screenEnded(sources, controller, later = { step -> mainHandler.post { step() } }) {
                 ObserverForegroundService.refreshRunningCaptureTypes(context)
             }
+            ObserverForegroundService.onScreenSessionEnded = { endScreen() }
             ObserverForegroundService.onScreenStorageBlocked = {
                 captureSetup.recordScreenStorageBlocked()
-                sources.setWish("screen", SourceWish.Off)
+                endScreen()
                 sources.refreshSubscribers()
             }
         }
@@ -515,10 +525,7 @@ class ObserverAppContainer(
             noticesMayShow = pass.noticesMayShow
             journalCacheCoordinator.requestImmediatePass()
             ObserverHarnessRuntime.hooks?.onRecoveryComplete?.invoke()
-            deferredStartMode?.let { mode ->
-                deferredStartMode = null
-                controller.reconcile(mode)
-            }
+            deferredStart.run()
         }
     }
 
@@ -743,6 +750,34 @@ sealed interface ForegroundSourceActivation {
     data class Actuated(val result: SourceToggleResult) : ForegroundSourceActivation
 }
 
+/**
+ * A start asked for before recovery finished, kept for when it has. ⚠ Recovery runs on another thread and can finish
+ * between the lifecycle finding it unfinished and the start being kept here. [run] has then been and gone, so
+ * [defer] looks again. Otherwise the service runs, the owner's start reads as taken, and nothing is taken in.
+ */
+internal class DeferredStart(
+    private val ready: () -> Boolean,
+    private val later: (Runnable) -> Unit,
+    private val start: (ObserverStartMode) -> Unit,
+) {
+    private val waiting = java.util.concurrent.atomic.AtomicReference<ObserverStartMode?>()
+
+    fun defer(mode: ObserverStartMode) {
+        waiting.set(mode)
+        if (!ready()) return
+        try {
+            later(Runnable { run() })
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+        }
+    }
+
+    fun run() {
+        waiting.getAndSet(null)?.let(start)
+    }
+
+    fun cancel() = waiting.set(null)
+}
+
 internal class IdempotentPipelineLifecycle<T>(
     private val startForeground: () -> Unit,
     private val stopForeground: () -> Unit,
@@ -756,7 +791,7 @@ internal class IdempotentPipelineLifecycle<T>(
     private val onAlreadyForegroundStartDeferred: () -> Unit = onStartDeferred,
     private val onStartCancelled: () -> Unit,
     destroySeam: ServiceDestroyWaitSeam = ServiceDestroyWaitSeam { true },
-    isDesiredOn: () -> Boolean = { false },
+    private val isDesiredOn: () -> Boolean = { true },
     isVisibleOwnerPresent: () -> Boolean = { false },
     private val asyncExecutor: (Runnable) -> Unit = { it.run() },
     private val onRestartFinished: () -> Unit = {},
@@ -824,6 +859,8 @@ internal class IdempotentPipelineLifecycle<T>(
                 onDeferred()
                 return
             }
+            // A stop clears this and then waits for the lock, so a start it overtook ends here.
+            if (!isDesiredOn()) return
             startForeground?.invoke()
             val current = active
             if (current != null && isRunning(current)) return

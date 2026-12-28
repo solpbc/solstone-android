@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- if you'd stopped intake and then tapped "start intake" on the notification, the app could add to your journal while home and the widget still said it was paused. now they match.
+- if you'd stopped intake and turned on a source that still needed a permission, your other sources could start again before you'd answered. now the app waits for your answer, and intake stays stopped if you say no.
+- if the app couldn't read your choices when it started, it could treat Obsidian as on, even if you'd turned it off. now Obsidian stays off until the app can read your choices, or you turn it on again.
+- the widget's audio switch could start audio when it was already on, or turn it off when intake was stopped. now it stops audio that's on, and starts intake again if you'd stopped it.
+- turning off audio could also pause Obsidian and your folders. now they keep going.
+
 ## [2.1.84] - 2026-12-28
 
 ### Changed

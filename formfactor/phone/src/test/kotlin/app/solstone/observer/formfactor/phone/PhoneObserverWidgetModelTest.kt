@@ -102,6 +102,37 @@ class PhoneObserverWidgetModelTest {
         assertEquals(ReasonCode.FOREGROUND_START_NOT_ALLOWED, model.reason)
     }
 
+    /** A switch can show off over a saved On, and over a live microphone. The tap has to fit what is live. */
+    @Test
+    fun aTapTurnsAudioOffOnlyWhileTheObserverIsLive() {
+        fun tapStops(
+            live: Boolean,
+            mic: Boolean,
+            wish: SourceWish = SourceWish.On,
+            outcome: PhoneWidgetStartOutcome = PhoneWidgetStartOutcome.None,
+            notice: ReasonCode = ReasonCode.NONE,
+        ): Boolean {
+            val fixture = PhoneObserverWidgetHarnessFixture()
+            fixture.setAudioWish(wish)
+            return renderPhoneObserverWidget(
+                readModel = fixture.snapshot(providerFresh = true, silenced = SilencedFact.NOT_SILENCED),
+                statusModel = status(),
+                startOutcome = outcome,
+                notice = notice,
+                keptCurrent = live,
+                micHeld = mic,
+            ).tapTurnsAudioOff
+        }
+        val refused = PhoneWidgetStartOutcome.Refused(ReasonCode.FOREGROUND_START_NOT_ALLOWED)
+        assertFalse(tapStops(live = false, mic = false), "paused with audio saved on")
+        assertFalse(tapStops(live = false, mic = false, outcome = refused), "a refused start")
+        assertFalse(tapStops(live = false, mic = false, notice = ReasonCode.AUDIO_CHOICE_NOT_SAVED), "a choice that wasn't saved")
+        assertTrue(tapStops(live = true, mic = true))
+        assertTrue(tapStops(live = true, mic = true, notice = ReasonCode.AUDIO_CHOICE_NOT_SAVED), "live behind a switch that shows off")
+        assertTrue(tapStops(live = true, mic = true, wish = SourceWish.Off), "live though it is off")
+        assertFalse(tapStops(live = true, mic = false, wish = SourceWish.Off), "live for another source")
+    }
+
     @Test
     fun notificationPresentationUsesApprovedStateWordAndStatusPillText() {
         val calm = renderPhoneObserverWidget(

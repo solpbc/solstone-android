@@ -59,6 +59,24 @@ class SourceWishStoreWritePathTest {
     }
 
     @Test
+    fun aFileWithNothingUsableInItCannotBeReadAndAnEmptyOneIsEmpty() {
+        val file = Files.createTempDirectory("wish-read").toFile().resolve("source-wishes")
+        fun read(text: String): WishStoreState {
+            file.writeText(text)
+            return FileSourceWishStore(file).read()
+        }
+        assertEquals(WishStoreState.Loaded(emptyMap()), read(""))
+        assertEquals(WishStoreState.Loaded(emptyMap()), read("\n\n"))
+        for (damaged in listOf("audio", "audio\tO", "\u0000\u0000\u0000", "audio On\ncamera Off")) {
+            assertEquals(WishStoreState.Unreadable, read(damaged), damaged)
+        }
+        assertEquals(
+            WishStoreState.Loaded(mapOf("audio" to SourceWish.On, "later-source" to SourceWish.On, "camera" to SourceWish.Off)),
+            read("audio\tOn\n\nlater-source\tOn\ncamera\t\naudio\t?\n"),
+        )
+    }
+
+    @Test
     fun saveAllClassifiesByteOutcomesCorrectly() {
         val dir = Files.createTempDirectory("source-wishes-classify").toFile()
         val file = dir.resolve("source-wishes")

@@ -3,6 +3,7 @@
 
 package app.solstone.observer.scaffold
 
+import app.solstone.observer.harness.ObserverStartMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -118,6 +119,75 @@ class RecoveryGatedStartTest {
         assertEquals(1, builds)
         assertEquals(1, starts)
         assertEquals(true, active?.running)
+    }
+
+    /** Recovery ends on its own thread, so it can end right after a start found it unfinished. */
+    @Test
+    fun aStartKeptJustAsRecoveryEndsStillHappensOnce() {
+        for (endsFirst in listOf(false, true)) {
+            var recovered = false
+            val background = mutableListOf<Runnable>()
+            val started = mutableListOf<ObserverStartMode>()
+            val deferred = DeferredStart(ready = { recovered }, later = { background += it }, start = { started += it })
+            fun recoveryEnds() {
+                recovered = true
+                deferred.run()
+            }
+            if (endsFirst) recoveryEnds()
+            deferred.defer(ObserverStartMode.ForegroundServiceStart)
+            if (!endsFirst) recoveryEnds()
+            background.forEach { it.run() }
+            assertEquals(listOf(ObserverStartMode.ForegroundServiceStart), started, "recovery ended first: $endsFirst")
+        }
+    }
+
+    /** The stop lands after another thread has taken the kept start, so there is nothing left to cancel. */
+    @Test
+    fun aKeptStartTheOwnerStopsAsItIsTakenUpDoesNotHappen() {
+        for (stopped in listOf(false, true)) {
+            var recovered = false
+            var wanted = true
+            var foregroundStops = 0
+            var active: TestPipeline? = null
+            lateinit var lifecycle: IdempotentPipelineLifecycle<TestPipeline>
+            val deferred = DeferredStart(ready = { recovered }, later = { it.run() }, start = {
+                if (stopped) {
+                    wanted = false
+                    lifecycle.stop()
+                }
+                lifecycle.startWhenAlreadyForeground()
+            })
+            lifecycle = IdempotentPipelineLifecycle(
+                startForeground = {},
+                stopForeground = { foregroundStops += 1 },
+                buildPipeline = { TestPipeline(1) },
+                startPipeline = { it.running = true },
+                stopPipeline = { it.running = false },
+                isRunning = { it.running },
+                onActiveChanged = { active = it },
+                canStart = { recovered },
+                onStartDeferred = { deferred.defer(ObserverStartMode.ForegroundServiceStart) },
+                onStartCancelled = { deferred.cancel() },
+                isDesiredOn = { wanted },
+            )
+
+            lifecycle.startWhenAlreadyForeground()
+            recovered = true
+            deferred.run()
+
+            assertEquals(!stopped, active?.running == true)
+            assertEquals(if (stopped) 1 else 0, foregroundStops)
+        }
+    }
+
+    @Test
+    fun aKeptStartTheOwnerStoppedDoesNotHappen() {
+        val started = mutableListOf<ObserverStartMode>()
+        val deferred = DeferredStart(ready = { false }, later = {}, start = { started += it })
+        deferred.defer(ObserverStartMode.VisibleStart)
+        deferred.cancel()
+        deferred.run()
+        assertEquals(emptyList(), started)
     }
 }
 

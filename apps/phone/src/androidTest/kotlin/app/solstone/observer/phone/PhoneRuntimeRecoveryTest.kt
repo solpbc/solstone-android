@@ -14,12 +14,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
+import app.solstone.core.sources.SOURCES_WITHOUT_OBSERVER
 import app.solstone.observer.formfactor.phone.STATUS_UNAVAILABLE
 import app.solstone.observer.formfactor.phone.resolveSourceDetailReason
 import app.solstone.observer.formfactor.phone.sourceDetailRule
 import app.solstone.observer.harness.FileSourceWishStore
 import app.solstone.observer.harness.SourceWish
 import app.solstone.observer.harness.WishStoreState
+import app.solstone.observer.scaffold.captureSourceIdentities
 import app.solstone.platform.fgs.CaptureForegroundType
 import app.solstone.platform.fgs.ObserverForegroundService
 import app.solstone.platform.fgs.ObserverNotification
@@ -110,6 +112,30 @@ class PhoneRuntimeRecoveryTest {
     }
 
     @Test
+    fun everySourceThatRunsWithoutTheObserverIsInTheSharedSet() {
+        val rows = obtainObserverContainer().sources.snapshot().sources.map { it.sourceId }.toSet()
+        assertEquals(SOURCES_WITHOUT_OBSERVER, rows - captureSourceIdentities().map { it.sourceId }.toSet() - "screen")
+    }
+
+    @Test
+    fun clearingTheOwnersStopResumesCalendarAndRecordingItDoesNot() {
+        obtainObserverContainer()
+        val calendar = requireNotNull(app.solstone.platform.calendar.CalendarRuntimes.current)
+        val main = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        fun settle() { calendar.runCheckBlocking(); main.waitForIdleSync() }
+        settle()
+        val published = java.util.concurrent.atomic.AtomicInteger()
+        calendar.setOnChanged { published.incrementAndGet() }
+        val stop = OwnerStoppedStore(context)
+        assertTrue(stop.recordStopped())
+        main.waitForIdleSync()
+        Thread.sleep(500)
+        assertEquals(0, published.get())
+        stop.clear()
+        waitUntil("calendar looked again") { published.get() > 0 }
+    }
+
+    @Test
     fun blockedStartOnDetailAfterRealRefusal() {
         val container = obtainObserverContainer()
         assertTrue(waitForRecovery(container))
@@ -179,4 +205,42 @@ class PhoneRuntimeRecoveryTest {
     private fun postedText(): String? = context.getSystemService(NotificationManager::class.java)
         .activeNotifications.singleOrNull { it.id == ObserverNotification.SERVICE_NOTIFICATION_ID }
         ?.notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+
+    /** A guard: both ways back from asking, the system dialog's answer and a return from system settings. */
+    @Test
+    fun allowingASourceWhilePausedTurnsItOnAndEndsThePause() {
+        val requests = CapturePermissionRequestStore(context)
+        for (fromDialog in listOf(true, false)) {
+            resetObserverRuntime()
+            waitUntil("prior service destruction") { ObserverForegroundService.heldCaptureForegroundTypes == null }
+            resetPersistence(context)
+            FileSourceWishStore(context.filesDir.resolve("source-wishes"))
+                .saveAll(mapOf("audio" to SourceWish.Off, "location" to SourceWish.Off))
+            assertTrue(OwnerStoppedStore(context).recordStopped())
+            ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+                val container = obtainObserverContainer()
+                assertTrue(waitForRecovery(container))
+                assertTrue(OwnerStoppedStore(context).ownerStopped())
+                // Opening the app looks for an answer too, and would take this one.
+                assertTrue(container.awaitBackgroundIdle())
+                if (fromDialog) {
+                    requests.recordAwaiting("location", PriorSourceWish.Off)
+                    scenario.onActivity {
+                        it.onRequestPermissionsResult(PhoneShellActivity.PERMISSION_REQUEST,
+                            arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION),
+                            intArrayOf(android.content.pm.PackageManager.PERMISSION_GRANTED))
+                    }
+                } else {
+                    scenario.moveToState(Lifecycle.State.CREATED)
+                    assertTrue(container.awaitBackgroundIdle())
+                    requests.recordAwaiting("location", PriorSourceWish.Off)
+                    scenario.moveToState(Lifecycle.State.RESUMED)
+                }
+                waitUntil("the pause to end, from the dialog=$fromDialog") { !OwnerStoppedStore(context).ownerStopped() }
+                waitUntil("location wanted") { container.controller.desiredOn }
+                assertEquals(SourceWish.On, container.sources.snapshot().sources.single { it.sourceId == "location" }.wish)
+                waitUntil("the request to be settled") { requests.readAwaiting() == null }
+            }
+        }
+    }
 }

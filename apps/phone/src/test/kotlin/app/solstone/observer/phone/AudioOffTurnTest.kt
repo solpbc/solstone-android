@@ -4,6 +4,7 @@
 package app.solstone.observer.phone
 
 import app.solstone.core.model.ReasonCode
+import app.solstone.core.sources.SOURCES_WITHOUT_OBSERVER
 import app.solstone.observer.harness.FileSourceWishStore
 import app.solstone.observer.harness.SourceWish
 import app.solstone.observer.harness.WishSaveOutcome
@@ -68,6 +69,25 @@ class AudioOffTurnTest {
             publishNotice = { error("unexpected notice: $it") }, clearNotice = {},
         )
         assertEquals(true, stoppedSession)
+    }
+
+    @Test
+    fun audioOffPausesNothingThatRunsWithoutTheObserver() {
+        for (other in SOURCES_WITHOUT_OBSERVER.map { mapOf(it to SourceWish.On) } + listOf(emptyMap())) {
+            var ownerStops = 0
+            performAudioOff(
+                registrationIds = listOf("audio"),
+                readStore = { WishStoreState.Loaded(other + ("audio" to SourceWish.On)) },
+                saveResolved = { WishSaveOutcome.Committed },
+                commitThroughRegistry = null,
+                microphoneGranted = true, cameraGranted = false, locationGranted = false,
+                declared = setOf(CaptureForegroundType.MICROPHONE), serviceHeld = true,
+                narrowRunningMask = { error("no observer capture type remains") },
+                stop = {}, recordOwnerStopped = { ownerStops++; true }, commitDesiredOff = { true },
+                publishNotice = { error("unexpected notice: $it") }, clearNotice = {},
+            )
+            assertEquals(if (other.isEmpty()) 1 else 0, ownerStops, "on: ${other.keys}")
+        }
     }
 
     @Test
