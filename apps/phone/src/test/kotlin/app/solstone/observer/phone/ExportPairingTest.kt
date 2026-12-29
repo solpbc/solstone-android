@@ -505,6 +505,22 @@ class ExportPairingTest {
     }
 
     @Test
+    fun aLatePickLeavesTheNextJournalsExportAlone() {
+        val phone = Phone()
+        val target = FileExportDestination(File(dirs.last(), "exp_b.zip"))
+        val page = phone.page(first)
+        page.picking = {
+            phone.pair(second)
+            phone.page(second, target).start("exp_b")
+        }
+        assertEquals(IDLE_REPLY, page.start("exp_a"))
+        phone.run()
+        assertEquals("exp_b" to "saved", phone.shown.exportId to phone.shown.phase)
+        assertContentEquals(bytes, target.file.readBytes())
+        assertTrue(phone.doc.deleted, "the document picked for the first one was new and empty")
+    }
+
+    @Test
     fun aLateAnswerLeavesTheNextExportAlone() {
         val phone = Phone().paused()
         val target = FileExportDestination(File(dirs.last(), "exp_b.zip"))
