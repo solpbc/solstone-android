@@ -55,6 +55,16 @@ class PhoneGreetingTest {
     }
 
     @Test
+    fun vietnameseAfternoonLastsUntilSix() {
+        for (tag in listOf("vi", "vi-VN")) {
+            val byHour = (0..23).groupBy { greetingMessageId(it, Locale.forLanguageTag(tag)) }
+            assertEquals((5..11).toList(), byHour["android.setup.good.morning"])
+            assertEquals((12..17).toList(), byHour["android.setup.good.afternoon"])
+            assertEquals((0..4) + (18..23), byHour["android.setup.good.evening"])
+        }
+    }
+
+    @Test
     fun tabletBoundarySelectsPhoneAt599AndTabletAt600() {
         assertFalse(noticeDeviceIsTablet(599))
         assertTrue(noticeDeviceIsTablet(600))

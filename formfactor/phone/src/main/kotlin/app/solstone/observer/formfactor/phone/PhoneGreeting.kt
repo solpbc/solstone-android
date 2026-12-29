@@ -20,6 +20,8 @@ fun greetingMessageId(hour: Int, locale: Locale = phoneLocale()): String = when 
         else -> "android.setup.good.evening"
     }
     hour in 12..16 -> "android.setup.good.afternoon"
+    // Vietnamese keeps its afternoon greeting until 18:00.
+    hour == 17 && locale.language == "vi" -> "android.setup.good.afternoon"
     else -> "android.setup.good.evening"
 }
 
