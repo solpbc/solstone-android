@@ -254,6 +254,81 @@ class ExportOwnershipTest {
     }
 
     @Test
+    fun nothingIsWrittenAfterAChangeOrAPauseDuringTheLastRead() {
+        // A partial is read to prove it and again before the write. One that ran ahead of its record is
+        // also read in between, to compare it.
+        for ((stored, lastRead) in listOf("abc" to 2, "abcde" to 3)) {
+            for (ranges in listOf(true, false)) {
+                for (undated in listOf(true, false)) {
+                    val case = "stored=$stored ranges=$ranges undated=$undated"
+                    fun during(atStart: Phone.() -> Unit = {}, atEnd: Phone.() -> Unit = {}): Phone {
+                        val phone = Phone().partial(3, restart = true)
+                        phone.doc.edit(stored)
+                        phone.doc.undated = undated
+                        phone.ranges = ranges
+                        // The same bytes with a new write time, so a dated document is read again too.
+                        phone.beforeHeaders = { phone.doc.edit(stored) }
+                        var reads = 0
+                        phone.doc.onReadStart = { if (++reads == lastRead) phone.atStart() }
+                        phone.doc.onReadEnd = { if (reads == lastRead) phone.atEnd() }
+                        phone.resume()
+                        assertEquals(lastRead, reads, case)
+                        assertEquals(1, phone.doc.writerOpens, case)
+                        phone.beforeHeaders = {}
+                        phone.doc.onReadStart = {}
+                        phone.doc.onReadEnd = {}
+                        return phone
+                    }
+
+                    during(atStart = { doc.edit("$stored!") }).assertKept("$stored!", "dest_write_failed", case)
+                    during(atEnd = { doc.edit("$stored!") }).assertKept("$stored!", "dest_write_failed", case)
+
+                    if (!undated) {
+                        // The same size, so only the write time shows it. The next attempt finds out.
+                        val rewritten = during(atEnd = { doc.edit("x".repeat(stored.length)) })
+                        assertEquals("disconnected", rewritten.shown.pauseReason, case)
+                        rewritten.resume()
+                        rewritten.assertKept("x".repeat(stored.length), "dest_write_failed", case)
+                    }
+
+                    fun paused() = during(atStart = { manager.pause(request.exportId) }).also {
+                        assertEquals("paused", it.shown.pauseReason, case)
+                        assertEquals(stored, it.doc.file.readText(), case)
+                        assertEquals(stored.length.toLong(), it.state.load()?.written?.bytes, case)
+                    }
+                    paused().apply { resume() }.assertSaved(case)
+                    val cancelled = paused().apply { cancel() }
+                    assertEquals(!undated, cancelled.doc.deleted, case)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aProviderThatKeepsMovingTheWriteTimeStillSaves() {
+        for (ranges in listOf(true, false)) {
+            val fresh = Phone()
+            fresh.doc.restless = true
+            fresh.start()
+            fresh.assertSaved("new")
+
+            val continued = Phone()
+            continued.doc.restless = true
+            continued.ranges = ranges
+            continued.partial(3, restart = true).resume()
+            continued.assertSaved("ranges=$ranges")
+
+            val edited = Phone()
+            edited.doc.restless = true
+            edited.ranges = ranges
+            edited.partial(3)
+            edited.beforeHeaders = { edited.doc.edit("xyz") }
+            edited.resume()
+            edited.assertKept("xyz", "dest_write_failed", "ranges=$ranges")
+        }
+    }
+
+    @Test
     fun anEditAfterTheOwnershipReadStopsTheDelete() {
         for (text in listOf("xyz", "longer")) {
             for (cancelled in listOf(false, true)) {

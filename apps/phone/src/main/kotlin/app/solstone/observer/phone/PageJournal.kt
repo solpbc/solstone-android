@@ -5,6 +5,7 @@ package app.solstone.observer.phone
 
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
+import app.solstone.core.model.IdentityState
 import app.solstone.core.pl.browser.BrowserResponseSink
 import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.core.pl.browser.JournalBrowserUpstreamFactory
@@ -25,14 +26,17 @@ internal fun keyedPageJournal(host: KeyedJournalBrowserHost, viewer: KeyedViewer
     open = { host.browserUpstream(viewer.pairing, viewer.sessionEpoch) },
 )
 
-/** A page opened on [pairing], for as long as that is the one [current] holds. */
+/** A page opened on [pairing], for as long as [current] holds it and the journal hasn't revoked it. */
 internal fun committedPageJournal(
     pairing: PairingGeneration,
     current: () -> PairingGraphSnapshot,
     upstreams: JournalBrowserUpstreamFactory,
 ) = PageJournal(
     instanceId = pairing.instanceId,
-    stillCurrent = { (current() as? PairingGraphSnapshot.Committed)?.pairing == pairing },
+    stillCurrent = {
+        val held = current() as? PairingGraphSnapshot.Committed
+        held != null && held.pairing == pairing && held.home.state == IdentityState.PAIRED
+    },
     open = upstreams::open,
 )
 

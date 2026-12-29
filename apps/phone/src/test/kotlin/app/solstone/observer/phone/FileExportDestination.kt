@@ -36,6 +36,10 @@ internal class FileExportDestination(
     /** The next write stores this many of its bytes, then fails for space. */
     var failWriteAfter: Int? = null
     var undated = false
+
+    /** Every look at the document gives it a new write time, as a provider that serves a fresh copy would. */
+    var restless = false
+    private var looks = 0
     var deleted = false
     var sizeReads = 0
     var hashReads = 0
@@ -58,7 +62,8 @@ internal class FileExportDestination(
 
     override fun stampOrNull(): DocumentStamp? {
         if (undated || unknownSize || !file.exists()) return null
-        return DocumentStamp(file.length(), Files.getLastModifiedTime(file.toPath()).toString())
+        val moved = if (restless) " ${++looks}" else ""
+        return DocumentStamp(file.length(), "${Files.getLastModifiedTime(file.toPath())}$moved")
     }
 
     override fun availableSpaceBytesOrNull(): Long? = availableSpaceBytes

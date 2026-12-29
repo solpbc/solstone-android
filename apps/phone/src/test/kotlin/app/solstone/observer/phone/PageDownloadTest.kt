@@ -59,6 +59,9 @@ class PageDownloadTest {
 
         /** Pairs the phone with another journal while the page is still open. */
         val replace: () -> Unit
+
+        /** This journal revokes the phone, which keeps the pairing on record. */
+        val revoke: () -> Unit
         val page: PageJournal
 
         init {
@@ -69,6 +72,7 @@ class PageDownloadTest {
                 }
                 page = keyedPageJournal(host, KeyedViewer(host.pairing, host.epoch))
                 replace = { host.epoch += 1L }
+                revoke = replace
             } else {
                 val graph = committedPairing("first")
                 val adapter = JournalBrowserUpstreamAdapter(
@@ -77,14 +81,17 @@ class PageDownloadTest {
                     relayClientOpener = { _, _, _, _, _ -> error("the direct address answers") },
                     dialEvents = null,
                 )
-                page = committedPageJournal(
-                    (graph.currentSnapshot() as PairingGraphSnapshot.Committed).pairing,
-                    graph::currentSnapshot,
-                ) {
+                val pairing = (graph.currentSnapshot() as PairingGraphSnapshot.Committed).pairing
+                page = committedPageJournal(pairing, graph::currentSnapshot) {
                     insideOpen()
                     adapter.open()
                 }
                 replace = { graph.pair("second") }
+                revoke = {
+                    graph.revokePairing(pairing)
+                    val kept = graph.currentSnapshot() as PairingGraphSnapshot.Committed
+                    assertEquals(pairing to IdentityState.REVOKED, kept.pairing to kept.home.state)
+                }
             }
         }
 
@@ -202,13 +209,18 @@ class PageDownloadTest {
             "replaced while opening" to { it.insideOpen = it.replace },
             "replaced at the headers" to { it.atHeaders = it.replace },
             "replaced before the end" to { it.beforeEnd = it.replace },
-            "revoked on the way" to { it.afterFirstChunk = { throw JournalBrowserIdentityException() } },
+            "revoked before opening" to { it.revoke() },
+            "revoked at the headers" to { it.atHeaders = it.revoke },
+            "revoked before the end" to { it.beforeEnd = it.revoke },
+            "refused on the way" to { it.afterFirstChunk = { throw JournalBrowserIdentityException() } },
             "connection lost" to { it.afterFirstChunk = { throw IOException("lost") } },
             "refused" to { it.status = 404 },
             "ends early" to { it.completes = false },
         )
-        val beforeTheRequest = setOf("replaced before opening", "replaced while opening")
-        val beforeTheFirstByte = beforeTheRequest + setOf("replaced at the headers", "refused")
+        val beforeOpening = setOf("replaced before opening", "revoked before opening")
+        val beforeTheRequest = beforeOpening + "replaced while opening"
+        val beforeTheFirstByte =
+            beforeTheRequest + setOf("replaced at the headers", "revoked at the headers", "refused")
         for (kind in keyed) {
             for ((name, fail) in failures) {
                 val case = "$name, keyed=$kind"
@@ -216,7 +228,7 @@ class PageDownloadTest {
                 val doc = FileExportDestination(picked())
                 assertFalse(savePageDownload(journal.page, "/file", doc), case)
                 assertTrue(doc.deleted, "$case: leaves nothing behind")
-                assertEquals(if (name == "replaced before opening") 0 else 1, journal.opens, case)
+                assertEquals(if (name in beforeOpening) 0 else 1, journal.opens, case)
                 assertEquals(journal.opens, journal.closes, case)
                 assertEquals(if (name in beforeTheRequest) null else "/file", journal.askedFor, case)
 

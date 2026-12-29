@@ -742,6 +742,10 @@ internal class JournalExportTransferManager(
             fun stoppedLocked(): Boolean = active !== transfer || transfer.userPaused ||
                 transfer.userCancelled || transfer.activeUpstream !== upstream
 
+            fun requireRunning() {
+                if (lock.withLock { stoppedLocked() }) throw ExportInterruptedException()
+            }
+
             /** Records where this attempt got to and lets go of its connection. True when it had been stopped. */
             fun letGo(): Boolean = lock.withLock {
                 val stopped = stoppedLocked()
@@ -782,7 +786,7 @@ internal class JournalExportTransferManager(
                             reason: String,
                             headers: List<Pair<String, String>>,
                         ) {
-                            if (lock.withLock { stoppedLocked() }) throw ExportInterruptedException()
+                            requireRunning()
                             responseStatus = status
                             when (status) {
                                 200, 206, 416 -> {
@@ -795,24 +799,27 @@ internal class JournalExportTransferManager(
                                             throw ExportProtocolFailureException("save_failed")
                                         Decision.RESTART, Decision.APPEND -> {
                                             val restart = decision == Decision.RESTART
+                                            lock.withLock {
+                                                if (stoppedLocked()) throw ExportInterruptedException()
+                                                transfer.freshSelection = false
+                                            }
+                                            val unproven = proven.bytes < diskOffset
+                                            if (!unproven && measured != null) {
+                                                transfer.destination.requireUnchanged(provenAt, proven)
+                                                // Before the hash starts over, so a pause keeps its record.
+                                                requireRunning()
+                                            }
                                             if (restart) {
                                                 resumeOffset = 0L
                                                 transfer.hash.reset()
                                             }
                                             bytesWritten = resumeOffset
-                                            lock.withLock {
-                                                if (stoppedLocked()) throw ExportInterruptedException()
-                                                transfer.freshSelection = false
-                                            }
-                                            if (proven.bytes < diskOffset) {
+                                            if (unproven) {
                                                 val stored = transfer.destination.openReader()
                                                     ?: throw IOException("Could not read the document back")
                                                 comparing = stored
                                                 stored.skipFully(resumeOffset)
                                                 return
-                                            }
-                                            if (measured != null) {
-                                                transfer.destination.requireUnchanged(provenAt, proven)
                                             }
                                             writer = openForWriting(resumeOffset, truncate = restart)
                                             if (restart && isPartial) {
@@ -883,6 +890,7 @@ internal class JournalExportTransferManager(
                                         throw IOException("Cannot resume this document in place")
                                     }
                                     transfer.destination.requireUnchanged(provenAt, transfer.hash.written())
+                                    requireRunning()
                                     writer = openForWriting(diskOffset, truncate = false)
                                 }
                             }

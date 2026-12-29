@@ -68,16 +68,23 @@ internal fun ExportDestination.holdsPrefix(
 
 /**
  * Checks, right before a write, that the document still holds exactly [expected]. An unmoved stamp
- * stands for the read that proved it. A moved or missing one means reading again.
+ * stands for the read that proved it. A moved or missing one means reading again, which takes a
+ * while on a large document, so its size and stamp are checked again afterwards.
  */
 internal fun ExportDestination.requireUnchanged(since: DocumentStamp?, expected: WrittenPrefix) {
-    if (since != null && since.size == expected.bytes && stampOrNull() == since) return
+    val before = stampOrNull()
+    if (since != null && since.size == expected.bytes && before == since) return
     requireExportSize(currentSizeBytes(), expected.bytes)
+    if (expected.bytes == 0L) return
+    // A provider can give every descriptor a new write time, which then says nothing about a change.
+    val dated = stampOrNull() == before
     when (holdsPrefix(expected)) {
         true -> Unit
         false -> throw ExportDocumentChanged()
         null -> throw IOException("Could not read the document back")
     }
+    requireExportSize(currentSizeBytes(), expected.bytes)
+    if (dated && stampOrNull() != before) throw IOException("The document changed while it was read back")
 }
 
 /**
