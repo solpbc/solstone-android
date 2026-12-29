@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.withSaveLayer
 import kotlin.math.PI
@@ -161,7 +162,7 @@ internal fun glowGuideScenePalette(dark: Boolean): GlowGuideScenePalette = if (d
 }
 
 private val SHADOW_LIFT = Color(0x381A1A1A)
-private val TOP_FLASH = Color(0x47FFFFFF)
+private val BOTTOM_FLASH = Color(0x47FFFFFF)
 private val NIGHT_BAR_COLOR = Color(0xFFFCF3E4)
 private val VIEWBOX_RECT = Rect(0f, 0f, VIEWBOX_W, VIEWBOX_H)
 private val PILL_LAYER_RECT = Rect(-20f, -26f, 20f, 28f)
@@ -408,7 +409,8 @@ private fun DrawScope.drawCameraPill(
     p: GlowGuideScenePalette,
     alpha: Float = 1f,
     shadowAlpha: Float = 0f,
-    topFlashAlpha: Float = 0f,
+    frontOnTop: Boolean = false,
+    bottomFlashAlpha: Float = 0f,
 ) {
     val a = clamp01(alpha)
     if (a <= 0.001f) return
@@ -488,36 +490,41 @@ private fun DrawScope.drawCameraPill(
                             drawPath(hills, color = p.rearFg)
                         }
                         GlowGuideCamera.BOTH -> {
-                            drawRect(p.rearBg, Offset(-halfW, -halfH), Size(PILL_W, halfH))
-                            drawCircle(p.rearSun, radius = 2f, center = Offset(5f, -14f))
-                            val hills = Path().apply {
-                                moveTo(-14f, -1f)
-                                lineTo(-4f, -10f)
-                                lineTo(3f, -3f)
-                                lineTo(8f, -7f)
-                                lineTo(14f, -1f)
-                                close()
+                            val shift = if (frontOnTop) halfH else 0f
+                            translate(top = shift) {
+                                drawRect(p.rearBg, Offset(-halfW, -halfH), Size(PILL_W, halfH))
+                                drawCircle(p.rearSun, radius = 2f, center = Offset(5f, -14f))
+                                val hills = Path().apply {
+                                    moveTo(-14f, -1f)
+                                    lineTo(-4f, -10f)
+                                    lineTo(3f, -3f)
+                                    lineTo(8f, -7f)
+                                    lineTo(14f, -1f)
+                                    close()
+                                }
+                                drawPath(hills, color = p.rearFg)
                             }
-                            drawPath(hills, color = p.rearFg)
-                            drawRect(p.frontBg, Offset(-halfW, 0f), Size(PILL_W, halfH))
-                            drawCircle(p.frontFg, radius = 3.4f, center = Offset(0f, 7.5f))
-                            val body = Path().apply {
-                                moveTo(-7.8f, 20f)
-                                cubicTo(-7.8f, 14.5f, -4.2f, 12.2f, 0f, 12.2f)
-                                cubicTo(4.2f, 12.2f, 7.8f, 14.5f, 7.8f, 20f)
-                                close()
+                            translate(top = -shift) {
+                                drawRect(p.frontBg, Offset(-halfW, 0f), Size(PILL_W, halfH))
+                                drawCircle(p.frontFg, radius = 3.4f, center = Offset(0f, 7.5f))
+                                val body = Path().apply {
+                                    moveTo(-7.8f, 20f)
+                                    cubicTo(-7.8f, 14.5f, -4.2f, 12.2f, 0f, 12.2f)
+                                    cubicTo(4.2f, 12.2f, 7.8f, 14.5f, 7.8f, 20f)
+                                    close()
+                                }
+                                drawPath(body, color = p.frontFg)
                             }
-                            drawPath(body, color = p.frontFg)
                             drawLine(p.pillRim, Offset(-halfW, 0f), Offset(halfW, 0f), strokeWidth = 1.1f)
                         }
                         GlowGuideCamera.OFF -> Unit
                     }
-                    if (topFlashAlpha > 0.001f) {
+                    if (bottomFlashAlpha > 0.001f) {
                         drawRect(
-                            color = TOP_FLASH,
-                            topLeft = Offset(-halfW, -halfH),
+                            color = BOTTOM_FLASH,
+                            topLeft = Offset(-halfW, 0f),
                             size = Size(PILL_W, halfH),
-                            alpha = clamp01(topFlashAlpha),
+                            alpha = clamp01(bottomFlashAlpha),
                         )
                     }
                 }
@@ -887,10 +894,12 @@ private fun DrawScope.drawCamSwitchDual(t: Float, isStatic: Boolean, p: GlowGuid
     val px = 110f
     val py = 86f
     val baseScale = 1.55f
+    // Splitting keeps the current lens (front in this example) on top.
+    val rearY = py + baseScale * PILL_H / 4f
     drawPhoneShell(110f, 88f, 92f, 148f, p) { sh ->
         drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p)
         if (isStatic) {
-            drawCameraPill(px, py, baseScale, mode = GlowGuideCamera.BOTH, p = p)
+            drawCameraPill(px, py, baseScale, mode = GlowGuideCamera.BOTH, p = p, frontOnTop = true)
         } else {
             val pop1 = sinPi(inv(t, 0.19f, 0.27f)) * 0.08f
             val pop2 = sinPi(inv(t, 0.53f, 0.61f)) * 0.08f
@@ -900,11 +909,11 @@ private fun DrawScope.drawCamSwitchDual(t: Float, isStatic: Boolean, p: GlowGuid
                 else -> GlowGuideCamera.REAR
             }
             val flash = sinPi(inv(t, 0.49f, 0.55f)) * 0.85f
-            drawCameraPill(px, py, baseScale + pop1 + pop2, mode = mode, p = p, topFlashAlpha = flash)
+            drawCameraPill(px, py, baseScale + pop1 + pop2, mode = mode, p = p, frontOnTop = true, bottomFlashAlpha = flash)
         }
     }
     if (isStatic) {
-        drawTouchDisc(px, py, 0.9f, 0.96f, 0.3f, p)
+        drawTouchDisc(px, rearY, 0.9f, 0.96f, 0.3f, p)
     } else {
         val tap1 = inv(t, 0.14f, 0.24f)
         val tap2 = inv(t, 0.48f, 0.58f)
@@ -915,7 +924,7 @@ private fun DrawScope.drawCamSwitchDual(t: Float, isStatic: Boolean, p: GlowGuid
             }
             tap2 > 0f && tap2 < 1f -> {
                 val op = sinPi(tap2)
-                drawTouchDisc(px, py - 15f, op, lerp(1.15f, 0.86f, op), inv(t, 0.51f, 0.58f), p)
+                drawTouchDisc(px, rearY, op, lerp(1.15f, 0.86f, op), inv(t, 0.51f, 0.58f), p)
             }
         }
     }
