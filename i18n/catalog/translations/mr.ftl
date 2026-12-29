@@ -2353,6 +2353,8 @@ android.source.subline.location = तुम्ही कुठे जाता �
 
 android.source.subline.screen = तुमच्या स्क्रीनवर जे आहे ते
 
+android.source.switches.unreadable = सेव्ह केलेले स्विच वाचता आले नाहीत
+
 android.source.taking = डेटा घेणे
 
 android.source.taking.tile.off.home.does = होमवरून टाइल काढल्याने स्रोत बंद होत नाही. यामुळे होमवर फक्त तुम्ही प्रत्यक्षात पाहता त्या टाइल राहतात.
@@ -2463,11 +2465,31 @@ android.status.ready.to.review.pill =
        *[other] तपासण्यासाठी { $count } तयार
     }
 
+android.status.switches.unreadable.pill = स्विच वाचता येत नाहीत
+
 android.status.syncing.journal = तुमच्या जर्नलमध्ये सिंक होत आहे…
 
 android.status.waiting.confirm.journal.s.mark = तुम्ही तुमच्या जर्नलच्या खुणेची पुष्टी करण्याच्या प्रतीक्षेत
 
 android.status.waiting.sync = सिंक होण्याच्या प्रतीक्षेत
+
+android.switches.unreadable.damaged.body = तुमच्या सेव्ह केलेल्या स्विचची फाइल खराब झाल्यामुळे या डिव्हाइसवरील स्रोत बंद आहेत. तिच्या जागी नवीन फाइल ठेवण्यासाठी "स्विच बंद ठेवून सुरू करा" निवडा, मग हवे ते पुन्हा चालू करा.
+
+android.switches.unreadable.io.body = तुमचे सेव्ह केलेले स्विच वाचता न आल्यामुळे या डिव्हाइसवरील स्रोत बंद आहेत. "पुन्हा प्रयत्न करा" किंवा "स्विच बंद ठेवून सुरू करा" निवडा आणि हवे ते पुन्हा चालू करा.
+
+android.switches.unreadable.lead = तुमचे सेव्ह केलेले स्विच वाचता आले नाहीत
+
+android.switches.unreadable.no.detail = त्रुटीचा तपशील उपलब्ध नाही.
+
+android.switches.unreadable.reset = स्विच बंद ठेवून सुरू करा
+
+android.switches.unreadable.reset.body = हे वाचता न येणाऱ्या स्विच फाइलच्या जागी नवीन फाइल ठेवते आणि या डिव्हाइसवरील स्रोत बंद ठेवून सुरुवात करते. तुमच्या जर्नलमधील सर्व तिथेच राहते, आणि या डिव्हाइसवरील फाइल हटवल्या जात नाहीत. फोल्डरमधील न पाठवलेले बदल काढून टाकले जातात, आणि नंतर तुम्ही स्रोत पुन्हा चालू करू शकता.
+
+android.switches.unreadable.reset.failed = आत्ता स्विच बंद ठेवून सुरू करता आले नाही.
+
+android.switches.unreadable.reset.title = स्विच बंद ठेवून सुरू करायचे का?
+
+android.switches.unreadable.trying = प्रयत्न करत आहे…
 
 android.technical.held.delete = हटवा
 
@@ -2480,6 +2502,8 @@ android.technical.held.remove.title = या डिव्हाइसवरू�
 android.technical.held.section.note = या डिव्हाइसवर अजून ठेवलेल्या कॉपी. हटवा बटण असलेले आयटम हटवले जाऊ शकतात.
 
 android.technical.held.unproven.note = तुमच्या जर्नलमध्ये जाण्याची आता गरज नाही; ही कॉपी हटवण्यासाठी पडताळता आली नाही.
+
+android.technical.switches.label = सेव्ह केलेले स्विच
 
 android.tile.audio.label = ऑडिओ
 

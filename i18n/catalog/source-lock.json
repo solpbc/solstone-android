@@ -93731,7 +93731,14 @@
       "source": "32b92cd428a028f05c05a92268cb1a12cab6f3e40292c3820cbbbbc1e0dfb635",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "32b92cd428a028f05c05a92268cb1a12cab6f3e40292c3820cbbbbc1e0dfb635",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.source.taking",
@@ -97142,7 +97149,14 @@
       "source": "af36196927a52bdd93ac2d5f643ad9f3abb973c24a9e36cabff78fb524203f7f",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "af36196927a52bdd93ac2d5f643ad9f3abb973c24a9e36cabff78fb524203f7f",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.status.syncing.journal",
@@ -97425,63 +97439,126 @@
       "source": "1495c14e4bdfaa7863bfda02b4ac97462fa6bdeb73a6ad8ab5ed0349d191876f",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "1495c14e4bdfaa7863bfda02b4ac97462fa6bdeb73a6ad8ab5ed0349d191876f",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.switches.unreadable.io.body",
       "source": "eb10a7e97883ac6c4101d77c6ecde82e79c96bbfb8ba6cacaaff71ade08cf635",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "eb10a7e97883ac6c4101d77c6ecde82e79c96bbfb8ba6cacaaff71ade08cf635",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.switches.unreadable.lead",
       "source": "0d206c9e7d0160d9848f5f29f10c9e7e37672276373ff87d8be064372b34ec1f",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "0d206c9e7d0160d9848f5f29f10c9e7e37672276373ff87d8be064372b34ec1f",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.switches.unreadable.no.detail",
       "source": "bc5b91805839e47e0b9f3e5c5c003fc3b4733487cfdc3bfcb26b4d837fdbed8f",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "bc5b91805839e47e0b9f3e5c5c003fc3b4733487cfdc3bfcb26b4d837fdbed8f",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.switches.unreadable.reset",
       "source": "424b36e9af215bdb962308e97db578c181e9d704554d9dcf30c076c69783e036",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "424b36e9af215bdb962308e97db578c181e9d704554d9dcf30c076c69783e036",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.switches.unreadable.reset.body",
       "source": "b230775fb38a3c007aad0ac1e0bff7a911ba874b3746c8f94ed53bc6180dca5c",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "b230775fb38a3c007aad0ac1e0bff7a911ba874b3746c8f94ed53bc6180dca5c",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.switches.unreadable.reset.failed",
       "source": "21d2221819bf7916741fc0f2dbf68b7cb0537862ee151a1f6ceabc1a847faac2",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "21d2221819bf7916741fc0f2dbf68b7cb0537862ee151a1f6ceabc1a847faac2",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.switches.unreadable.reset.title",
       "source": "e367da361b4c63ee7694c3f47627752df7adab899215168070f5472162cd467d",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "e367da361b4c63ee7694c3f47627752df7adab899215168070f5472162cd467d",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.switches.unreadable.trying",
       "source": "f6ac2cc92794a5e0cf3dca9655f450b73f824a490e0207ad44ae1b21ae889fbe",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "f6ac2cc92794a5e0cf3dca9655f450b73f824a490e0207ad44ae1b21ae889fbe",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.technical.held.delete",
@@ -98040,7 +98117,14 @@
       "source": "7cde881195a44342f3ca417c9a7eebdf42860c3f32a8d21b11ffaa7b486bb63d",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
+      "locales": [
+        {
+          "locale": "mr",
+          "source": "7cde881195a44342f3ca417c9a7eebdf42860c3f32a8d21b11ffaa7b486bb63d",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        }
+      ]
     },
     {
       "id": "android.tile.audio.label",
