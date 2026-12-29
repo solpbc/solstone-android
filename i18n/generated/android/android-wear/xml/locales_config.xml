@@ -10,6 +10,7 @@
     <locale android:name="it" />
     <locale android:name="ja" />
     <locale android:name="ko" />
+    <locale android:name="mr" />
     <locale android:name="my" />
     <locale android:name="pt-BR" />
     <locale android:name="te" />

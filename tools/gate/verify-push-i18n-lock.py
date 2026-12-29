@@ -6,18 +6,18 @@ import json
 import sys
 from pathlib import Path
 
-EXPECTED_MANIFEST_SHA256 = "8da42e123f03bdca50fd6f00cbddfb213ec6064ec9af0f468971b7cd8c03c990"
+EXPECTED_MANIFEST_SHA256 = "10412390486a8e25aea82a9696836f3c92f0223fd2d1b24ea39e459bfc5b0657"
 EXPECTED_REPO = "solpbc/solstone-journal"
-EXPECTED_COMMIT = "d58ccafe3f7d7ea868c4cebb5078786a3dd7b163"
-EXPECTED_PATH = "contracts/push-i18n/r7"
-EXPECTED_REVISION = 7
+EXPECTED_COMMIT = "9f8265355e40c4274a892ecd162b21477c354ae9"
+EXPECTED_PATH = "contracts/push-i18n/r8"
+EXPECTED_REVISION = 8
 
 
 def main() -> int:
     repo_root = Path(__file__).resolve().parents[2]
     pin_path = repo_root / "contracts/push-i18n/PIN.json"
-    lock_path = repo_root / "contracts/push-i18n/r7/import-lock.json"
-    bundle_dir = repo_root / "contracts/push-i18n/r7"
+    lock_path = repo_root / "contracts/push-i18n/r8/import-lock.json"
+    bundle_dir = repo_root / "contracts/push-i18n/r8"
 
     if not pin_path.is_file():
         print(f"push i18n lock check: missing PIN.json at {pin_path}", file=sys.stderr)

@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- the solstone app on android now comes in Marathi.
+
 ### Changed
 
 - if the app can't read your saved switches on this device, all sources now stay off instead of running. home, status and the widget show that your switches couldn't be read, while the audio Quick Settings tile and notification show "needs attention". you can view the error details, start with switches off, or try reading them again if the file isn't damaged.
