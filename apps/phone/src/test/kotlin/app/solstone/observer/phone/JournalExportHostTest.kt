@@ -1290,6 +1290,65 @@ class JournalExportHostTest {
     }
 
     @Test
+    fun aStatusDeliveredLateDoesNotCoverTheNotificationOfTheOneThatReplacedIt() {
+        val dir = createTempDir("exp-late-status")
+        try {
+            val notices = mutableListOf<String>()
+            lateinit var scheduler: ExportExecutionScheduler
+            val dest = FileExportDestination(File(dir, "late.zip"))
+            val manager = JournalExportTransferManager(
+                holds = { true },
+                upstreamOpener = { _, _ -> error("no attempt runs here") },
+                spaceProbe = { 500_000_000L },
+                destinationReopener = { _, _ -> dest },
+                stateStore = ExportStateStore(File(dir, "state.json")),
+                drainClosed = { false },
+                schedulerFactory = { m ->
+                    AndroidExportExecutionScheduler(
+                        manager = m,
+                        sdkIntProvider = { 31 },
+                        scheduleUidt = { false },
+                        cancelUidt = {},
+                        postFallbackNotification = { snap, _ -> notices += snap.phase },
+                        cancelFallbackNotification = { notices += "cleared" },
+                        runFallback = {},
+                    ).also { scheduler = it }
+                },
+            )
+            val request = JournalExportStartRequest(
+                exportId = "exp_late",
+                downloadPath = "/app/export/api/ready/exp_late/download",
+                filename = "late.zip",
+                sizeBytes = 4096L,
+                sha256 = "a".repeat(64),
+                etag = "\"late\"",
+                mode = "full",
+            )
+            manager.start(request, { _, picked -> picked(dest) }) {}
+            val progress = manager.currentSnapshot()
+            assertEquals("transferring", progress.phase)
+            scheduler.onProgressUpdated(progress, request.filename)
+            val paused = manager.pause("exp_late")
+            assertEquals(listOf("transferring", "paused"), notices)
+
+            scheduler.onProgressUpdated(progress, request.filename)
+            assertEquals(listOf("transferring", "paused"), notices, "late progress keeps the paused notification")
+
+            manager.resume("exp_late")
+            scheduler.onProgressUpdated(paused, request.filename)
+            assertEquals(listOf("transferring", "paused"), notices, "a late pause doesn't cover a resumed export")
+            scheduler.onProgressUpdated(manager.currentSnapshot(), request.filename)
+            assertEquals(listOf("transferring", "paused", "transferring"), notices)
+
+            manager.cancel("exp_late")
+            scheduler.onProgressUpdated(progress, request.filename)
+            assertEquals("cleared", notices.last())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun resumedFullDocumentChecksLiveEligibilityHonorsOwnershipAndKeepsWriteOnlyHandoffHonest() {
         val dir = createTempDir("exp-full-recovery")
         try {

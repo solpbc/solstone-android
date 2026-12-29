@@ -1556,10 +1556,9 @@ internal class AndroidExportExecutionScheduler(
 
     override fun onProgressUpdated(snapshot: JournalExportStatusSnapshot, filename: String) {
         synchronized(notificationLock) {
-            val current = manager.currentSnapshot()
-            if (current.exportId != snapshot.exportId || current.phase in setOf("idle", "cancelled", "saved", "handed_off", "error")) {
-                return
-            }
+            // The status can move on before this gets here. A late one would cover the notification of what
+            // replaced it, like a paused export's with its way to resume.
+            if (snapshot != manager.currentSnapshot()) return
             if (sdkIntProvider() >= 34 && ExportDownloadJobService.isActive()) {
                 ExportDownloadJobService.updateNotificationIfActive(snapshot, filename)
             } else if (snapshot.phase == "transferring" || snapshot.phase == "verifying" || snapshot.phase == "paused") {
