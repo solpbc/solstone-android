@@ -355,12 +355,7 @@ class ImportCustodyStore(
             var moved = false
             try {
                 fsync(payloadPath)
-                for (sidecar in listOf("caption.txt", "captured_at.txt", IMPORT_AREA_FILE, IMPORT_CONTEXT_FILE)) {
-                    val sidecarPath = stagingDir.resolve(sidecar)
-                    if (Files.isRegularFile(sidecarPath, NOFOLLOW_LINKS)) {
-                        fsync(sidecarPath)
-                    }
-                }
+                fsyncItemSidecars(stagingDir, fsync)
                 fsync(stagingDir)
                 val targetDir = root.resolve(id)
                 move(stagingDir, targetDir)
@@ -567,6 +562,24 @@ class ImportCustodyStore(
         instance: String,
         now: Long,
         isDeliverable: (hasCaption: Boolean, hasSavedProgress: Boolean) -> Boolean = { _, _ -> true },
+    ): Long? = earliestBackoffAtMatching(instance, now) { hasCaption, hasSavedProgress, _, _ ->
+        isDeliverable(hasCaption, hasSavedProgress)
+    }
+
+    /**
+     * Earliest `nextAttemptAt` strictly in the future (`> now`) among `pending` rows backed off at
+     * [instance] that satisfy [matches]. Both `hasSavedProgress` and `resumableForInstance` are
+     * scoped to [instance] identically to [eligible].
+     */
+    fun earliestBackoffAtMatching(
+        instance: String,
+        now: Long,
+        matches: (
+            hasCaption: Boolean,
+            hasSavedProgress: Boolean,
+            byteSize: Long,
+            resumableForInstance: Boolean,
+        ) -> Boolean,
     ): Long? {
         val rows = try { dao.all() } catch (_: Exception) { return null }
         var earliest: Long? = null
@@ -575,9 +588,14 @@ class ImportCustodyStore(
             if (row.backoffInstanceId != instance) continue
             val nextAttempt = row.nextAttemptAt ?: continue
             if (nextAttempt <= now) continue
-            val hasSavedProgress = row.progressPath != null && row.progressTimestamp != null
-            val hasCaption = Files.exists(root.resolve(row.id).resolve("caption.txt"), NOFOLLOW_LINKS)
-            if (!isDeliverable(hasCaption, hasSavedProgress)) continue
+            val hasSavedProgress = row.progressInstanceId == instance &&
+                row.progressPath != null &&
+                row.progressTimestamp != null
+            val hasCaption = hasCaptionSidecar(root, row.id)
+            val resumableForInstance = row.uploadInstanceId == instance &&
+                row.uploadId != null &&
+                row.uploadResumable
+            if (!matches(hasCaption, hasSavedProgress, row.byteSize, resumableForInstance)) continue
             if (earliest == null || nextAttempt < earliest) {
                 earliest = nextAttempt
             }
@@ -735,7 +753,7 @@ class ImportCustodyStore(
                     ImportCandidate(
                         id = row.id,
                         progress = progress,
-                        hasCaption = Files.exists(root.resolve(row.id).resolve("caption.txt"), NOFOLLOW_LINKS),
+                        hasCaption = hasCaptionSidecar(root, row.id),
                         byteSize = row.byteSize,
                         uploadSession = uploadSession,
                         attachedNote = row.displayName.endsWith(".solnote", true),
@@ -950,10 +968,10 @@ class ImportCustodyStore(
     fun incrementExpiredUploadReset(id: String): Int =
         ImportRootLock.withLock(root) {
             if (isUnsafeId(id)) return@withLock Int.MAX_VALUE
-            val counts = readExpiredUploadResetSidecar().toMutableMap()
+            val counts = readExpiredUploadResetSidecar(root).toMutableMap()
             val next = (counts[id] ?: 0) + 1
             counts[id] = next
-            if (!writeExpiredUploadResetSidecar(counts)) return@withLock Int.MAX_VALUE
+            if (!writeExpiredUploadResetSidecar(root, counts)) return@withLock Int.MAX_VALUE
             next
         }
 
@@ -965,66 +983,9 @@ class ImportCustodyStore(
     }
 
     private fun clearExpiredUploadResetLocked(id: String) {
-        val counts = readExpiredUploadResetSidecar()
+        val counts = readExpiredUploadResetSidecar(root)
         if (id in counts) {
-            writeExpiredUploadResetSidecar(counts - id)
-        }
-    }
-
-    private fun readExpiredUploadResetSidecar(): Map<String, Int> {
-        val path = root.resolve("expired-upload-resets.v1")
-        val raw = try {
-            if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || Files.size(path) > 64 * 1024L) {
-                return emptyMap()
-            }
-            String(Files.readAllBytes(path), Charsets.UTF_8)
-        } catch (_: Exception) {
-            return emptyMap()
-        }
-        val result = LinkedHashMap<String, Int>()
-        for (line in raw.lineSequence()) {
-            if (line.isBlank()) continue
-            val parts = line.split('\t')
-            if (parts.size != 2) continue
-            val itemId = parts[0]
-            val count = parts[1].toIntOrNull() ?: continue
-            if (itemId.isNotEmpty() && count > 0) result[itemId] = count
-        }
-        return result
-    }
-
-    private fun writeExpiredUploadResetSidecar(counts: Map<String, Int>): Boolean {
-        val path = root.resolve("expired-upload-resets.v1")
-        if (counts.isEmpty()) {
-            return runCatching { Files.deleteIfExists(path); true }.getOrDefault(false)
-        }
-        val payload = buildString {
-            for ((itemId, count) in counts) {
-                if (count <= 0 || itemId.any { it == '\t' || it == '\n' || it == '\r' }) continue
-                append(itemId).append('\t').append(count).append('\n')
-            }
-        }
-        if (payload.isEmpty()) {
-            return runCatching { Files.deleteIfExists(path); true }.getOrDefault(false)
-        }
-        val tmp = root.resolve("expired-upload-resets.v1.tmp.${UUID.randomUUID()}")
-        return try {
-            Files.createDirectories(root)
-            Files.write(
-                tmp,
-                payload.toByteArray(Charsets.UTF_8),
-                StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE,
-            )
-            try {
-                Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (_: Exception) {
-                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING)
-            }
-            true
-        } catch (_: Exception) {
-            runCatching { Files.deleteIfExists(tmp) }
-            false
+            writeExpiredUploadResetSidecar(root, counts - id)
         }
     }
 
@@ -1536,11 +1497,11 @@ class ImportCustodyStore(
             } catch (_: Exception) {
                 emptyList()
             }
-            val outcomes = readRecentOutcomeSidecar()
+            val outcomes = readRecentOutcomeSidecar(root)
             val keepKeys = rows.map { it.instanceId to it.id }.toSet()
             if (outcomes.keys.any { (inst, id) -> inst == instanceId && (inst to id) !in keepKeys }) {
                 val pruned = outcomes.filterKeys { (inst, id) -> inst != instanceId || (inst to id) in keepKeys }
-                writeRecentOutcomeSidecar(pruned)
+                writeRecentOutcomeSidecar(root, pruned)
             }
             rows.map { row ->
                 val validImportId = row.importId?.takeIf(::isValidAsciiImportId)
@@ -1594,12 +1555,12 @@ class ImportCustodyStore(
                 it.id == id && it.instanceId == instanceId && it.importId?.takeIf(::isValidAsciiImportId) == importId
             } ?: return@withLock false
             val key = matching.instanceId to matching.id
-            val current = readRecentOutcomeSidecar().toMutableMap()
+            val current = readRecentOutcomeSidecar(root).toMutableMap()
             val previous = current[key]?.takeIf { it.importId == importId }?.outcome ?: ImportRecentReceiptOutcome.ARRIVED
             if (previous == outcome) {
                 if (outcome == ImportRecentReceiptOutcome.ARRIVED && key in current) {
                     current.remove(key)
-                    writeRecentOutcomeSidecar(current)
+                    writeRecentOutcomeSidecar(root, current)
                 }
                 return@withLock false
             }
@@ -1608,86 +1569,9 @@ class ImportCustodyStore(
             } else {
                 current[key] = PersistedReceiptOutcome(importId = importId, outcome = outcome)
             }
-            writeRecentOutcomeSidecar(current)
+            writeRecentOutcomeSidecar(root, current)
             true
         }
-
-    private data class PersistedReceiptOutcome(
-        val importId: String,
-        val outcome: ImportRecentReceiptOutcome,
-    )
-
-    private fun recentOutcomeSidecarPath(): Path = root.resolve("recent-receipt-outcomes.v1")
-
-    private fun readRecentOutcomeSidecar(): Map<Pair<String, String>, PersistedReceiptOutcome> {
-        val path = recentOutcomeSidecarPath()
-        val raw = try {
-            if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || Files.size(path) > 64 * 1024L) {
-                return emptyMap()
-            }
-            String(Files.readAllBytes(path), Charsets.UTF_8)
-        } catch (_: Exception) {
-            return emptyMap()
-        }
-        val parsed = linkedMapOf<Pair<String, String>, PersistedReceiptOutcome>()
-        for (line in raw.lineSequence()) {
-            if (line.isBlank()) continue
-            val parts = line.split('\t')
-            if (parts.size != 4) return emptyMap()
-            val (inst, receiptId, importId, outcomeName) = parts
-            if (inst.isEmpty() || receiptId.isEmpty() || !isValidAsciiImportId(importId)) return emptyMap()
-            val outcome = when (outcomeName) {
-                "COMPLETED" -> ImportRecentReceiptOutcome.COMPLETED
-                "FAILED" -> ImportRecentReceiptOutcome.FAILED
-                else -> return emptyMap()
-            }
-            parsed[inst to receiptId] = PersistedReceiptOutcome(importId = importId, outcome = outcome)
-        }
-        return parsed
-    }
-
-    private fun writeRecentOutcomeSidecar(entries: Map<Pair<String, String>, PersistedReceiptOutcome>) {
-        val path = recentOutcomeSidecarPath()
-        if (entries.isEmpty()) {
-            runCatching { Files.deleteIfExists(path) }
-            return
-        }
-        val payload = buildString {
-            for ((key, entry) in entries) {
-                val (inst, receiptId) = key
-                if (inst.any { it == '\t' || it == '\n' || it == '\r' } ||
-                    receiptId.any { it == '\t' || it == '\n' || it == '\r' } ||
-                    !isValidAsciiImportId(entry.importId) ||
-                    entry.outcome == ImportRecentReceiptOutcome.ARRIVED
-                ) {
-                    continue
-                }
-                append(inst).append('\t')
-                    .append(receiptId).append('\t')
-                    .append(entry.importId).append('\t')
-                    .append(entry.outcome.name).append('\n')
-            }
-        }
-        if (payload.isEmpty()) {
-            runCatching { Files.deleteIfExists(path) }
-            return
-        }
-        runCatching {
-            Files.createDirectories(root)
-            val tmp = root.resolve("recent-receipt-outcomes.v1.tmp.${UUID.randomUUID()}")
-            Files.write(
-                tmp,
-                payload.toByteArray(Charsets.UTF_8),
-                StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE,
-            )
-            try {
-                Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (_: Exception) {
-                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING)
-            }
-        }
-    }
 
     private fun commitDelivery(row: ImportItemRow, instanceId: String, importId: String?, now: Long): Boolean {
         val deliverable = row.state == IMPORT_STATE_PENDING || row.state == IMPORT_STATE_DELIVERED ||
@@ -1702,9 +1586,9 @@ class ImportCustodyStore(
             if (!receiptCurrent()) return false
             dao.completeDelivery(delivered, receipt, now - RECENT_RECEIPT_WINDOW_MS, MAX_HANDOFF_RECEIPTS)
             clearExpiredUploadResetLocked(row.id)
-            val outcomes = readRecentOutcomeSidecar()
+            val outcomes = readRecentOutcomeSidecar(root)
             if ((instanceId to row.id) in outcomes) {
-                writeRecentOutcomeSidecar(outcomes - (instanceId to row.id))
+                writeRecentOutcomeSidecar(root, outcomes - (instanceId to row.id))
             }
             true
         } catch (_: Exception) {
@@ -1788,7 +1672,7 @@ class ImportCustodyStore(
                 scope = scope,
                 inFlight = itemInFlight,
                 hasSavedProgress = row.progressPath != null && row.progressTimestamp != null,
-                hasCaption = Files.exists(root.resolve(row.id).resolve("caption.txt"), NOFOLLOW_LINKS),
+                hasCaption = hasCaptionSidecar(root, row.id),
                 reviewImportId = row.reviewImportId?.takeIf(::isValidAsciiImportId),
                 reviewReasonCode = row.reviewReasonCode,
                 reviewKind = row.reviewKind,
@@ -1813,7 +1697,7 @@ class ImportCustodyStore(
         if (isUnsafeId(id)) return null
         val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return null
         val itemDir = root.resolve(row.id)
-        val caption = readCaption(itemDir)
+        val caption = readCaptionSidecar(itemDir)
         return ImportItemDescriptor(
             id = row.id,
             payloadKind = row.payloadKind,
@@ -1822,10 +1706,10 @@ class ImportCustodyStore(
             mime = row.mime,
             size = row.byteSize,
             caption = caption,
-            captionUnreadable = caption == null && Files.exists(itemDir.resolve("caption.txt"), NOFOLLOW_LINKS),
-            area = readSidecar(itemDir, IMPORT_AREA_FILE, 96),
-            capturedAt = readSidecar(itemDir, "captured_at.txt", 64),
-            context = readSidecar(itemDir, IMPORT_CONTEXT_FILE, 16 * 1024),
+            captionUnreadable = caption == null && hasCaptionSidecarInDir(itemDir),
+            area = readTextSidecar(itemDir, IMPORT_AREA_FILE, 96),
+            capturedAt = readTextSidecar(itemDir, IMPORT_CAPTURED_AT_FILE, 64),
+            context = readTextSidecar(itemDir, IMPORT_CONTEXT_FILE, 16 * 1024),
             payloadSha256 = row.payloadSha256,
             uploadId = row.uploadId,
             uploadInstanceId = row.uploadInstanceId,
@@ -1913,32 +1797,6 @@ class ImportCustodyStore(
 
         fun removeProgressListener(listener: (ImportUploadProgressEvent) -> Unit) {
             progressListeners.remove(listener)
-        }
-    }
-
-    private fun readSidecar(itemDir: Path, name: String, maxBytes: Int): String? {
-        val path = itemDir.resolve(name)
-        return try {
-            if (Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) <= maxBytes) {
-                String(Files.readAllBytes(path), Charsets.UTF_8).takeIf { it.isNotEmpty() }
-            } else {
-                null
-            }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun readCaption(itemDir: Path): String? {
-        val captionPath = itemDir.resolve("caption.txt")
-        return try {
-            if (Files.isRegularFile(captionPath, NOFOLLOW_LINKS) && Files.size(captionPath) <= 1024 * 1024L) {
-                String(Files.readAllBytes(captionPath), Charsets.UTF_8).trim().takeIf { it.isNotEmpty() }
-            } else {
-                null
-            }
-        } catch (_: Exception) {
-            null
         }
     }
 }

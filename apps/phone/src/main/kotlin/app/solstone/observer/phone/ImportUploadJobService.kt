@@ -71,56 +71,20 @@ class ImportUploadJobService : JobService() {
             itemId = null,
         )
 
-        val lastNotifyAtMs = AtomicLong(0L)
-        val lastPhase = AtomicReference<String?>(null)
-        val listener: (ImportUploadProgressEvent) -> Unit = { event ->
-            val nowMs = System.currentTimeMillis()
-            val phaseChanged = lastPhase.getAndSet(event.phase) != event.phase
-            val prevAt = lastNotifyAtMs.get()
-            if (phaseChanged || (nowMs - prevAt) >= NOTIFY_MIN_INTERVAL_MS) {
-                lastNotifyAtMs.set(nowMs)
-                val name = ImportIntake.get(app).store.item(event.itemId)?.displayName
-                postJobNotification(
-                    params = params,
-                    filename = name,
-                    bytesSent = event.bytesSent,
-                    bytesTotal = event.bytesTotal,
-                    phase = event.phase,
-                    itemId = event.itemId,
-                )
+        val postNotice: (String?, Long, Long, String?, String?) -> Unit =
+            { filename, bytesSent, bytesTotal, phase, itemId ->
+                postJobNotification(params, filename, bytesSent, bytesTotal, phase, itemId)
             }
-        }
-        ImportCustodyStore.addProgressListener(listener)
-        val run = runs.start(control, if (Build.VERSION.SDK_INT >= 28) params.network else null) {
-            ImportCustodyStore.removeProgressListener(listener)
-        }
+        val releaseListener = registerThrottledProgressListener(app, postNotice)
+        val run = runs.start(control, if (Build.VERSION.SDK_INT >= 28) params.network else null, releaseListener)
 
         jobExecutor.execute {
             var reschedule = false
             try {
-                val intake = ImportIntake.get(app)
-                val initialRow = intake.store.items(null, null).firstOrNull {
-                    it.state == IMPORT_STATE_PENDING && (it.uploadResumable || it.inFlight)
-                } ?: intake.store.items(null, null).firstOrNull { it.state == IMPORT_STATE_PENDING }
-                if (initialRow != null) {
-                    postJobNotification(
-                        params = params,
-                        filename = initialRow.displayName,
-                        bytesSent = initialRow.uploadOffset,
-                        bytesTotal = initialRow.byteSize,
-                        phase = initialRow.uploadPhase ?: RESUMABLE_UPLOAD_PHASE_SENDING,
-                        itemId = initialRow.id,
-                    )
-                }
-                val stores = syncStores(app)
-                val instanceId = stores.displayPairing(includeOfflineKeyed = true)?.pairing?.instanceId
-                val outcome = runResumableImportUploadLoop(
-                    stores = stores,
-                    importStore = intake.store,
+                val outcome = runUploadLoop(
+                    app = app,
                     control = control,
-                    onObservedThreshold = instanceId?.let { id ->
-                        { threshold -> ResumableThresholdHintStore(importStoreRoot(app)).record(id, threshold) }
-                    },
+                    postNotification = postNotice,
                 )
                 reschedule = outcome == ResumableImportRunOutcome.RESCHEDULE
                 run.hasRemainingWork = reschedule
@@ -213,6 +177,58 @@ class ImportUploadJobService : JobService() {
 
         internal fun isLocalFallbackActive(): Boolean = localFallbackActive.get()
 
+        private fun registerThrottledProgressListener(
+            app: Context,
+            postNotification: (filename: String?, bytesSent: Long, bytesTotal: Long, phase: String?, itemId: String?) -> Unit,
+        ): () -> Unit {
+            val lastNotifyAtMs = AtomicLong(0L)
+            val lastPhase = AtomicReference<String?>(null)
+            val listener: (ImportUploadProgressEvent) -> Unit = { event ->
+                val nowMs = System.currentTimeMillis()
+                val phaseChanged = lastPhase.getAndSet(event.phase) != event.phase
+                val prevAt = lastNotifyAtMs.get()
+                if (phaseChanged || (nowMs - prevAt) >= NOTIFY_MIN_INTERVAL_MS) {
+                    lastNotifyAtMs.set(nowMs)
+                    val name = ImportIntake.get(app).store.item(event.itemId)?.displayName
+                    postNotification(name, event.bytesSent, event.bytesTotal, event.phase, event.itemId)
+                }
+            }
+            ImportCustodyStore.addProgressListener(listener)
+            return { ImportCustodyStore.removeProgressListener(listener) }
+        }
+
+        private fun runUploadLoop(
+            app: Context,
+            control: ResumableImportSessionControl,
+            postNotification: (filename: String?, bytesSent: Long, bytesTotal: Long, phase: String?, itemId: String?) -> Unit,
+            onRetryWaiting: ((attempt: Int) -> Boolean)? = null,
+        ): ResumableImportRunOutcome {
+            val intake = ImportIntake.get(app)
+            val stores = syncStores(app)
+            val instanceId = stores.displayPairing(includeOfflineKeyed = true)?.pairing?.instanceId
+            val initialRow = intake.store.items(instanceId, null).firstOrNull {
+                it.state == IMPORT_STATE_PENDING && (it.uploadResumable || it.inFlight)
+            } ?: intake.store.items(instanceId, null).firstOrNull { it.state == IMPORT_STATE_PENDING }
+            if (initialRow != null) {
+                postNotification(
+                    initialRow.displayName,
+                    initialRow.uploadOffset,
+                    initialRow.byteSize,
+                    initialRow.uploadPhase ?: RESUMABLE_UPLOAD_PHASE_SENDING,
+                    initialRow.id,
+                )
+            }
+            return runResumableImportUploadLoop(
+                stores = stores,
+                importStore = intake.store,
+                control = control,
+                onObservedThreshold = instanceId?.let { id ->
+                    { threshold -> ResumableThresholdHintStore(importStoreRoot(app)).record(id, threshold) }
+                },
+                onRetryWaiting = onRetryWaiting,
+            )
+        }
+
         /**
          * Run resumable import delivery directly on [jobExecutor] when the active network has no
          * validated internet (so UIDT `NETWORK_TYPE_ANY` and WorkManager `NetworkType.CONNECTED`
@@ -233,56 +249,22 @@ class ImportUploadJobService : JobService() {
             localFallbackActive.set(true)
             startedLocalFallbackCountForTests.incrementAndGet()
 
-            val lastNotifyAtMs = AtomicLong(0L)
-            val lastPhase = AtomicReference<String?>(null)
-            val listener: (ImportUploadProgressEvent) -> Unit = { event ->
-                val nowMs = System.currentTimeMillis()
-                val phaseChanged = lastPhase.getAndSet(event.phase) != event.phase
-                val prevAt = lastNotifyAtMs.get()
-                if (phaseChanged || (nowMs - prevAt) >= NOTIFY_MIN_INTERVAL_MS) {
-                    lastNotifyAtMs.set(nowMs)
-                    val name = ImportIntake.get(app).store.item(event.itemId)?.displayName
-                    ImportUploadNotification.postStandalone(
-                        context = app,
-                        filename = name,
-                        bytesSent = event.bytesSent,
-                        bytesTotal = event.bytesTotal,
-                        phase = event.phase,
-                        itemId = event.itemId,
-                    )
+            val postStandaloneNotice: (String?, Long, Long, String?, String?) -> Unit =
+                { filename, bytesSent, bytesTotal, phase, itemId ->
+                    ImportUploadNotification.postStandalone(app, filename, bytesSent, bytesTotal, phase, itemId)
                 }
-            }
-            ImportCustodyStore.addProgressListener(listener)
+            val releaseListener = registerThrottledProgressListener(app, postStandaloneNotice)
 
             jobExecutor.execute {
                 try {
-                    val intake = ImportIntake.get(app)
-                    val stores = syncStores(app)
-                    val instanceId = stores.displayPairing(includeOfflineKeyed = true)?.pairing?.instanceId
-                    val initialRow = intake.store.items(instanceId, null).firstOrNull {
-                        it.state == IMPORT_STATE_PENDING && (it.uploadResumable || it.inFlight)
-                    } ?: intake.store.items(instanceId, null).firstOrNull { it.state == IMPORT_STATE_PENDING }
-                    if (initialRow != null) {
-                        ImportUploadNotification.postStandalone(
-                            context = app,
-                            filename = initialRow.displayName,
-                            bytesSent = initialRow.uploadOffset,
-                            bytesTotal = initialRow.byteSize,
-                            phase = initialRow.uploadPhase ?: RESUMABLE_UPLOAD_PHASE_SENDING,
-                            itemId = initialRow.id,
-                        )
-                    }
-                    runResumableImportUploadLoop(
-                        stores = stores,
-                        importStore = intake.store,
+                    runUploadLoop(
+                        app = app,
                         control = control,
-                        onObservedThreshold = instanceId?.let { id ->
-                            { threshold -> ResumableThresholdHintStore(importStoreRoot(app)).record(id, threshold) }
-                        },
+                        postNotification = postStandaloneNotice,
                         onRetryWaiting = { attempt -> attempt < maxUnreachableRetries },
                     )
                 } finally {
-                    ImportCustodyStore.removeProgressListener(listener)
+                    releaseListener()
                     localFallbackActive.set(false)
                     activeControl.compareAndSet(control, null)
                     finishedRunsCountForTests.incrementAndGet()
@@ -361,6 +343,33 @@ internal object ImportUploadScheduler {
     // Scheduling hint only before the first /app/import/api/sources read; never used in protocol routing.
     private const val INITIAL_UIDT_HINT_BYTES = 16L * 1024L * 1024L
 
+    internal fun largeImportThresholdBytes(context: Context, instanceId: String?): Long =
+        ResumableThresholdHintStore(importStoreRoot(context.applicationContext)).readFor(instanceId)
+            ?: INITIAL_UIDT_HINT_BYTES
+
+    internal fun hasPendingJob(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return false
+        val scheduler = context.applicationContext.getSystemService(JobScheduler::class.java) ?: return false
+        return runCatching { scheduler.getPendingJob(JOB_ID) != null }.getOrDefault(false)
+    }
+
+    internal fun isDedicatedImportRunnerActiveOrPending(
+        sdkInt: Int,
+        isActive: Boolean,
+        hasValidatedNetwork: Boolean,
+        hasPendingJob: Boolean,
+    ): Boolean = isActive || (sdkInt >= 34 && hasValidatedNetwork && hasPendingJob)
+
+    internal fun isDedicatedImportRunnerActiveOrPending(context: Context): Boolean {
+        val app = context.applicationContext
+        return isDedicatedImportRunnerActiveOrPending(
+            sdkInt = Build.VERSION.SDK_INT,
+            isActive = ImportUploadJobService.isActive(),
+            hasValidatedNetwork = hasValidatedTransferNetwork(app),
+            hasPendingJob = hasPendingJob(app),
+        )
+    }
+
     internal fun decideScheduleRoute(
         sdkInt: Int,
         hasValidatedNetwork: Boolean,
@@ -393,11 +402,10 @@ internal object ImportUploadScheduler {
         val instanceId = runCatching {
             syncStores(app).displayPairing(includeOfflineKeyed = true)?.pairing?.instanceId
         }.getOrNull()
-        val hintThreshold = ResumableThresholdHintStore(importStoreRoot(app)).readFor(instanceId)
-            ?: INITIAL_UIDT_HINT_BYTES
+        val hintThreshold = largeImportThresholdBytes(app, instanceId)
         val pending = store.items(instanceId, null).filter { it.state == IMPORT_STATE_PENDING }
         val largeOrResumable = pending.filter { it.uploadResumable || it.byteSize >= hintThreshold }
-        val hasValidated = ExportDownloadScheduler.hasValidatedNetwork(app)
+        val hasValidated = hasValidatedTransferNetwork(app)
 
         when (
             decideScheduleRoute(
@@ -450,13 +458,12 @@ internal object ImportUploadScheduler {
         val instanceId = runCatching {
             syncStores(app).displayPairing(includeOfflineKeyed = true)?.pairing?.instanceId
         }.getOrNull()
-        val hintThreshold = ResumableThresholdHintStore(importStoreRoot(app)).readFor(instanceId)
-            ?: INITIAL_UIDT_HINT_BYTES
+        val hintThreshold = largeImportThresholdBytes(app, instanceId)
         val pending = store.items(instanceId, null).filter {
             it.state == IMPORT_STATE_PENDING && !it.inFlight
         }
         val largeOrResumable = pending.filter { it.uploadResumable || it.byteSize >= hintThreshold }
-        val hasValidated = ExportDownloadScheduler.hasValidatedNetwork(app)
+        val hasValidated = hasValidatedTransferNetwork(app)
 
         when (
             decideScheduleRoute(

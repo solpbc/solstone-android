@@ -63,6 +63,8 @@ import app.solstone.platform.persistence.room.SegmentFileRow
 import app.solstone.platform.persistence.room.SegmentRow
 import app.solstone.platform.persistence.room.SourceIntakeRow
 import app.solstone.platform.persistence.room.SyncStateRow
+import app.solstone.platform.pl.transport.conscrypt.HttpsPoster
+import app.solstone.platform.pl.transport.conscrypt.RelayWebSocketClosedException
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -1380,6 +1382,266 @@ class SyncWorkerGateTest {
         } finally {
             metaRelease.countDown()
             active.close()
+        }
+    }
+
+    @Test
+    fun reactive4401RefreshTransientFailureResetsImportOnlyRetry() {
+        val (stores, graph, _) = createStores(enablePush = false)
+        val nowSec = System.currentTimeMillis() / 1000L
+        val expSec = nowSec + 86_400L * 30L
+        val enc = java.util.Base64.getUrlEncoder().withoutPadding()
+        val token = enc.encodeToString("""{"alg":"EdDSA","typ":"JWT"}""".toByteArray()) + "." +
+            enc.encodeToString(
+                """{"iss":"https://link.solstone.app","sub":"instance:home-1","aud":"spl-relay","scope":"session.dial","ver":2,"instance_id":"home-1","iat":${nowSec - 60L},"exp":$expSec,"jti":"j1"}"""
+                    .toByteArray(),
+            ) + ".sig"
+        val home = testHome().copy(deviceToken = token, expiresAt = java.time.Instant.ofEpochSecond(expSec).toString())
+        graph.installOrReplace(home, testCred(), null, false)
+        stores.journalConfirmationStore.confirm(home.clientCertFingerprint)
+        stores.journalVersionStore.save(JournalVersionRecord(home.instanceId, home.caChainFingerprint, "2.1.0"))
+
+        val importRoot = temp.newFolder().toPath()
+        val dao = InMemoryImportDao()
+        val nowMs = 1_000_000L
+        val imports = ImportCustodyStore(importRoot, dao, clock = { nowMs })
+        val id = imports.begin("file")!!
+        Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), byteArrayOf(1, 2, 3))
+        assertTrue(imports.publish(id, "small.bin", "application/octet-stream", 3L))
+
+        val spool = temp.newFolder()
+        val drainStore = FakeDrainStore()
+        var allowAppendSaw: Boolean? = null
+        var posterCalls = 0
+        val result = executeSyncRun(
+            stores = stores,
+            spoolDir = spool,
+            drainStore = drainStore,
+            customImportStore = imports,
+            now = { nowMs },
+            localDescriptionProvider = { ClientReportedDescription("Phone", "1.0", "Android", appId = "app.solstone.phone") },
+            scheduleImportRetry = { _, allowAppend ->
+                allowAppendSaw = allowAppend
+                true
+            },
+            poster = HttpsPoster { _, _, _ ->
+                posterCalls++
+                HttpResponse(500, emptyMap(), ByteArray(0))
+            },
+            openClient = { _, _ ->
+                MockPlHttpClient { method, path, _ ->
+                    when (path) {
+                        "/app/network/api/status" -> HttpResponse(200, emptyMap(), ByteArray(0))
+                        "/api/system/status" -> HttpResponse(200, emptyMap(), """{"capabilities":[]}""".toByteArray())
+                        "/app/network/api/clients/self" -> HttpResponse(
+                            200,
+                            emptyMap(),
+                            """{"protocol_version":1,"revision":1,"journal":{"name":"Home Journal","version":"2.1.0"},"reported":null,"owner_label":null,"display_label":"Phone","updated_at":null}""".toByteArray(),
+                        )
+                        "/app/import/api/save" -> throw RelayWebSocketClosedException(4401, "expired")
+                        else -> standardMockResponses(method, path, null)
+                    }
+                }
+            },
+        )
+
+        assertEquals(1, posterCalls)
+        assertEquals(SyncOutcome.RETRY, result.outcome)
+        assertFalse(result.importRetryScheduled)
+        assertEquals(false, allowAppendSaw)
+    }
+
+    @Test
+    fun dedicatedImportRunnerDefersLargeAndResumableWithoutSpinWhilePreservingForeignPickupAndStagedStart() {
+        val (stores, graph, _) = createStores(enablePush = false)
+        val home = testHome()
+        graph.installOrReplace(home, testCred(), DirectEndpoint("10.0.0.1", 7657), true)
+        stores.journalConfirmationStore.confirm(home.clientCertFingerprint)
+        stores.journalVersionStore.save(JournalVersionRecord(home.instanceId, home.caChainFingerprint, "2.1.0"))
+
+        val nowMs = 1_000_000L
+        fun addFile(store: ImportCustodyStore, root: java.nio.file.Path, name: String, size: Int): String {
+            val id = store.begin("file")!!
+            Files.write(root.resolve(".staging").resolve(id).resolve("payload"), ByteArray(size) { 7 })
+            assertTrue(store.publish(id, name, "application/octet-stream", size.toLong()))
+            return id
+        }
+        fun importClient(savedNames: MutableList<String>, startedPaths: MutableList<String>): PlHttpClient =
+            MockPlHttpClient { method, path, body ->
+                when (path) {
+                    "/app/network/api/status" -> HttpResponse(200, emptyMap(), ByteArray(0))
+                    "/api/system/status" -> HttpResponse(200, emptyMap(), """{"capabilities":[]}""".toByteArray())
+                    "/app/network/api/clients/self" -> HttpResponse(
+                        200,
+                        emptyMap(),
+                        """{"protocol_version":1,"revision":1,"journal":{"name":"Home Journal","version":"2.1.0"},"reported":null,"owner_label":null,"display_label":"Phone","updated_at":null}""".toByteArray(),
+                    )
+                    "/app/import/api/save" -> {
+                        val bodyText = body?.decodeToString().orEmpty()
+                        val itemId = Regex("""name="client_item_id"\r\n\r\n([^\r\n]+)""").find(bodyText)!!.groupValues[1]
+                        val filename = Regex("""filename="([^"]+)"""").find(bodyText)!!.groupValues[1]
+                        savedNames += filename
+                        HttpResponse(
+                            200,
+                            emptyMap(),
+                            """{"status":"staged","client_item_id":"$itemId","recommended_action":"start","path":"/imports/20261125_120001/$filename","timestamp":"20261125_120001","replay":false}""".toByteArray(),
+                        )
+                    }
+                    "/app/import/api/start" -> {
+                        val text = body?.decodeToString().orEmpty()
+                        startedPaths += text
+                        HttpResponse(200, emptyMap(), """{"status":"ok","task_id":"t1","import_id":"20261125_120001"}""".toByteArray())
+                    }
+                    else -> standardMockResponses(method, path, body)
+                }
+            }
+
+        val activeHost = object : ImportUploadRunnerHost {
+            override fun isDedicatedImportRunnerActiveOrPending(): Boolean = true
+            override fun dedicatedImportThresholdBytes(instanceId: String): Long = 1_000L
+        }
+        val inactiveHost = object : ImportUploadRunnerHost {
+            override fun isDedicatedImportRunnerActiveOrPending(): Boolean = false
+            override fun dedicatedImportThresholdBytes(instanceId: String): Long = 1_000L
+        }
+
+        // 1. Active/pending dedicated runner defers large & same-instance resumable items (eligible AND backed-off)
+        //    with zero follow-up and zero retry scheduling, while delivering the small item cleanly.
+        run {
+            val root = temp.newFolder().toPath()
+            val dao = InMemoryImportDao()
+            val imports = ImportCustodyStore(root, dao, clock = { nowMs })
+            val smallId = addFile(imports, root, "small.bin", 100)
+            val largeEligibleId = addFile(imports, root, "large.bin", 2_000)
+            val largeBackedOffId = addFile(imports, root, "large-backoff.bin", 2_500)
+            assertTrue(imports.markRetry(largeBackedOffId, home.instanceId, nowMs))
+            val sameInstanceResumableId = addFile(imports, root, "resumable-same.bin", 200)
+            dao.rows[sameInstanceResumableId] = dao.rows.getValue(sameInstanceResumableId).copy(
+                uploadId = "upl-same",
+                uploadInstanceId = home.instanceId,
+                uploadResumable = true,
+            )
+
+            val savedNames = mutableListOf<String>()
+            val started = mutableListOf<String>()
+            var followUps = 0
+            var retrySchedules = 0
+            val result = executeSyncRun(
+                stores = stores,
+                spoolDir = temp.newFolder(),
+                drainStore = FakeDrainStore(),
+                customImportStore = imports,
+                now = { nowMs },
+                importRunnerHost = activeHost,
+                localDescriptionProvider = { ClientReportedDescription("Phone", "1.0", "Android", appId = "app.solstone.phone") },
+                scheduleFollowUp = { followUps++ },
+                scheduleImportRetry = { _, _ -> retrySchedules++; true },
+                openClient = { _, _ -> importClient(savedNames, started) },
+            )
+            assertEquals(SyncOutcome.SUCCESS, result.outcome)
+            assertEquals(listOf("small.bin"), savedNames)
+            assertEquals(0, followUps)
+            assertEquals(0, retrySchedules)
+            assertEquals(null, dao.byId(smallId))
+            assertTrue(dao.byId(largeEligibleId) != null)
+            assertTrue(dao.byId(largeBackedOffId) != null)
+            assertTrue(dao.byId(sameInstanceResumableId) != null)
+        }
+
+        // 2. Small item carrying stale foreign-instance uploadResumable stays owned by SyncWorker
+        //    in BOTH delivery AND retry-delay calculation.
+        run {
+            val root = temp.newFolder().toPath()
+            val dao = InMemoryImportDao()
+            val imports = ImportCustodyStore(root, dao, clock = { nowMs })
+            val foreignSmallId = addFile(imports, root, "foreign-small.bin", 200)
+            dao.rows[foreignSmallId] = dao.rows.getValue(foreignSmallId).copy(
+                uploadId = "upl-other",
+                uploadInstanceId = "other-home",
+                uploadResumable = true,
+            )
+            val foreignBackedOffId = addFile(imports, root, "foreign-backoff.bin", 200)
+            assertTrue(imports.markRetry(foreignBackedOffId, home.instanceId, nowMs))
+            dao.rows[foreignBackedOffId] = dao.rows.getValue(foreignBackedOffId).copy(
+                uploadId = "upl-other-2",
+                uploadInstanceId = "other-home",
+                uploadResumable = true,
+            )
+            // Even before resetUploadSessionsForInstanceChange runs, earliestBackoffAtMatching scopes
+            // resumableForInstance to the target instance so a foreign upload session stays visible.
+            assertTrue(
+                imports.earliestBackoffAtMatching(home.instanceId, nowMs) { _, _, byteSize, resumableForInstance ->
+                    !resumableForInstance && byteSize < 1_000L
+                } != null,
+            )
+
+            val savedNames = mutableListOf<String>()
+            val started = mutableListOf<String>()
+            var retrySchedules = 0
+            val result = executeSyncRun(
+                stores = stores,
+                spoolDir = temp.newFolder(),
+                drainStore = FakeDrainStore(),
+                customImportStore = imports,
+                now = { nowMs },
+                importRunnerHost = activeHost,
+                localDescriptionProvider = { ClientReportedDescription("Phone", "1.0", "Android", appId = "app.solstone.phone") },
+                scheduleImportRetry = { _, _ -> retrySchedules++; true },
+                openClient = { _, _ -> importClient(savedNames, started) },
+            )
+            assertEquals(SyncOutcome.SUCCESS, result.outcome)
+            assertEquals(listOf("foreign-small.bin"), savedNames)
+            assertEquals(1, retrySchedules)
+        }
+
+        // 3. Inactive dedicated runner -> SyncWorker picks up and delivers large item (no stranding).
+        run {
+            val root = temp.newFolder().toPath()
+            val dao = InMemoryImportDao()
+            val imports = ImportCustodyStore(root, dao, clock = { nowMs })
+            val largeId = addFile(imports, root, "picked-up.bin", 2_000)
+
+            val savedNames = mutableListOf<String>()
+            val started = mutableListOf<String>()
+            val result = executeSyncRun(
+                stores = stores,
+                spoolDir = temp.newFolder(),
+                drainStore = FakeDrainStore(),
+                customImportStore = imports,
+                now = { nowMs },
+                importRunnerHost = inactiveHost,
+                localDescriptionProvider = { ClientReportedDescription("Phone", "1.0", "Android", appId = "app.solstone.phone") },
+                openClient = { _, _ -> importClient(savedNames, started) },
+            )
+            assertEquals(SyncOutcome.SUCCESS, result.outcome)
+            assertEquals(listOf("picked-up.bin"), savedNames)
+            assertEquals(null, dao.byId(largeId))
+        }
+
+        // 4. Already-staged large item finishes /start even when dedicated runner is active/pending.
+        run {
+            val root = temp.newFolder().toPath()
+            val dao = InMemoryImportDao()
+            val imports = ImportCustodyStore(root, dao, clock = { nowMs })
+            val stagedLargeId = addFile(imports, root, "staged-large.bin", 2_000)
+            assertTrue(imports.markSaved(stagedLargeId, "/imports/20261125_120001/staged-large.bin", "20261125_120001", home.instanceId))
+
+            val savedNames = mutableListOf<String>()
+            val started = mutableListOf<String>()
+            val result = executeSyncRun(
+                stores = stores,
+                spoolDir = temp.newFolder(),
+                drainStore = FakeDrainStore(),
+                customImportStore = imports,
+                now = { nowMs },
+                importRunnerHost = activeHost,
+                localDescriptionProvider = { ClientReportedDescription("Phone", "1.0", "Android", appId = "app.solstone.phone") },
+                openClient = { _, _ -> importClient(savedNames, started) },
+            )
+            assertEquals(SyncOutcome.SUCCESS, result.outcome)
+            assertTrue(savedNames.isEmpty())
+            assertEquals(1, started.size)
+            assertEquals(null, dao.byId(stagedLargeId))
         }
     }
 

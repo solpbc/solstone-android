@@ -8,7 +8,6 @@ import app.solstone.core.rust.ImportRules
 import app.solstone.core.rust.ImportStep
 import app.solstone.core.pl.StreamingBody
 import app.solstone.core.pl.parseJournalCapability
-import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.readSystemStatus
 import app.solstone.core.pl.toJson
 import java.io.IOException
@@ -161,7 +160,7 @@ fun MobileImportClient.resumableConfig(fingerprint: String = ""): ResumableConfi
     } catch (e: IOException) {
         return ResumableConfigOutcome.Retry(ioCause(e))
     }
-    if (statusResp.status == 401 || statusResp.status == 403) {
+    if (isImportAuthStop(statusResp.status)) {
         return ResumableConfigOutcome.AuthStop
     }
     val advertised = parseJournalCapability(
@@ -203,20 +202,15 @@ fun MobileImportClient.createUpload(request: ResumableUploadCreateRequest): Resu
     if (normalizedSha.isNotEmpty()) {
         payload["sha256"] = normalizedSha
     }
-    request.capturedAt?.let { payload["captured_at"] = it }
-    request.area?.let { area ->
-        payload["area"] = area
-        if (area != "quick" && area != "recording") {
-            payload["source_hint"] = area
-        }
-    }
-    request.context?.let { ctx ->
-        val parsed = runCatching { parseJson(ctx) as? Map<*, *> }.getOrNull()
-        payload["context"] = parsed ?: ctx
-    }
-    request.caption?.trim()?.takeIf { it.isNotEmpty() }?.let { caption ->
-        payload["caption"] = caption
-    }
+    payload.putAll(
+        importMetadataFields(
+            area = request.area,
+            capturedAt = request.capturedAt,
+            context = request.context,
+            caption = request.caption,
+            parseContextJson = true,
+        ),
+    )
     val bodyBytes = toJson(payload).toByteArray(Charsets.UTF_8)
     return try {
         val response = http.request(
@@ -331,9 +325,8 @@ internal fun isSafeUploadId(raw: String): Boolean =
         raw.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' }
 
 internal fun classifyResumableSourcesResponse(httpStatus: Int, body: ByteArray): ResumableConfigOutcome {
-    if (httpStatus == 401 || httpStatus == 403) return ResumableConfigOutcome.AuthStop
+    if (isImportAuthStop(httpStatus)) return ResumableConfigOutcome.AuthStop
     if (httpStatus == 404 || httpStatus == 405) return ResumableConfigOutcome.Unsupported
-    if (httpStatus in 500..599) return ResumableConfigOutcome.Retry("http-$httpStatus")
     if (httpStatus != 200) return ResumableConfigOutcome.Retry("http-$httpStatus")
     val root = parseJsonObject(body) ?: return ResumableConfigOutcome.Retry("unreadable-sources")
     val resumable = root["resumable"] as? Map<*, *> ?: return ResumableConfigOutcome.Unsupported
@@ -353,18 +346,19 @@ internal fun classifyResumableSourcesResponse(httpStatus: Int, body: ByteArray):
 }
 
 internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray, item: String, total: Long): ResumableCreateOutcome {
-    if (httpStatus == 401 || httpStatus == 403) return ResumableCreateOutcome.AuthStop
+    if (isImportAuthStop(httpStatus)) return ResumableCreateOutcome.AuthStop
     if (httpStatus == 404 || httpStatus == 405) return ResumableCreateOutcome.RouteUnavailable
+    // 507 is insufficient storage (actionable attention), checked before generic 5xx retry.
     if (httpStatus == 507) {
-        val root = parseJsonObject(body)
+        val space = parseInsufficientSpace(body)
         return ResumableCreateOutcome.InsufficientSpace(
-            error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() } ?: GENERIC_REFUSAL,
-            reasonCode = (root?.get("reason_code") as? String) ?: "insufficient_journal_space",
-            requiredBytes = jsonLong(root?.get("required_bytes")),
-            availableBytes = jsonLong(root?.get("available_bytes")),
+            error = space.error,
+            reasonCode = space.reasonCode,
+            requiredBytes = space.requiredBytes,
+            availableBytes = space.availableBytes,
         )
     }
-    if (httpStatus == 408 || httpStatus == 429 || httpStatus in 500..599) return ResumableCreateOutcome.Retry("http-$httpStatus")
+    if (isImportTransientHttpStatus(httpStatus)) return ResumableCreateOutcome.Retry("http-$httpStatus")
     if (httpStatus == 200 || httpStatus == 201) {
         val root = parseJsonObject(body) ?: return ResumableCreateOutcome.Retry("unreadable-answer")
         return when (val status = root["status"] as? String) {
@@ -416,34 +410,33 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray, i
 
     val root = parseJsonObject(body)
         ?: return ResumableCreateOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
-    val error = (root["error"] as? String)?.takeIf { it.isNotBlank() }
-    val reasonCode = root["reason_code"] as? String
-    val kind = root["kind"] as? String
-    if (httpStatus == 409 && reasonCode == "journal_busy") {
+    val fields = root.importErrorFields()
+    if (isJournalBusyConflict(httpStatus, fields.reasonCode)) {
         return ResumableCreateOutcome.Retry("http-409-journal_busy")
     }
     if (root.proof(ImportStep.CREATE, httpStatus, item = item) == ImportProof.DUPLICATE) {
         return ResumableCreateOutcome.AlreadyImported((root["import_id"] as? String)?.takeIf(::isValidImportId))
     }
-    return if (error != null && reasonCode != null) {
-        ResumableCreateOutcome.NeedsAttention(error, reasonCode, kind)
+    return if (fields.error != null && fields.reasonCode != null) {
+        ResumableCreateOutcome.NeedsAttention(fields.error, fields.reasonCode, fields.kind)
     } else {
         ResumableCreateOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
     }
 }
 
 internal fun classifyResumableChunkResponse(httpStatus: Int, body: ByteArray, expected: String, offset: Long, length: Long, total: Long): ResumableChunkOutcome {
-    if (httpStatus == 401 || httpStatus == 403) return ResumableChunkOutcome.AuthStop
+    if (isImportAuthStop(httpStatus)) return ResumableChunkOutcome.AuthStop
+    // 507 is insufficient storage (actionable attention), checked before generic 5xx retry.
     if (httpStatus == 507) {
-        val root = parseJsonObject(body)
+        val space = parseInsufficientSpace(body)
         return ResumableChunkOutcome.InsufficientSpace(
-            error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() } ?: GENERIC_REFUSAL,
-            reasonCode = (root?.get("reason_code") as? String) ?: "insufficient_journal_space",
-            requiredBytes = jsonLong(root?.get("required_bytes")),
-            availableBytes = jsonLong(root?.get("available_bytes")),
+            error = space.error,
+            reasonCode = space.reasonCode,
+            requiredBytes = space.requiredBytes,
+            availableBytes = space.availableBytes,
         )
     }
-    if (httpStatus == 408 || httpStatus == 429 || httpStatus in 500..599) return ResumableChunkOutcome.Retry("http-$httpStatus")
+    if (isImportTransientHttpStatus(httpStatus)) return ResumableChunkOutcome.Retry("http-$httpStatus")
     if (httpStatus == 200) {
         val root = parseJsonObject(body) ?: return ResumableChunkOutcome.Retry("unreadable-answer")
         val uploadId = (root["upload_id"] as? String)?.takeIf(::isSafeUploadId)
@@ -466,34 +459,34 @@ internal fun classifyResumableChunkResponse(httpStatus: Int, body: ByteArray, ex
     if (httpStatus in 200..299) return ResumableChunkOutcome.Retry("http-$httpStatus")
 
     val root = parseJsonObject(body)
-    val error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() }
-    val reasonCode = root?.get("reason_code") as? String
-    val kind = root?.get("kind") as? String
+    val fields = root.importErrorFields()
     if (httpStatus == 404) {
-        return ResumableChunkOutcome.UploadNotFound(error ?: GENERIC_REFUSAL)
+        return ResumableChunkOutcome.UploadNotFound(fields.error ?: GENERIC_REFUSAL)
+    }
+    if (isJournalBusyConflict(httpStatus, fields.reasonCode)) {
+        return ResumableChunkOutcome.Retry("http-409-journal_busy")
     }
     if (httpStatus == 409) {
-        if (reasonCode == "journal_busy") return ResumableChunkOutcome.Retry("http-409-journal_busy")
-        if (reasonCode == "offset_mismatch") {
-            return ResumableChunkOutcome.OffsetMismatch(jsonLong(root["next_offset"]))
+        if (fields.reasonCode == "offset_mismatch") {
+            return ResumableChunkOutcome.OffsetMismatch(jsonLong(root?.get("next_offset")))
         }
         // Proxy or bridge may drop a 409 response body; fall back to GET /uploads/{id} resync.
-        if (root == null || reasonCode == null) {
+        if (root == null || fields.reasonCode == null) {
             return ResumableChunkOutcome.OffsetMismatch(null)
         }
     }
-    if (httpStatus == 422 && reasonCode == "chunk_checksum_mismatch") {
-        return ResumableChunkOutcome.ChunkChecksumMismatch(jsonLong(root["next_offset"]))
+    if (httpStatus == 422 && fields.reasonCode == "chunk_checksum_mismatch") {
+        return ResumableChunkOutcome.ChunkChecksumMismatch(jsonLong(root?.get("next_offset")))
     }
-    return if (error != null && reasonCode != null) {
-        ResumableChunkOutcome.NeedsAttention(error, reasonCode, kind)
+    return if (fields.error != null && fields.reasonCode != null) {
+        ResumableChunkOutcome.NeedsAttention(fields.error, fields.reasonCode, fields.kind)
     } else {
         ResumableChunkOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
     }
 }
 
 internal fun classifyResumableStatusResponse(httpStatus: Int, body: ByteArray, expected: String, item: String, total: Long, minimum: Long): ResumableStatusOutcome {
-    if (httpStatus == 401 || httpStatus == 403) return ResumableStatusOutcome.AuthStop
+    if (isImportAuthStop(httpStatus)) return ResumableStatusOutcome.AuthStop
     if (httpStatus == 404) return ResumableStatusOutcome.UploadNotFound
     if (httpStatus != 200) return ResumableStatusOutcome.Retry("http-$httpStatus")
     val root = parseJsonObject(body) ?: return ResumableStatusOutcome.Retry("unreadable-answer")
@@ -520,17 +513,18 @@ internal fun classifyResumableStatusResponse(httpStatus: Int, body: ByteArray, e
 }
 
 internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray, item: String, uploadId: String? = null): ResumableCommitOutcome {
-    if (httpStatus == 401 || httpStatus == 403) return ResumableCommitOutcome.AuthStop
+    if (isImportAuthStop(httpStatus)) return ResumableCommitOutcome.AuthStop
+    // 507 is insufficient storage (actionable attention), checked before generic 5xx retry.
     if (httpStatus == 507) {
-        val root = parseJsonObject(body)
+        val space = parseInsufficientSpace(body)
         return ResumableCommitOutcome.InsufficientSpace(
-            error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() } ?: GENERIC_REFUSAL,
-            reasonCode = (root?.get("reason_code") as? String) ?: "insufficient_journal_space",
-            requiredBytes = jsonLong(root?.get("required_bytes")),
-            availableBytes = jsonLong(root?.get("available_bytes")),
+            error = space.error,
+            reasonCode = space.reasonCode,
+            requiredBytes = space.requiredBytes,
+            availableBytes = space.availableBytes,
         )
     }
-    if (httpStatus == 408 || httpStatus == 429 || httpStatus in 500..599) return ResumableCommitOutcome.Retry("http-$httpStatus")
+    if (isImportTransientHttpStatus(httpStatus)) return ResumableCommitOutcome.Retry("http-$httpStatus")
     if (httpStatus == 200) {
         val root = parseJsonObject(body) ?: return ResumableCommitOutcome.Retry("unreadable-answer")
         val status = root["status"] as? String
@@ -543,53 +537,60 @@ internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray, i
     if (httpStatus in 200..299) return ResumableCommitOutcome.Retry("http-$httpStatus")
 
     val root = parseJsonObject(body)
-    val error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() }
-    val reasonCode = root?.get("reason_code") as? String
-    val kind = root?.get("kind") as? String
+    val fields = root.importErrorFields()
     if (httpStatus == 400 && root?.proof(ImportStep.SAVE, httpStatus, item = item) == ImportProof.DUPLICATE &&
         (!root.containsKey("upload_id") || (uploadId != null && root["upload_id"] == uploadId))
     ) {
         return ResumableCommitOutcome.AlreadyImported(root["import_id"] as? String)
     }
     if (httpStatus == 404) {
-        return ResumableCommitOutcome.UploadNotFound(error ?: GENERIC_REFUSAL)
+        return ResumableCommitOutcome.UploadNotFound(fields.error ?: GENERIC_REFUSAL)
+    }
+    if (isJournalBusyConflict(httpStatus, fields.reasonCode)) {
+        return ResumableCommitOutcome.Retry("http-409-journal_busy")
     }
     if (httpStatus == 409) {
-        if (reasonCode == "journal_busy") return ResumableCommitOutcome.Retry("http-409-journal_busy")
-        if (reasonCode == "incomplete_upload") {
-            return ResumableCommitOutcome.Incomplete(jsonLong(root["next_offset"]))
+        if (fields.reasonCode == "incomplete_upload") {
+            return ResumableCommitOutcome.Incomplete(jsonLong(root?.get("next_offset")))
         }
-        if (root == null || reasonCode == null) {
+        if (root == null || fields.reasonCode == null) {
             return ResumableCommitOutcome.Incomplete(null)
         }
     }
-    if (httpStatus == 422 && reasonCode == "whole_file_checksum_mismatch") {
-        return ResumableCommitOutcome.WholeFileChecksumMismatch(error ?: GENERIC_REFUSAL)
+    if (httpStatus == 422 && fields.reasonCode == "whole_file_checksum_mismatch") {
+        return ResumableCommitOutcome.WholeFileChecksumMismatch(fields.error ?: GENERIC_REFUSAL)
     }
-    return if (error != null && reasonCode != null) {
-        ResumableCommitOutcome.NeedsAttention(error, reasonCode, kind)
+    return if (fields.error != null && fields.reasonCode != null) {
+        ResumableCommitOutcome.NeedsAttention(fields.error, fields.reasonCode, fields.kind)
     } else {
         ResumableCommitOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
     }
 }
 
 internal fun classifyResumableAbortResponse(httpStatus: Int): ResumableAbortOutcome =
-    when (httpStatus) {
-        200, 404 -> ResumableAbortOutcome.Deleted
-        401, 403 -> ResumableAbortOutcome.AuthStop
+    when {
+        httpStatus == 200 || httpStatus == 404 -> ResumableAbortOutcome.Deleted
+        isImportAuthStop(httpStatus) -> ResumableAbortOutcome.AuthStop
         else -> ResumableAbortOutcome.Retry("http-$httpStatus")
     }
 
-private fun parseJsonObject(body: ByteArray): Map<*, *>? =
-    if (body.isEmpty()) {
-        null
-    } else {
-        try {
-            parseJson(body.toString(Charsets.UTF_8)) as? Map<*, *>
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-    }
+private data class InsufficientSpaceFields(
+    val error: String,
+    val reasonCode: String,
+    val requiredBytes: Long?,
+    val availableBytes: Long?,
+)
+
+private fun parseInsufficientSpace(body: ByteArray): InsufficientSpaceFields {
+    val root = parseJsonObject(body)
+    val fields = root.importErrorFields()
+    return InsufficientSpaceFields(
+        error = fields.error ?: GENERIC_REFUSAL,
+        reasonCode = fields.reasonCode ?: "insufficient_journal_space",
+        requiredBytes = jsonLong(root?.get("required_bytes")),
+        availableBytes = jsonLong(root?.get("available_bytes")),
+    )
+}
 
 private fun jsonLong(value: Any?): Long? =
     when (value) {

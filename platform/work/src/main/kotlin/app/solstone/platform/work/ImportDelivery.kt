@@ -233,18 +233,20 @@ fun reconcileReadyToReviewImports(
 internal fun isImportDeliverable(candidate: ImportCandidate, journalVersion: String): Boolean =
     candidate.progress != null || !candidate.hasCaption || journalSupportsImportCaptions(journalVersion)
 
-/** Whether any currently eligible item can be delivered to [journalVersion] right now. */
+/** Whether any currently eligible item matching [candidateFilter] can be delivered to [journalVersion] right now. */
 internal fun hasDeliverableImports(
     store: ImportCustodyStore,
     instanceId: String,
     journalVersion: String,
     now: Long,
-): Boolean = store.eligible(instanceId, journalVersion, now, Int.MAX_VALUE).any { isImportDeliverable(it, journalVersion) }
+    candidateFilter: (ImportCandidate) -> Boolean = { true },
+): Boolean = store.eligible(instanceId, journalVersion, now, Int.MAX_VALUE)
+    .any { candidateFilter(it) && isImportDeliverable(it, journalVersion) }
 
 /**
  * Delay (in ms, >= 1) until the earliest deliverable import waiting in retry backoff at
- * [instanceId] becomes due for [journalVersion], or null when none is waiting in backoff or
- * [gate] does not allow imports.
+ * [instanceId] matching [candidateFilter] becomes due for [journalVersion], or null when none is
+ * waiting in backoff or [gate] does not allow imports.
  */
 internal fun nextImportRetryDelayMs(
     store: ImportCustodyStore,
@@ -252,10 +254,12 @@ internal fun nextImportRetryDelayMs(
     journalVersion: String,
     gate: ImportVersionGate,
     now: Long,
+    candidateFilter: (hasSavedProgress: Boolean, byteSize: Long, resumableForInstance: Boolean) -> Boolean = { _, _, _ -> true },
 ): Long? {
     if (gate != ImportVersionGate.SUPPORTED) return null
-    val earliest = store.earliestBackoffAt(instanceId, now) { hasCaption, hasSavedProgress ->
-        hasSavedProgress || !hasCaption || journalSupportsImportCaptions(journalVersion)
+    val earliest = store.earliestBackoffAtMatching(instanceId, now) { hasCaption, hasSavedProgress, byteSize, resumableForInstance ->
+        candidateFilter(hasSavedProgress, byteSize, resumableForInstance) &&
+            (hasSavedProgress || !hasCaption || journalSupportsImportCaptions(journalVersion))
     } ?: return null
     return (earliest - now).coerceAtLeast(1L)
 }

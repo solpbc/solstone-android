@@ -4,11 +4,9 @@
 package app.solstone.platform.work
 
 import app.solstone.core.identity.ClientCredential
-import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.JournalVersionRecord
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
-import app.solstone.core.identity.confirmedFor
 import app.solstone.core.pl.JournalAttempt
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.TransferTrackingPlHttpClient
@@ -16,8 +14,7 @@ import app.solstone.core.pl.parseJournalVersionCurrent
 import app.solstone.core.pl.readSystemStatus
 import app.solstone.core.queue.resumableChunkRetryDelayMs
 import app.solstone.platform.persistence.room.ImportCustodyStore
-import app.solstone.platform.pl.transport.conscrypt.RelayDialWaitingException
-import app.solstone.platform.pl.transport.conscrypt.RelayWebSocketClosedException
+import app.solstone.platform.pl.transport.conscrypt.HttpsPoster
 import app.solstone.platform.pl.transport.conscrypt.defaultHttpsPoster
 import java.io.Closeable
 import java.io.IOException
@@ -134,11 +131,45 @@ fun runResumableImportUploadLoop(
     },
     log: (String, Throwable?) -> Unit = { msg, t -> workerLog("w", msg, t) },
     acquireKeyed: ((() -> Boolean) -> KeyedJournal.Result)? = null,
+): ResumableImportRunOutcome = runResumableImportUploadLoopWithPoster(
+    stores = stores,
+    importStore = importStore,
+    control = control,
+    onObservedThreshold = onObservedThreshold,
+    openClient = openClient,
+    now = now,
+    jitterUnit = jitterUnit,
+    waitRetry = waitRetry,
+    onRetryWaiting = onRetryWaiting,
+    diag = diag,
+    log = log,
+    acquireKeyed = acquireKeyed,
+)
+
+internal fun runResumableImportUploadLoopWithPoster(
+    stores: SyncStores,
+    importStore: ImportCustodyStore,
+    control: ResumableImportSessionControl,
+    onObservedThreshold: ((Long) -> Unit)? = null,
+    openClient: ((SyncTransport, ClientCredential) -> PlHttpClient)? = null,
+    now: () -> Long = System::currentTimeMillis,
+    jitterUnit: () -> Double = { Random.nextDouble() },
+    waitRetry: (Long) -> Unit = { control.awaitRetryDelay(it) },
+    onRetryWaiting: ((attempt: Int) -> Boolean)? = null,
+    diag: (String) -> Unit = { line ->
+        SyncWorker.syncDiag?.invoke(line)
+        workerLog("w", line, null)
+    },
+    log: (String, Throwable?) -> Unit = { msg, t -> workerLog("w", msg, t) },
+    acquireKeyed: ((() -> Boolean) -> KeyedJournal.Result)? = null,
+    poster: HttpsPoster = defaultHttpsPoster(),
+    onAttemptFinished: (JournalAttempt) -> Unit = {},
 ): ResumableImportRunOutcome {
     val isDefaultAcquire = acquireKeyed == null
     val keyedAcquire = acquireKeyed ?: stores.defaultAcquireKeyed()
     val retriedItems = linkedSetOf<String>()
     var retryAttempt = 0
+    var clearedInitialRetrySchedule = false
     while (!control.isStopped) {
         if (SyncDrainGate.closed()) {
             return ResumableImportRunOutcome.FINISHED
@@ -164,6 +195,10 @@ fun runResumableImportUploadLoop(
                 val keyed = stores.activeKeyedJournal() ?: return ResumableImportRunOutcome.FINISHED
                 if (keyed.observed.value === KeyedJournal.Empty) {
                     val stored = keyed.confirmedPairing() ?: return ResumableImportRunOutcome.FINISHED
+                    if (!clearedInitialRetrySchedule) {
+                        importStore.clearRetrySchedule()
+                        clearedInitialRetrySchedule = true
+                    }
                     val saved = savedImportVersion(stores, stored.pairing.instanceId, stored.caFingerprint)
                     if (!saved.hasWork(importStore, stored.pairing.instanceId, now())) {
                         return ResumableImportRunOutcome.FINISHED
@@ -203,6 +238,10 @@ fun runResumableImportUploadLoop(
                         importStore.clearRetrySchedule()
                         continue
                     }
+                    if (!clearedInitialRetrySchedule) {
+                        importStore.clearRetrySchedule()
+                        clearedInitialRetrySchedule = true
+                    }
                     known = savedImportVersion(stores, instanceId, admission.caFingerprint)
                     if (!known.hasWork(importStore, instanceId, now())) {
                         return ResumableImportRunOutcome.FINISHED
@@ -224,34 +263,18 @@ fun runResumableImportUploadLoop(
                 }
             }
         } else {
-            val (credentials, allowsOwnerMaterial) = stores.publisher.withMutationBoundary {
-                val creds = recoverSyncCredentials(stores.publisher)
-                val allows = when (creds) {
-                    is SyncCredentials.Ready -> confirmedFor(
-                        JournalConfirmationPolicy.consults,
-                        stores.journalConfirmationStore,
-                        creds.identity.clientCertFingerprint,
-                    )
-                    else -> false
-                }
-                creds to allows
-            }
-            if (credentials !is SyncCredentials.Ready || !allowsOwnerMaterial) {
-                return ResumableImportRunOutcome.FINISHED
-            }
-
+            val confirmed = recoverConfirmedLegacyCredentials(stores)
+                ?: return ResumableImportRunOutcome.FINISHED
+            val credentials = confirmed.credentials
+            val attemptPairing = confirmed.pairing
             instanceId = credentials.identity.instanceId
-            val attemptPairing = PairingGeneration(instanceId, credentials.identity.clientCertFingerprint)
-            if (stores.pairingRefusalStore?.refusedFor(attemptPairing) == true) {
-                return ResumableImportRunOutcome.FINISHED
-            }
-            val guard = stores.handshakeGuard
-            if (guard != null && guard.stopped(attemptPairing)) {
-                return ResumableImportRunOutcome.FINISHED
-            }
 
             importStore.resetReviewItemsForInstanceChange(instanceId)
             importStore.resetUploadSessionsForInstanceChange(instanceId)
+            if (!clearedInitialRetrySchedule) {
+                importStore.clearRetrySchedule()
+                clearedInitialRetrySchedule = true
+            }
 
             known = savedImportVersion(stores, instanceId, credentials.identity.caChainFingerprint)
             if (!known.hasWork(importStore, instanceId, now())) {
@@ -269,6 +292,8 @@ fun runResumableImportUploadLoop(
                 control = control,
                 onObservedThreshold = onObservedThreshold,
                 openClient = openClient,
+                poster = poster,
+                onAttemptFinished = onAttemptFinished,
                 now = now,
                 diag = diag,
                 log = log,
@@ -451,141 +476,72 @@ private fun executeSingleImportPass(
     control: ResumableImportSessionControl,
     onObservedThreshold: ((Long) -> Unit)?,
     openClient: ((SyncTransport, ClientCredential) -> PlHttpClient)?,
+    poster: HttpsPoster,
+    onAttemptFinished: (JournalAttempt) -> Unit,
     now: () -> Long,
     diag: (String) -> Unit,
     log: (String, Throwable?) -> Unit,
 ): ImportStageResult {
     val pairingCurrent = { stores.identityMutator.currentPairingGeneration() == attemptPairing }
-    val poster = defaultHttpsPoster()
-    val guard = stores.handshakeGuard
-    val attempt = guard?.begin(attemptPairing) ?: JournalAttempt.untracked(attemptPairing)
-    val dial = DirectSyncDial(attempt, DialDiagnostics.events)
     val importRun = ImportRun(cap = Int.MAX_VALUE, retried = retriedItems)
-
-    try {
-        val tryTransport: (SyncTransport, Boolean) -> ImportStageResult = transportAttempt@{ selectedTransport, propagateWsClosed ->
-            if (control.isStopped) return@transportAttempt ImportStageResult.RETRY
-            val access = stores.identityMutator.accessSnapshot() ?: return@transportAttempt ImportStageResult.RETRY
-            if (access.pairing != attemptPairing) return@transportAttempt ImportStageResult.PAIRING_LEFT
-            if (!transportAccessStillCurrent(selectedTransport, credentials.identity, access, stores.identityMutator)) {
-                return@transportAttempt ImportStageResult.PAIRING_LEFT
+    return runDirectOrRelayTransport(
+        stores = stores,
+        credentials = credentials,
+        attemptPairing = attemptPairing,
+        openClient = openClient,
+        poster = poster,
+        cancelled = { control.isStopped },
+        attachClient = { control.attachClient(it) },
+        detachClient = { control.detachClient(it) },
+        recordSwallowedLegFailures = true,
+        onAttemptFinished = onAttemptFinished,
+        log = log,
+        shouldRetryOrFallback = { it == ImportStageResult.RETRY },
+        onFailure = { failure ->
+            when (failure) {
+                DirectOrRelayFailure.ACCESS_STALE -> ImportStageResult.PAIRING_LEFT
+                DirectOrRelayFailure.NO_ACCESS,
+                DirectOrRelayFailure.RETRY,
+                DirectOrRelayFailure.FATAL,
+                -> ImportStageResult.RETRY
+                DirectOrRelayFailure.STOPPED,
+                DirectOrRelayFailure.RELAY_RECONNECT_NEEDED,
+                -> ImportStageResult.AUTH_STOP
             }
-            val closeable = try {
-                dial.openWorkerClient(
-                    selectedTransport, credentials, stores.identityMutator,
-                    openClient, cancelled = { control.isStopped },
-                )
-            } catch (e: RelayDialWaitingException) {
-                attempt.legFailed(e)
-                return@transportAttempt ImportStageResult.RETRY
-            } catch (e: RelayWebSocketClosedException) {
-                if (propagateWsClosed) throw e
-                return@transportAttempt ImportStageResult.RETRY
-            } catch (t: Throwable) {
-                attempt.legFailed(t)
-                return@transportAttempt ImportStageResult.RETRY
-            }
-            control.attachClient(closeable)
-            try {
-                closeable.use { client ->
-                    val status = try {
-                        client.request("GET", "/app/network/api/status", emptyMap(), ByteArray(0)).status
-                    } catch (e: RelayWebSocketClosedException) {
-                        if (propagateWsClosed) throw e
-                        return@use ImportStageResult.RETRY
-                    } catch (t: Throwable) {
-                        attempt.legFailed(t)
-                        return@use ImportStageResult.RETRY
-                    }
-                    attempt.answered()
-                    when (status) {
-                        200 -> stores.pairingRefusalStore?.markAuthorized(attemptPairing)
-                        401, 403 -> {
-                            stores.pairingRefusalStore?.markRefused(attemptPairing)
-                            return@use ImportStageResult.AUTH_STOP
-                        }
-                        else -> return@use ImportStageResult.RETRY
-                    }
-                    learnImportVersion(known, client, stores, attemptPairing, credentials.identity.caChainFingerprint, pairingCurrent)?.let {
-                        if (it == ImportStageResult.AUTH_STOP) stores.pairingRefusalStore?.markRefused(attemptPairing)
-                        return@use it
-                    }
-                    val stage = deliverImports(
-                        http = client,
-                        store = importStore,
-                        run = importRun,
-                        instanceId = credentials.identity.instanceId,
-                        journalVersion = known.version,
-                        gate = known.gate,
-                        pairingCurrent = pairingCurrent,
-                        now = now,
-                        log = log,
-                        diag = diag,
-                        clientCertFingerprint = credentials.identity.clientCertFingerprint,
-                        onObservedThreshold = onObservedThreshold,
-                        shouldYield = { control.isStopped },
-                    )
-                    if (stage == ImportStageResult.AUTH_STOP) {
-                        stores.pairingRefusalStore?.markRefused(attemptPairing)
-                    }
-                    stage
+        },
+        runLeg = { _, client, _ ->
+            val status = client.request("GET", "/app/network/api/status", emptyMap(), ByteArray(0)).status
+            when (status) {
+                200 -> stores.pairingRefusalStore?.markAuthorized(attemptPairing)
+                401, 403 -> {
+                    stores.pairingRefusalStore?.markRefused(attemptPairing)
+                    return@runDirectOrRelayTransport ImportStageResult.AUTH_STOP
                 }
-            } catch (e: RelayWebSocketClosedException) {
-                if (propagateWsClosed) throw e
-                ImportStageResult.RETRY
-            } catch (_: IOException) {
-                ImportStageResult.RETRY
-            } finally {
-                control.detachClient(closeable)
+                else -> return@runDirectOrRelayTransport ImportStageResult.RETRY
             }
-        }
-
-        val tryRelay: (SyncTransport.Relay) -> ImportStageResult = { relayTransport ->
-            val maintained = maintainRelayToken(
-                identity = credentials.identity,
-                transport = relayTransport,
-                poster = poster,
-                mutator = stores.identityMutator,
+            learnImportVersion(known, client, stores, attemptPairing, credentials.identity.caChainFingerprint, pairingCurrent)?.let {
+                if (it == ImportStageResult.AUTH_STOP) stores.pairingRefusalStore?.markRefused(attemptPairing)
+                return@runDirectOrRelayTransport it
+            }
+            val stage = deliverImports(
+                http = client,
+                store = importStore,
+                run = importRun,
+                instanceId = credentials.identity.instanceId,
+                journalVersion = known.version,
+                gate = known.gate,
+                pairingCurrent = pairingCurrent,
+                now = now,
+                log = log,
+                diag = diag,
+                clientCertFingerprint = credentials.identity.clientCertFingerprint,
+                onObservedThreshold = onObservedThreshold,
+                shouldYield = { control.isStopped },
             )
-            when (maintained) {
-                is RelayTokenResult.Ready -> {
-                    var stageResult = ImportStageResult.RETRY
-                    dialWithReactiveRefresh(
-                        identity = credentials.identity,
-                        transport = maintained.transport,
-                        poster = poster,
-                        mutator = stores.identityMutator,
-                        dial = RelayDial { refreshed ->
-                            stageResult = tryTransport(refreshed, true)
-                            if (stageResult == ImportStageResult.CLEAN) SyncOutcome.SUCCESS else SyncOutcome.RETRY
-                        },
-                        log = log,
-                    )
-                    stageResult
-                }
-                RelayTokenResult.ReconnectNeeded -> ImportStageResult.AUTH_STOP
-                RelayTokenResult.Obsolete -> ImportStageResult.RETRY
+            if (stage == ImportStageResult.AUTH_STOP) {
+                stores.pairingRefusalStore?.markRefused(attemptPairing)
             }
-        }
-
-        var outcome = when (val transport = credentials.transport) {
-            is SyncTransport.Direct -> tryTransport(transport, false)
-            is SyncTransport.Relay -> tryRelay(transport)
-        }
-
-        if (!control.isStopped && outcome == ImportStageResult.RETRY && credentials.transport is SyncTransport.Direct && dial.canFallBack(credentials, stores.identityMutator)) {
-            val relayTransport = relayFallbackTransport(
-                identity = credentials.identity,
-                relayLiveEligible = stores.identityMutator.accessSnapshot()?.let {
-                    it.pairing == attemptPairing && it.relayLiveEligible
-                } ?: false,
-            )
-            if (relayTransport != null) {
-                outcome = tryRelay(relayTransport)
-            }
-        }
-        return outcome
-    } finally {
-        attempt.finish()
-    }
+            stage
+        },
+    )
 }

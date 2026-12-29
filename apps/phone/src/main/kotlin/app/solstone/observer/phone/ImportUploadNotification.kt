@@ -10,16 +10,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.text.format.Formatter
-import app.solstone.core.i18n.messageDigits
-import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.observer.RESUMABLE_UPLOAD_PHASE_CHECKING
 import app.solstone.core.observer.RESUMABLE_UPLOAD_PHASE_PAUSED
 import app.solstone.observer.formfactor.phone.EXTRA_PHONE_ROUTE
 import app.solstone.observer.formfactor.phone.PhoneRoute
 import app.solstone.observer.formfactor.phone.encodePhoneRoute
-import java.util.Locale
 
 internal object ImportUploadNotification {
     const val CHANNEL_ID = "solstone_import_upload"
@@ -27,7 +23,6 @@ internal object ImportUploadNotification {
     const val STANDALONE_NOTIFICATION_ID = 107
     private const val OPEN_IMPORT_REQUEST_CODE = 204
     private const val CANCEL_IMPORT_REQUEST_CODE = 205
-    private const val PROGRESS_MAX = 1000
 
     val CHANNEL_NAME: String get() = phoneText("android.import.notify.channel")
     val TITLE: String get() = phoneText("android.import.notify.title")
@@ -63,8 +58,8 @@ internal object ImportUploadNotification {
         bytesTotal: Long,
         phase: String?,
     ): String {
-        val sent = formatImportByteSize(context, bytesSent)
-        val total = formatImportByteSize(context, bytesTotal)
+        val sent = formatTransferByteSize(context, bytesSent)
+        val total = formatTransferByteSize(context, bytesTotal)
         return when {
             phase == RESUMABLE_UPLOAD_PHASE_CHECKING && !filename.isNullOrBlank() ->
                 phoneText("android.import.notify.checking", "filename" to filename)
@@ -76,11 +71,8 @@ internal object ImportUploadNotification {
         }
     }
 
-    fun scaledProgress(bytesSent: Long, bytesTotal: Long): Int {
-        if (bytesTotal <= 0L) return 0
-        val clamped = bytesSent.coerceIn(0L, bytesTotal)
-        return ((clamped * PROGRESS_MAX.toDouble()) / bytesTotal.toDouble()).toInt().coerceIn(0, PROGRESS_MAX)
-    }
+    fun scaledProgress(bytesSent: Long, bytesTotal: Long): Int =
+        scaledTransferProgress(bytesSent, bytesTotal)
 
     fun build(
         context: Context,
@@ -137,7 +129,7 @@ internal object ImportUploadNotification {
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setOngoing(phase != RESUMABLE_UPLOAD_PHASE_PAUSED)
             .setOnlyAlertOnce(true)
-            .setProgress(PROGRESS_MAX, progress, indeterminate)
+            .setProgress(TRANSFER_PROGRESS_MAX, progress, indeterminate)
             .setContentIntent(openPending)
             .addAction(cancelAction)
             .build()
@@ -168,27 +160,5 @@ internal object ImportUploadNotification {
     fun cancelStandalone(context: Context) {
         val manager = context.applicationContext.getSystemService(NotificationManager::class.java) ?: return
         runCatching { manager.cancel(STANDALONE_NOTIFICATION_ID) }
-    }
-}
-
-internal fun formatImportByteSize(context: Context?, bytes: Long): String {
-    val safe = bytes.coerceAtLeast(0L)
-    if (context != null) {
-        val formatted = runCatching { messageDigits(Formatter.formatShortFileSize(context, safe), phoneLocale()) }.getOrNull()
-        if (!formatted.isNullOrBlank()) return formatted
-    }
-    return formatBytesFallback(safe)
-}
-
-internal fun formatBytesFallback(bytes: Long): String {
-    val safe = bytes.coerceAtLeast(0L)
-    val kb = 1_000.0
-    val mb = 1_000_000.0
-    val gb = 1_000_000_000.0
-    return when {
-        safe >= gb -> String.format(Locale.US, "%.1f GB", safe / gb)
-        safe >= mb -> String.format(Locale.US, "%.1f MB", safe / mb)
-        safe >= kb -> String.format(Locale.US, "%.0f KB", safe / kb)
-        else -> "$safe B"
     }
 }

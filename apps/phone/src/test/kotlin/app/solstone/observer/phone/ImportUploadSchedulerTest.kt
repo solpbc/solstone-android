@@ -149,4 +149,78 @@ class ImportUploadSchedulerTest {
         assertEquals("wifi", first.network)
         assertFalse(second.control.isStopped)
     }
+
+    @Test
+    fun isDedicatedImportRunnerActiveOrPendingCoversActivePendingLanAndSdkTruthTable() {
+        // Active runner always owns large imports regardless of API level, network validation, or JobScheduler pending state.
+        for (sdkInt in listOf(26, 33, 34, 35)) {
+            for (validated in listOf(true, false)) {
+                for (pendingJob in listOf(true, false)) {
+                    assertTrue(
+                        "active runner must claim ownership for sdk=$sdkInt validated=$validated pending=$pendingJob",
+                        ImportUploadScheduler.isDedicatedImportRunnerActiveOrPending(
+                            sdkInt = sdkInt,
+                            isActive = true,
+                            hasValidatedNetwork = validated,
+                            hasPendingJob = pendingJob,
+                        ),
+                    )
+                }
+            }
+        }
+
+        // Inactive + API 34+ + validated network + pending Job 7401 -> deferred to UIDT job.
+        for (sdkInt in listOf(34, 35)) {
+            assertTrue(
+                ImportUploadScheduler.isDedicatedImportRunnerActiveOrPending(
+                    sdkInt = sdkInt,
+                    isActive = false,
+                    hasValidatedNetwork = true,
+                    hasPendingJob = true,
+                ),
+            )
+            // Unvalidated LAN with pending Job 7401 must NOT defer (JobScheduler cannot run it without VALIDATED).
+            assertFalse(
+                ImportUploadScheduler.isDedicatedImportRunnerActiveOrPending(
+                    sdkInt = sdkInt,
+                    isActive = false,
+                    hasValidatedNetwork = false,
+                    hasPendingJob = true,
+                ),
+            )
+            // No pending Job 7401 on API 34+ must NOT defer (prevents background stranding).
+            assertFalse(
+                ImportUploadScheduler.isDedicatedImportRunnerActiveOrPending(
+                    sdkInt = sdkInt,
+                    isActive = false,
+                    hasValidatedNetwork = true,
+                    hasPendingJob = false,
+                ),
+            )
+            assertFalse(
+                ImportUploadScheduler.isDedicatedImportRunnerActiveOrPending(
+                    sdkInt = sdkInt,
+                    isActive = false,
+                    hasValidatedNetwork = false,
+                    hasPendingJob = false,
+                ),
+            )
+        }
+
+        // API < 34 when inactive never defers to UIDT.
+        for (sdkInt in listOf(26, 33)) {
+            for (validated in listOf(true, false)) {
+                for (pendingJob in listOf(true, false)) {
+                    assertFalse(
+                        ImportUploadScheduler.isDedicatedImportRunnerActiveOrPending(
+                            sdkInt = sdkInt,
+                            isActive = false,
+                            hasValidatedNetwork = validated,
+                            hasPendingJob = pendingJob,
+                        ),
+                    )
+                }
+            }
+        }
+    }
 }

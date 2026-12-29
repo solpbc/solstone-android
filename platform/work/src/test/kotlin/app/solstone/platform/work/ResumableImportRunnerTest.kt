@@ -5,15 +5,22 @@ package app.solstone.platform.work
 
 import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.JournalVersionRecord
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.model.DirectEndpoint
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
+import app.solstone.core.pl.HandshakeFailure
+import app.solstone.core.pl.HandshakeGuard
+import app.solstone.core.pl.HandshakeRefusalTracker
 import app.solstone.core.pl.HttpResponse
+import app.solstone.core.pl.JournalAttempt
 import app.solstone.core.pl.JournalIdentityRefreshCoordinator
+import app.solstone.core.pl.JournalRefusalException
 import app.solstone.core.pl.JournalVersionRefreshCoordinator
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.RelayAccessRefreshCoordinator
 import app.solstone.core.pl.StreamingBody
+import app.solstone.core.pl.UnknownJournalException
 import app.solstone.core.pl.parseJson
 import app.solstone.platform.identity.file.FileClientCredentialStore
 import app.solstone.platform.identity.file.FileEndpointStore
@@ -22,6 +29,8 @@ import app.solstone.platform.identity.file.FileJournalConfirmationStore
 import app.solstone.platform.identity.file.FileJournalMarkStore
 import app.solstone.platform.identity.file.FileJournalVersionStore
 import app.solstone.platform.identity.file.FilePairingGraph
+import app.solstone.platform.identity.file.FilePairingRefusalStore
+import app.solstone.platform.identity.file.FileRefusalRecordStore
 import app.solstone.platform.identity.file.SecretProtector
 import app.solstone.platform.persistence.room.ImportCustodyStore
 import app.solstone.platform.persistence.room.ImportDao
@@ -29,6 +38,8 @@ import app.solstone.platform.persistence.room.ImportDeliveryRow
 import app.solstone.platform.persistence.room.ImportItemRow
 import app.solstone.platform.persistence.room.ImportRecentReceiptRow
 import app.solstone.platform.persistence.room.SourceIntakeRow
+import app.solstone.platform.pl.transport.conscrypt.HttpsPoster
+import app.solstone.platform.pl.transport.conscrypt.RelayWebSocketClosedException
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -36,7 +47,9 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -716,6 +729,820 @@ class ResumableImportRunnerTest {
                 assertNull(run.saved)
                 if (!keyed) assertEquals(never.status == 401, run.refused, "after ${never.status}")
             }
+        }
+    }
+
+    private fun testJwt(
+        iat: Long,
+        exp: Long,
+        instanceId: String = "home-1",
+        origin: String = "https://link.solstone.app",
+        jti: String = "j-$iat-$exp",
+    ): String {
+        val enc = Base64.getUrlEncoder().withoutPadding()
+        val header = enc.encodeToString("""{"alg":"EdDSA","typ":"JWT"}""".toByteArray())
+        val payload = enc.encodeToString(
+            """{"iss":"$origin","sub":"instance:$instanceId","aud":"spl-relay","scope":"session.dial","ver":2,"instance_id":"$instanceId","iat":$iat,"exp":$exp,"jti":"$jti"}"""
+                .toByteArray(),
+        )
+        return "$header.$payload.sig"
+    }
+
+    private fun testRelayStores(
+        baseDir: Path,
+        token: String,
+        relayOrigin: String = "https://link.solstone.app",
+        expiresAt: String = "2033-05-18T03:33:20Z",
+        endpoints: List<DirectEndpoint> = emptyList(),
+        withGuard: Boolean = false,
+        clockMs: () -> Long = { 1_700_000_000_000L },
+    ): Triple<SyncStores, FilePairingGraph, HandshakeRefusalTracker?> {
+        val dir = baseDir.resolve("relay-stores").toFile().apply { mkdirs() }
+        val identFile = File(dir, "identity.tsv")
+        val credFile = File(dir, "credential.pem")
+        val epFile = File(dir, "endpoint.txt")
+        val commitFile = File(dir, "pairing.commit")
+        val confirmFile = File(dir, "journal_confirmation.json")
+        val jvFile = File(dir, "journal_version.tsv")
+        val jmFile = File(dir, "journal_mark.json")
+        val pushKeyFile = File(dir, "push-key.bin")
+        val refusalFile = File(dir, "refusal.json")
+        val refusalRecordsFile = File(dir, "handshake-refusals.json")
+
+        val graph = FilePairingGraph(
+            identityFile = identFile,
+            credentialFile = credFile,
+            endpointFile = epFile,
+            commitMarkerFile = commitFile,
+            protector = fakeProtector,
+            pushKeyFile = pushKeyFile,
+            pushKeyProtector = fakeProtector,
+        )
+        val home = PairedHome(
+            instanceId = "home-1",
+            homeLabel = "Home",
+            relayOrigin = relayOrigin,
+            caChainFingerprint = "sha256:ca-1",
+            clientCertFingerprint = "sha256:cert-1",
+            observerHandle = "obs",
+            deviceToken = token,
+            expiresAt = expiresAt,
+            state = IdentityState.PAIRED,
+        )
+        val cred = ClientCredential(
+            privateKeyPem = "-----BEGIN PRIVATE KEY-----\nkey-1\n-----END PRIVATE KEY-----\n",
+            clientCertPem = "-----BEGIN CERTIFICATE-----\ncert-1\n-----END CERTIFICATE-----\n",
+            caChainPem = listOf("-----BEGIN CERTIFICATE-----\nca-1\n-----END CERTIFICATE-----\n"),
+        )
+        graph.installOrReplace(home, cred, endpoints.firstOrNull(), endpoints.isNotEmpty(), directEndpoints = endpoints)
+
+        val mutator = PublisherIdentityMutatorAdapter(graph)
+        val jvStore = FileJournalVersionStore(jvFile).apply {
+            save(JournalVersionRecord("home-1", "sha256:ca-1", "2.1.0"))
+        }
+        val jmStore = FileJournalMarkStore(jmFile)
+        val confirmStore = FileJournalConfirmationStore(confirmFile).apply {
+            confirm("sha256:cert-1")
+        }
+        val refusalStore = FilePairingRefusalStore(refusalFile)
+        val tracker = if (withGuard) HandshakeRefusalTracker(FileRefusalRecordStore(refusalRecordsFile), clockMs, clockMs) else null
+        val guard = tracker?.let { HandshakeGuard(it, graph, refusalStore) }
+
+        val stores = SyncStores(
+            publisher = graph,
+            pushKeys = graph,
+            endpointStore = FileEndpointStore(epFile),
+            credentialStore = FileClientCredentialStore(credFile, fakeProtector),
+            identityStore = FileIdentityStore(identFile, fakeProtector),
+            identityMutator = mutator,
+            journalVersionStore = jvStore,
+            journalVersionCoordinator = JournalVersionRefreshCoordinator(jvStore),
+            relayAccessCoordinator = RelayAccessRefreshCoordinator(mutator),
+            journalMarkStore = jmStore,
+            journalIdentityCoordinator = JournalIdentityRefreshCoordinator(store = jmStore, publisher = graph),
+            journalConfirmationStore = confirmStore,
+            pushRegistration = null,
+            pairingRefusalStore = refusalStore,
+            handshakeGuard = guard,
+        )
+        return Triple(stores, graph, tracker)
+    }
+
+    @Test
+    fun reviewReconcileOnRelayRefreshesOn4401WithoutStatusProbeAndLogsDialDiagnostics() {
+        val root = Files.createTempDirectory("review-4401")
+        val diagLines = CopyOnWriteArrayList<String>()
+        val prevSink = DialDiagnostics.sink
+        DialDiagnostics.sink = { diagLines += it }
+        try {
+            val nowSec = System.currentTimeMillis() / 1000L
+            val origin = "https://review-4401.solstone.app"
+            val oldExp = nowSec + 86_400L * 30L
+            val newExp = nowSec + 86_400L * 60L
+            val oldToken = testJwt(iat = nowSec - 60L, exp = oldExp, origin = origin, jti = "rev-old")
+            val newToken = testJwt(iat = nowSec - 30L, exp = newExp, origin = origin, jti = "rev-new")
+            val (stores, _, _) = testRelayStores(
+                root,
+                oldToken,
+                relayOrigin = origin,
+                expiresAt = java.time.Instant.ofEpochSecond(oldExp).toString(),
+            )
+            val importRoot = Files.createDirectories(root.resolve("imports"))
+            val store = ImportCustodyStore(root = importRoot, dao = MemoryDao(), clock = { 10_000L })
+            val id = store.begin("file")!!
+            Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(64))
+            assertTrue(store.publish(id, "photo.jpg", "image/jpeg", 64L))
+            val stamp = "20261125_120001"
+            store.recordReviewRequired(id, stamp, "import_preview_required", "confirmation_required", null, "home-1")
+
+            val refreshCalls = AtomicInteger(0)
+            val poster = HttpsPoster { _, _, _ ->
+                refreshCalls.incrementAndGet()
+                HttpResponse(
+                    200,
+                    emptyMap(),
+                    """{"device_token":"$newToken","protocol_version":2,"expires_at":"${java.time.Instant.ofEpochSecond(newExp)}"}""".toByteArray(),
+                )
+            }
+            val dialedTokens = mutableListOf<String>()
+            val paths = mutableListOf<String>()
+            val changed = reconcileReviewImportsForPairingWithPoster(
+                stores = stores,
+                importStore = store,
+                poster = poster,
+                openClient = { route, _ ->
+                    val relay = route as SyncTransport.Relay
+                    dialedTokens += relay.deviceToken
+                    object : CloseablePlHttpClient {
+                        override fun request(
+                            method: String,
+                            path: String,
+                            headers: Map<String, String>,
+                            body: ByteArray?,
+                            maxResponseBytes: Int,
+                        ): HttpResponse {
+                            paths += "$method $path"
+                            if (relay.deviceToken == oldToken) {
+                                throw RelayWebSocketClosedException(4401, "expired")
+                            }
+                            return HttpResponse(404, emptyMap(), ByteArray(0))
+                        }
+
+                        override fun close() = Unit
+                    }
+                },
+            )
+
+            assertTrue(changed)
+            assertEquals(1, refreshCalls.get())
+            assertEquals(listOf(oldToken, newToken), dialedTokens)
+            assertTrue(paths.none { "/app/network/api/status" in it })
+            assertEquals(listOf("GET /app/import/api/$stamp", "GET /app/import/api/$stamp"), paths)
+            assertTrue(diagLines.isNotEmpty(), "expected DialDiagnostics events for review reconcile")
+        } finally {
+            DialDiagnostics.sink = prevSink
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun abortRemoteUploadOnRelayRefreshesOn4401InStatusAndDeleteWithoutStatusProbe() {
+        for (failStep in listOf("GET", "DELETE")) {
+            val root = Files.createTempDirectory("abort-4401-$failStep")
+            val diagLines = CopyOnWriteArrayList<String>()
+            val prevSink = DialDiagnostics.sink
+            DialDiagnostics.sink = { diagLines += it }
+            try {
+                val nowSec = System.currentTimeMillis() / 1000L
+                val origin = "https://abort-4401-${failStep.lowercase()}.solstone.app"
+                val oldExp = nowSec + 86_400L * 30L
+                val newExp = nowSec + 86_400L * 60L
+                val oldToken = testJwt(iat = nowSec - 60L, exp = oldExp, origin = origin, jti = "ab-old-$failStep")
+                val newToken = testJwt(iat = nowSec - 30L, exp = newExp, origin = origin, jti = "ab-new-$failStep")
+                val (stores, _, _) = testRelayStores(
+                    root,
+                    oldToken,
+                    relayOrigin = origin,
+                    expiresAt = java.time.Instant.ofEpochSecond(oldExp).toString(),
+                )
+                val refreshCalls = AtomicInteger(0)
+                val poster = HttpsPoster { _, _, _ ->
+                    refreshCalls.incrementAndGet()
+                    HttpResponse(
+                        200,
+                        emptyMap(),
+                        """{"device_token":"$newToken","protocol_version":2,"expires_at":"${java.time.Instant.ofEpochSecond(newExp)}"}""".toByteArray(),
+                    )
+                }
+                val dialedTokens = mutableListOf<String>()
+                val paths = mutableListOf<String>()
+
+                val deleted = abortRemoteUploadForPairingWithPoster(
+                    itemId = "item-1",
+                    size = 700L,
+                    stores = stores,
+                    uploadId = "upl_1",
+                    expectedInstanceId = "home-1",
+                    poster = poster,
+                    openClient = { route, _ ->
+                        val relay = route as SyncTransport.Relay
+                        dialedTokens += relay.deviceToken
+                        object : CloseablePlHttpClient {
+                            override fun request(
+                                method: String,
+                                path: String,
+                                headers: Map<String, String>,
+                                body: ByteArray?,
+                                maxResponseBytes: Int,
+                            ): HttpResponse {
+                                paths += "$method $path"
+                                if (relay.deviceToken == oldToken && method == failStep) {
+                                    throw RelayWebSocketClosedException(4401, "expired")
+                                }
+                                return when (method) {
+                                    "GET" -> HttpResponse(
+                                        200,
+                                        emptyMap(),
+                                        """{"status":"open","client_item_id":"item-1","upload_id":"upl_1","next_offset":0,"total_bytes":700,"chunk_bytes":524288,"phase":"sending"}""".toByteArray(),
+                                    )
+                                    "DELETE" -> HttpResponse(200, emptyMap(), ByteArray(0))
+                                    else -> error("unexpected $method $path")
+                                }
+                            }
+
+                            override fun close() = Unit
+                        }
+                    },
+                )
+
+                assertTrue(deleted, "failStep=$failStep")
+                assertEquals(1, refreshCalls.get(), "failStep=$failStep")
+                assertEquals(listOf(oldToken, newToken), dialedTokens, "failStep=$failStep")
+                assertTrue(paths.none { "/app/network/api/status" in it }, "failStep=$failStep")
+                assertTrue(diagLines.isNotEmpty(), "failStep=$failStep")
+            } finally {
+                DialDiagnostics.sink = prevSink
+                root.toFile().deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun directRefusalOnReviewAndAbortCountsRefusalBlocksRelayFallbackAndHttpAnswerClearsCount() {
+        val root = Files.createTempDirectory("direct-refusal-control")
+        try {
+            val token = testJwt(iat = 100, exp = 2_000_000_000)
+            var nowMs = 1_700_000_000_000L
+            val (stores, _, tracker) = testRelayStores(
+                root,
+                token,
+                endpoints = listOf(DirectEndpoint("10.0.0.1", 7657)),
+                withGuard = true,
+                clockMs = { nowMs },
+            )
+            val refusalTracker = tracker!!
+            val importRoot = Files.createDirectories(root.resolve("imports"))
+            val store = ImportCustodyStore(root = importRoot, dao = MemoryDao(), clock = { nowMs })
+            val id = store.begin("file")!!
+            Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(64))
+            assertTrue(store.publish(id, "doc.pdf", "application/pdf", 64L))
+            val stamp = "20261125_120001"
+            store.recordReviewRequired(id, stamp, "import_preview_required", "confirmation_required", null, "home-1")
+
+            var relayDialed = false
+            val refusedClient: (SyncTransport, ClientCredential) -> PlHttpClient = { route, _ ->
+                if (route is SyncTransport.Relay) relayDialed = true
+                object : CloseablePlHttpClient {
+                    override fun request(
+                        method: String,
+                        path: String,
+                        headers: Map<String, String>,
+                        body: ByteArray?,
+                        maxResponseBytes: Int,
+                    ): HttpResponse = throw JournalRefusalException(HandshakeFailure.TLS_REFUSED, 80)
+
+                    override fun close() = Unit
+                }
+            }
+
+            // Review reconcile hit by TLS_REFUSED increments tracker and NEVER falls back to Relay.
+            assertFalse(reconcileReviewImportsForPairing(stores, store, openClient = refusedClient))
+            assertFalse(relayDialed)
+            assertEquals(1, refusalTracker.current("sha256:cert-1")?.refusals)
+
+            // Abort hit by TLS_REFUSED after spacing window increments tracker again and NEVER falls back to Relay.
+            nowMs += app.solstone.core.pl.REFUSAL_SPACING_MILLIS + 1_000L
+            assertFalse(abortRemoteUploadForPairing(id, 64L, stores, "upl_1", "home-1", openClient = refusedClient))
+            assertFalse(relayDialed)
+            assertEquals(2, refusalTracker.current("sha256:cert-1")?.refusals)
+
+            // An HTTP 404 answer on abort clears prior counted refusals without any /status probe.
+            val paths = mutableListOf<String>()
+            assertTrue(
+                abortRemoteUploadForPairing(
+                    itemId = id,
+                    size = 64L,
+                    stores = stores,
+                    uploadId = "upl_1",
+                    expectedInstanceId = "home-1",
+                    openClient = { _, _ ->
+                        object : CloseablePlHttpClient {
+                            override fun request(
+                                method: String,
+                                path: String,
+                                headers: Map<String, String>,
+                                body: ByteArray?,
+                                maxResponseBytes: Int,
+                            ): HttpResponse {
+                                paths += path
+                                return HttpResponse(404, emptyMap(), ByteArray(0))
+                            }
+
+                            override fun close() = Unit
+                        }
+                    },
+                ),
+            )
+            assertEquals(0, refusalTracker.current("sha256:cert-1")?.refusals)
+            assertTrue(paths.none { it == "/app/network/api/status" })
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun alert49OnDirectAbortStopsWithoutClobberingPriorPairingRestore() {
+        val root = Files.createTempDirectory("alert49-restore")
+        try {
+            val token = testJwt(iat = 100, exp = 2_000_000_000)
+            val (stores, graph, _) = testRelayStores(
+                root,
+                token,
+                endpoints = listOf(DirectEndpoint("10.0.0.1", 7657)),
+                withGuard = true,
+            )
+            // Replace with a second pairing that retains prior restore capability.
+            val priorPairing = PairingGeneration("home-1", "sha256:cert-1")
+            val nextHome = PairedHome(
+                instanceId = "home-2",
+                homeLabel = "Home 2",
+                relayOrigin = "https://link.solstone.app",
+                caChainFingerprint = "sha256:ca-2",
+                clientCertFingerprint = "sha256:cert-2",
+                observerHandle = "obs",
+                deviceToken = token,
+                expiresAt = "2033-05-18T03:33:20Z",
+                state = IdentityState.PAIRED,
+            )
+            val nextCred = ClientCredential(
+                privateKeyPem = "-----BEGIN PRIVATE KEY-----\nkey-2\n-----END PRIVATE KEY-----\n",
+                clientCertPem = "-----BEGIN CERTIFICATE-----\ncert-2\n-----END CERTIFICATE-----\n",
+                caChainPem = listOf("-----BEGIN CERTIFICATE-----\nca-2\n-----END CERTIFICATE-----\n"),
+            )
+            val replacementPairing = PairingGeneration("home-2", "sha256:cert-2")
+            graph.holdPriorFor(replacementPairing)
+            graph.installOrReplace(nextHome, nextCred, DirectEndpoint("10.0.0.2", 7657), true)
+            stores.journalConfirmationStore.confirm("sha256:cert-2")
+            assertTrue(graph.canRestorePrior(replacementPairing))
+
+            var relayDialed = false
+            assertFalse(
+                abortRemoteUploadForPairing(
+                    itemId = "i",
+                    size = 10L,
+                    stores = stores,
+                    uploadId = "upl_2",
+                    expectedInstanceId = "home-2",
+                    openClient = { route, _ ->
+                        if (route is SyncTransport.Relay) relayDialed = true
+                        object : CloseablePlHttpClient {
+                            override fun request(
+                                method: String,
+                                path: String,
+                                headers: Map<String, String>,
+                                body: ByteArray?,
+                                maxResponseBytes: Int,
+                            ): HttpResponse = throw JournalRefusalException(HandshakeFailure.TLS_ACCESS_DENIED, 49)
+
+                            override fun close() = Unit
+                        }
+                    },
+                ),
+            )
+            assertFalse(relayDialed)
+            assertEquals(priorPairing, stores.identityMutator.currentPairingGeneration())
+            assertFalse(stores.pairingRefusalStore!!.refusedFor(PairingGeneration("home-2", "sha256:cert-2")))
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun resumableLoopHandlesRelayReconnectNeededFallbackReconnectPostStatus4401AndSingleUnknownSighting() {
+        // 1. Relay-primary reactive 4401 -> ReconnectNeeded exits FINISHED without marking pairing refused.
+        run {
+            val root = Files.createTempDirectory("resumable-relay-reconnect")
+            try {
+                val nowSec = System.currentTimeMillis() / 1000L
+                val oldExp = nowSec + 86_400L * 30L
+                val oldToken = testJwt(iat = nowSec - 60L, exp = oldExp, jti = "rec-1")
+                val (stores, _, _) = testRelayStores(
+                    root,
+                    oldToken,
+                    expiresAt = java.time.Instant.ofEpochSecond(oldExp).toString(),
+                )
+                val importRoot = Files.createDirectories(root.resolve("imports"))
+                val store = ImportCustodyStore(root = importRoot, dao = MemoryDao(), clock = { 10_000L })
+                val id = store.begin("file")!!
+                Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(64))
+                assertTrue(store.publish(id, "f.bin", "application/octet-stream", 64L))
+
+                val outcome = runResumableImportUploadLoopWithPoster(
+                    stores = stores,
+                    importStore = store,
+                    control = ResumableImportSessionControl(),
+                    waitRetry = { error("must not retry on primary relay ReconnectNeeded") },
+                    poster = HttpsPoster { _, _, _ -> HttpResponse(401, emptyMap(), """{"reason":"expired"}""".toByteArray()) },
+                    openClient = { _, _ -> throw RelayWebSocketClosedException(4401, "expired") },
+                )
+                assertEquals(ResumableImportRunOutcome.FINISHED, outcome)
+                assertFalse(stores.pairingRefusalStore!!.refusedFor(PairingGeneration("home-1", "sha256:cert-1")))
+            } finally {
+                root.toFile().deleteRecursively()
+            }
+        }
+
+        // 2. Direct-primary -> Relay-fallback ReconnectNeeded stays RETRY so LAN can recover (never AUTH_STOP/markRefused).
+        run {
+            val root = Files.createTempDirectory("resumable-fallback-reconnect")
+            try {
+                val nowSec = System.currentTimeMillis() / 1000L
+                val oldExp = nowSec + 86_400L * 30L
+                val oldToken = testJwt(iat = nowSec - 60L, exp = oldExp, jti = "rec-2")
+                val (stores, _, _) = testRelayStores(
+                    root,
+                    oldToken,
+                    expiresAt = java.time.Instant.ofEpochSecond(oldExp).toString(),
+                    endpoints = listOf(DirectEndpoint("10.0.0.1", 7657)),
+                )
+                val importRoot = Files.createDirectories(root.resolve("imports"))
+                val store = ImportCustodyStore(root = importRoot, dao = MemoryDao(), clock = { 10_000L })
+                val id = store.begin("file")!!
+                Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(64))
+                assertTrue(store.publish(id, "f.bin", "application/octet-stream", 64L))
+
+                var retryWaits = 0
+                val outcome = runResumableImportUploadLoopWithPoster(
+                    stores = stores,
+                    importStore = store,
+                    control = ResumableImportSessionControl(),
+                    onRetryWaiting = {
+                        retryWaits++
+                        false
+                    },
+                    poster = HttpsPoster { _, _, _ -> HttpResponse(401, emptyMap(), """{"reason":"expired"}""".toByteArray()) },
+                    openClient = { route, _ ->
+                        when (route) {
+                            is SyncTransport.Direct -> throw IOException("lan unreachable")
+                            is SyncTransport.Relay -> throw RelayWebSocketClosedException(4401, "expired")
+                        }
+                    },
+                )
+                assertEquals(1, retryWaits)
+                assertEquals(ResumableImportRunOutcome.RESCHEDULE, outcome)
+                assertFalse(stores.pairingRefusalStore!!.refusedFor(PairingGeneration("home-1", "sha256:cert-1")))
+            } finally {
+                root.toFile().deleteRecursively()
+            }
+        }
+
+        // 3. Post-/status 4401 thrown inside MobileImportClient.save refreshes token once and delivers.
+        run {
+            val root = Files.createTempDirectory("resumable-save-4401")
+            try {
+                val nowSec = System.currentTimeMillis() / 1000L
+                val oldExp = nowSec + 86_400L * 30L
+                val newExp = nowSec + 86_400L * 60L
+                val oldToken = testJwt(iat = nowSec - 60L, exp = oldExp, jti = "save-old")
+                val newToken = testJwt(iat = nowSec - 30L, exp = newExp, jti = "save-new")
+                val (stores, _, _) = testRelayStores(
+                    root,
+                    oldToken,
+                    expiresAt = java.time.Instant.ofEpochSecond(oldExp).toString(),
+                )
+                val importRoot = Files.createDirectories(root.resolve("imports"))
+                val dao = MemoryDao()
+                val store = ImportCustodyStore(root = importRoot, dao = dao, clock = { 10_000L })
+                val id = store.begin("file")!!
+                Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(64))
+                assertTrue(store.publish(id, "f.bin", "application/octet-stream", 64L))
+
+                val refreshCalls = AtomicInteger(0)
+                val outcome = runResumableImportUploadLoopWithPoster(
+                    stores = stores,
+                    importStore = store,
+                    control = ResumableImportSessionControl(),
+                    waitRetry = { error("reactive refresh should deliver in the same pass") },
+                    poster = HttpsPoster { _, _, _ ->
+                        refreshCalls.incrementAndGet()
+                        HttpResponse(
+                            200,
+                            emptyMap(),
+                            """{"device_token":"$newToken","protocol_version":2,"expires_at":"${java.time.Instant.ofEpochSecond(newExp)}"}""".toByteArray(),
+                        )
+                    },
+                    openClient = { route, _ ->
+                        val relay = route as SyncTransport.Relay
+                        object : CloseablePlHttpClient {
+                            override fun request(
+                                method: String,
+                                path: String,
+                                headers: Map<String, String>,
+                                body: ByteArray?,
+                                maxResponseBytes: Int,
+                            ): HttpResponse = when (path) {
+                                "/app/network/api/status" -> HttpResponse(200, emptyMap(), ByteArray(0))
+                                "/api/system/status" -> HttpResponse(200, emptyMap(), """{"capabilities":[]}""".toByteArray())
+                                "/app/import/api/save" -> {
+                                    if (relay.deviceToken == oldToken) throw RelayWebSocketClosedException(4401, "expired")
+                                    HttpResponse(
+                                        200,
+                                        emptyMap(),
+                                        """{"status":"staged","client_item_id":"$id","recommended_action":"start","path":"/imports/20261125_120001/f.bin","timestamp":"20261125_120001","replay":false}""".toByteArray(),
+                                    )
+                                }
+                                "/app/import/api/start" -> HttpResponse(
+                                    200,
+                                    emptyMap(),
+                                    """{"status":"ok","task_id":"t1","import_id":"20261125_120001"}""".toByteArray(),
+                                )
+                                else -> error("unexpected $method $path")
+                            }
+
+                            override fun close() = Unit
+                        }
+                    },
+                )
+                assertEquals(ResumableImportRunOutcome.FINISHED, outcome)
+                assertEquals(1, refreshCalls.get())
+                assertNull(dao.byId(id))
+            } finally {
+                root.toFile().deleteRecursively()
+            }
+        }
+
+        // 4. UnknownJournalException on /status records exactly 1 sighting through BOTH real callers
+        //    (runResumableImportUploadLoopWithPoster and SyncWorker.executeSyncRun), and ObservingPlHttpClient
+        //    closes its delegate once and closes StreamingBody on wsClosed short-circuit.
+        run {
+            val root = Files.createTempDirectory("runner-unknown-sighting")
+            try {
+                val stores = testStores(root)
+                val importRoot = Files.createDirectories(root.resolve("imports"))
+                val store = ImportCustodyStore(root = importRoot, dao = MemoryDao(), clock = { 10_000L })
+                val id = store.begin("file")!!
+                Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(64))
+                assertTrue(store.publish(id, "f.bin", "application/octet-stream", 64L))
+
+                // 4a. Real ResumableImportRunner path -> exactly 1 sighting and 1 close().
+                var runnerAttempt: JournalAttempt? = null
+                val runnerCloseCount = AtomicInteger(0)
+                val runnerOutcome = runResumableImportUploadLoopWithPoster(
+                    stores = stores,
+                    importStore = store,
+                    control = ResumableImportSessionControl(),
+                    onRetryWaiting = { false },
+                    onAttemptFinished = { runnerAttempt = it },
+                    openClient = { _, _ ->
+                        object : CloseablePlHttpClient {
+                            override fun request(
+                                method: String,
+                                path: String,
+                                headers: Map<String, String>,
+                                body: ByteArray?,
+                                maxResponseBytes: Int,
+                            ): HttpResponse = throw UnknownJournalException("10.0.0.1:7657", "other-journal")
+
+                            override fun close() { runnerCloseCount.incrementAndGet() }
+                        }
+                    },
+                )
+                assertEquals(ResumableImportRunOutcome.RESCHEDULE, runnerOutcome)
+                assertEquals(1, runnerAttempt!!.sightings.size)
+                assertEquals(1, runnerCloseCount.get())
+
+                // 4b. Real SyncWorker.executeSyncRun path -> exactly 1 sighting and 1 close().
+                var syncAttempt: JournalAttempt? = null
+                val syncCloseCount = AtomicInteger(0)
+                val syncResult = executeSyncRun(
+                    stores = stores,
+                    spoolDir = Files.createDirectories(root.resolve("spool")).toFile(),
+                    drainStore = FakeDrainStore(),
+                    customImportStore = store,
+                    localDescriptionProvider = {
+                        app.solstone.core.pl.ClientReportedDescription("Phone", "1.0", "Android", appId = "app.solstone.phone")
+                    },
+                    onAttemptFinished = { syncAttempt = it },
+                    openClient = { _, _ ->
+                        object : CloseablePlHttpClient {
+                            override fun request(
+                                method: String,
+                                path: String,
+                                headers: Map<String, String>,
+                                body: ByteArray?,
+                                maxResponseBytes: Int,
+                            ): HttpResponse = throw UnknownJournalException("10.0.0.1:7657", "other-journal")
+
+                            override fun close() { syncCloseCount.incrementAndGet() }
+                        }
+                    },
+                )
+                assertEquals(SyncOutcome.RETRY, syncResult.outcome)
+                assertEquals(1, syncAttempt!!.sightings.size)
+                assertEquals(1, syncCloseCount.get())
+
+                // 4c. Short-circuiting requestStreaming after wsClosed closes the StreamingBody cleanly.
+                val confirmed = recoverConfirmedLegacyCredentials(stores)!!
+                val bodyClosed = AtomicBoolean(false)
+                val observer = ObservingPlHttpClient(
+                    delegate = object : CloseablePlHttpClient {
+                        override fun request(
+                            method: String,
+                            path: String,
+                            headers: Map<String, String>,
+                            body: ByteArray?,
+                            maxResponseBytes: Int,
+                        ): HttpResponse = throw RelayWebSocketClosedException(4401, "closed")
+
+                        override fun close() = Unit
+                    },
+                    attempt = JournalAttempt.untracked(confirmed.pairing),
+                )
+                runCatching { observer.request("GET", "/a", emptyMap(), null) }
+                val streamResult = runCatching {
+                    observer.requestStreaming(
+                        "POST",
+                        "/b",
+                        emptyMap(),
+                        object : StreamingBody {
+                            override val contentLength: Long = 1L
+                            override fun readChunk(target: ByteArray, offset: Int, length: Int): Int = -1
+                            override fun close() { bodyClosed.set(true) }
+                        },
+                    )
+                }
+                assertTrue(streamResult.exceptionOrNull() is RelayWebSocketClosedException)
+                assertTrue(bodyClosed.get())
+            } finally {
+                root.toFile().deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun observingClientUpgradesLaterHigherSeverityFailureWithinMultiRequestLeg() {
+        val root = Files.createTempDirectory("observing-failure-rank")
+        try {
+            val token = testJwt(iat = 100, exp = 2_000_000_000)
+            val nowMs = 1_700_000_000_000L
+            val (stores, _, tracker) = testRelayStores(
+                root,
+                token,
+                endpoints = listOf(DirectEndpoint("10.0.0.1", 7657)),
+                withGuard = true,
+                clockMs = { nowMs },
+            )
+            val refusalTracker = tracker!!
+            val importRoot = Files.createDirectories(root.resolve("imports"))
+            val store = ImportCustodyStore(root = importRoot, dao = MemoryDao(), clock = { nowMs })
+            fun addReview(stamp: String) {
+                val id = store.begin("file")!!
+                Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(32))
+                assertTrue(store.publish(id, "$stamp.bin", "application/octet-stream", 32L))
+                store.recordReviewRequired(id, stamp, "import_preview_required", "confirmation_required", null, "home-1")
+            }
+            addReview("20261125_120001")
+            addReview("20261125_120002")
+            addReview("20261125_120003")
+
+            // 1. Plain IOException -> JournalRefusalException -> 200 in one multi-request leg:
+            //    refusal outranks IOException, blocks later answered(), increments tracker, and blocks Relay fallback.
+            var relayDialed = false
+            var callCount = 0
+            assertFalse(
+                reconcileReviewImportsForPairingWithPoster(
+                    stores = stores,
+                    importStore = store,
+                    openClient = { route, _ ->
+                        if (route is SyncTransport.Relay) relayDialed = true
+                        object : CloseablePlHttpClient {
+                            override fun request(
+                                method: String,
+                                path: String,
+                                headers: Map<String, String>,
+                                body: ByteArray?,
+                                maxResponseBytes: Int,
+                            ): HttpResponse = when (++callCount) {
+                                1 -> throw IOException("transient reset")
+                                2 -> throw JournalRefusalException(HandshakeFailure.TLS_REFUSED, 80)
+                                else -> HttpResponse(200, emptyMap(), """{"status":"pending","timestamp":"20261125_120003"}""".toByteArray())
+                            }
+
+                            override fun close() = Unit
+                        }
+                    },
+                ),
+            )
+            assertFalse(relayDialed)
+            assertEquals(1, refusalTracker.current("sha256:cert-1")?.refusals)
+
+            // 2. Plain IOException -> UnknownJournalException in one multi-request leg:
+            //    UnknownJournalException outranks plain IOException and records the sighting on attempt.
+            var unknownAttempt: JournalAttempt? = null
+            var unknownCalls = 0
+            reconcileReviewImportsForPairingWithPoster(
+                stores = stores,
+                importStore = store,
+                onAttemptFinished = { unknownAttempt = it },
+                openClient = { route, _ ->
+                    if (route is SyncTransport.Relay) throw IOException("relay offline")
+                    object : CloseablePlHttpClient {
+                        override fun request(
+                            method: String,
+                            path: String,
+                            headers: Map<String, String>,
+                            body: ByteArray?,
+                            maxResponseBytes: Int,
+                        ): HttpResponse = when (++unknownCalls) {
+                            1 -> throw IOException("transient reset")
+                            else -> throw UnknownJournalException("10.0.0.1:7657", "other-journal")
+                        }
+
+                        override fun close() = Unit
+                    }
+                },
+            )
+            assertEquals(1, unknownAttempt!!.sightings.size)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun resumableRunnerClearsInitialBackoffOnConfirmedPairingAndDeliversBackedOffItem() {
+        val root = Files.createTempDirectory("runner-clear-backoff")
+        try {
+            val stores = testStores(root)
+            val dao = MemoryDao()
+            val importRoot = Files.createDirectories(root.resolve("imports"))
+            val now = 10_000L
+            val store = ImportCustodyStore(root = importRoot, dao = dao, clock = { now })
+            val id = store.begin("file")!!
+            Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(64))
+            assertTrue(store.publish(id, "backed-off.bin", "application/octet-stream", 64L))
+            // Simulate a prior SyncWorker retry putting this item into future backoff.
+            assertTrue(store.markRetry(id, "home-1", now))
+            assertTrue(store.eligible("home-1", "2.1.0", now, 10).isEmpty())
+
+            val outcome = runResumableImportUploadLoop(
+                stores = stores,
+                importStore = store,
+                control = ResumableImportSessionControl(),
+                now = { now },
+                waitRetry = { error("backed-off item should clear and deliver immediately") },
+                openClient = { _, _ ->
+                    object : CloseablePlHttpClient {
+                        override fun request(
+                            method: String,
+                            path: String,
+                            headers: Map<String, String>,
+                            body: ByteArray?,
+                            maxResponseBytes: Int,
+                        ): HttpResponse = when (path) {
+                            "/app/network/api/status" -> HttpResponse(200, emptyMap(), ByteArray(0))
+                            "/api/system/status" -> HttpResponse(200, emptyMap(), """{"capabilities":[]}""".toByteArray())
+                            "/app/import/api/save" -> HttpResponse(
+                                200,
+                                emptyMap(),
+                                """{"status":"staged","client_item_id":"$id","recommended_action":"start","path":"/imports/20261125_120001/backed-off.bin","timestamp":"20261125_120001","replay":false}""".toByteArray(),
+                            )
+                            "/app/import/api/start" -> HttpResponse(
+                                200,
+                                emptyMap(),
+                                """{"status":"ok","task_id":"t1","import_id":"20261125_120001"}""".toByteArray(),
+                            )
+                            else -> error("unexpected $method $path")
+                        }
+
+                        override fun close() = Unit
+                    }
+                },
+            )
+
+            assertEquals(ResumableImportRunOutcome.FINISHED, outcome)
+            assertNull(dao.byId(id))
+        } finally {
+            root.toFile().deleteRecursively()
         }
     }
 }

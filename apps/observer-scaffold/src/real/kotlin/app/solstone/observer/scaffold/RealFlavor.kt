@@ -227,55 +227,38 @@ internal fun realImportBacklog(
         app.solstone.platform.work.importStoreRoot(context).toPath(),
         database.importDao(),
     )
-    return {
-        val active = stores.displayPairing(includeOfflineKeyed = true)
-        val record = stores.journalVersionStore.load()
-        val gate = if (active == null) {
-            app.solstone.platform.work.ImportVersionGate.UNKNOWN
-        } else {
-            app.solstone.platform.work.importVersionGate(record, active.pairing.instanceId, active.caChainFingerprint)
-        }
-        val items = store.items(active?.pairing?.instanceId, record?.version)
-        val refused = active != null && !active.keyed && (stores.pairingRefusalStore?.refusedFor(active.pairing) ?: false)
-        // An item another journal refused is going again here, so it counts as waiting and can
-        // still shrink; only attention this journal gave, or a missing copy, needs the owner. A
-        // journal too old to take imports holds every waiting one until the owner updates it, so
-        // those can't shrink on their own either and never read as syncing.
-        val elsewhere = app.solstone.platform.persistence.room.ImportAttentionScope.ELSEWHERE
-        val movingItems = items.filter { it.state == app.solstone.platform.persistence.room.IMPORT_STATE_PENDING || it.scope == elsewhere }
-        val reviewCount = items.count { it.state == app.solstone.platform.persistence.room.IMPORT_STATE_READY_TO_REVIEW }
-        val needOwner = items.count {
-            (it.state == app.solstone.platform.persistence.room.IMPORT_STATE_ATTENTION &&
-                it.scope != elsewhere &&
-                it.reasonCode != "attached_note_update") ||
-                it.state == app.solstone.platform.persistence.room.IMPORT_STATE_REVIEW_EXPIRED
-        }
-        val journalVersion = record?.version.orEmpty()
-        val captionHeldCount = if (gate == app.solstone.platform.work.ImportVersionGate.SUPPORTED &&
-            !app.solstone.platform.work.journalSupportsImportCaptions(journalVersion)
-        ) {
-            movingItems.count { it.hasCaption && !it.hasSavedProgress }
-        } else {
-            0
-        }
-        val attachedNoteUpdateCount = items.count {
-            it.state == app.solstone.platform.persistence.room.IMPORT_STATE_ATTENTION &&
-                it.scope != elsewhere &&
-                it.reasonCode == "attached_note_update"
-        }
-        val effectiveGate = app.solstone.platform.work.effectiveImportGate(gate, journalVersion, movingItems.size, captionHeldCount)
-        val heldCount = if (gate == app.solstone.platform.work.ImportVersionGate.TOO_OLD) movingItems.size else captionHeldCount
-        app.solstone.observer.harness.HarnessImportBacklog(
-            pendingCount = movingItems.size - heldCount,
-            attentionCount = needOwner,
-            pairingIncomplete = active?.keyed != true && pairingFact() == app.solstone.core.diagnostics.PairingFact.INCOMPLETE,
-            refused = refused,
-            gate = effectiveGate,
-            sending = items.any { it.inFlight },
-            lastDelivery = store.lastDelivery(),
-            currentInstanceId = active?.pairing?.instanceId,
-            reviewCount = reviewCount,
-            heldForJournal = heldCount > 0 || attachedNoteUpdateCount > 0,
-        )
-    }
+    return realImportBacklog(store, stores, pairingFact)
+}
+
+internal fun realImportBacklog(
+    store: app.solstone.platform.persistence.room.ImportCustodyStore,
+    stores: app.solstone.platform.work.SyncStores,
+    pairingFact: () -> app.solstone.core.diagnostics.PairingFact,
+): () -> app.solstone.observer.harness.HarnessImportBacklog = {
+    val active = stores.displayPairing(includeOfflineKeyed = true)
+    val record = stores.journalVersionStore.load()
+    val items = store.items(active?.pairing?.instanceId, record?.version)
+    val fact = pairingFact()
+    val breakdown = app.solstone.platform.work.classifyImportBacklog(
+        active = active,
+        versionRecord = record,
+        items = items,
+        paired = active != null || fact != app.solstone.core.diagnostics.PairingFact.UNPAIRED,
+        pairingIncomplete = fact == app.solstone.core.diagnostics.PairingFact.INCOMPLETE,
+        pairingRevoked = fact == app.solstone.core.diagnostics.PairingFact.REVOKED,
+        awaitingConfirmation = false,
+        refusedInStore = active != null && (stores.pairingRefusalStore?.refusedFor(active.pairing) ?: false),
+    )
+    app.solstone.observer.harness.HarnessImportBacklog(
+        pendingCount = breakdown.deliverableWaitingCount,
+        attentionCount = breakdown.attentionCount,
+        pairingIncomplete = breakdown.pairingIncomplete,
+        refused = breakdown.refused,
+        gate = breakdown.effectiveGate,
+        sending = breakdown.sending,
+        lastDelivery = store.lastDelivery(),
+        currentInstanceId = active?.pairing?.instanceId,
+        reviewCount = breakdown.reviewCount,
+        heldForJournal = breakdown.heldForJournal,
+    )
 }

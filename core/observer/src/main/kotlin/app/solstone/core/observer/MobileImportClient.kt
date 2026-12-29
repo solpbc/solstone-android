@@ -108,12 +108,64 @@ private const val HEX_DIGITS = "0123456789abcdef"
 
 fun isValidImportId(raw: String?): Boolean = app.solstone.core.model.isValidImportId(raw)
 
-fun isConfirmationRequiredKind(kind: String?): Boolean =
-    kind != null && (
-        kind == "body_confirmation_required" ||
-            kind == "confirmation_required" ||
-            kind.endsWith("_confirmation_required")
-    )
+internal fun isImportAuthStop(httpStatus: Int): Boolean = httpStatus == 401 || httpStatus == 403
+
+internal fun isImportTransientHttpStatus(httpStatus: Int): Boolean =
+    httpStatus == 408 || httpStatus == 429 || httpStatus in 500..599
+
+internal fun isJournalBusyConflict(httpStatus: Int, reasonCode: String?): Boolean =
+    httpStatus == 409 && reasonCode == "journal_busy"
+
+internal data class ImportErrorFields(
+    val error: String?,
+    val reasonCode: String?,
+    val kind: String?,
+)
+
+internal fun Map<*, *>?.importErrorFields(): ImportErrorFields = ImportErrorFields(
+    error = (this?.get("error") as? String)?.takeIf { it.isNotBlank() },
+    reasonCode = this?.get("reason_code") as? String,
+    kind = this?.get("kind") as? String,
+)
+
+internal fun parseJsonObject(body: ByteArray): Map<*, *>? =
+    if (body.isEmpty()) {
+        null
+    } else {
+        try {
+            parseJson(body.toString(Charsets.UTF_8)) as? Map<*, *>
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+internal fun importMetadataFields(
+    area: String?,
+    capturedAt: String?,
+    context: String?,
+    caption: String?,
+    parseContextJson: Boolean,
+): Map<String, Any> = linkedMapOf<String, Any>().apply {
+    area?.let { value ->
+        put("area", value)
+        // A card names its source; a quick pick or a recording leaves it to detection.
+        if (value != "quick" && value != "recording") {
+            put("source_hint", value)
+        }
+    }
+    capturedAt?.let { put("captured_at", it) }
+    context?.let { ctx ->
+        put(
+            "context",
+            if (parseContextJson) {
+                runCatching { parseJson(ctx) as? Map<*, *> }.getOrNull() ?: ctx
+            } else {
+                ctx
+            },
+        )
+    }
+    caption?.trim()?.takeIf { it.isNotEmpty() }?.let { put("caption", it) }
+}
 
 class MobileImportClient(
     internal val http: PlHttpClient,
@@ -238,18 +290,14 @@ class MobileImportClient(
                     append("--").append(boundary).append("\r\n")
                     append("Content-Disposition: form-data; name=\"imported_via\"\r\n\r\n")
                     append(MOBILE_IMPORTED_VIA).append("\r\n")
-                    item.area?.let { area ->
-                        appendField(boundary, "area", area)
-                        // A card names its source; a quick pick or a recording leaves it to detection.
-                        if (area != "quick" && area != "recording") appendField(boundary, "source_hint", area)
-                    }
-                    item.capturedAt?.let { appendField(boundary, "captured_at", it) }
-                    item.context?.let { appendField(boundary, "context", it) }
-                    val trimmedCaption = item.caption?.trim()?.takeIf { it.isNotEmpty() }
-                    if (trimmedCaption != null) {
-                        append("--").append(boundary).append("\r\n")
-                        append("Content-Disposition: form-data; name=\"caption\"\r\n\r\n")
-                        append(trimmedCaption).append("\r\n")
+                    for ((name, value) in importMetadataFields(
+                        area = item.area,
+                        capturedAt = item.capturedAt,
+                        context = item.context,
+                        caption = item.caption,
+                        parseContextJson = false,
+                    )) {
+                        appendField(boundary, name, value as String)
                     }
                     append("--").append(boundary).append("\r\n")
                     append("Content-Disposition: form-data; name=\"file\"; filename=\"").append(sanitizedFilename).append("\"\r\n")
@@ -485,18 +533,15 @@ internal fun classifyMobileImportResponse(
     fallbackImportId: String? = null,
     expectedItem: String? = null,
 ): MobileImportOutcome {
-    if (httpStatus == 401 || httpStatus == 403) {
+    if (isImportAuthStop(httpStatus)) {
         return MobileImportOutcome.AuthStop
     }
-    if (httpStatus == 408 || httpStatus == 429 || httpStatus in 500..599) {
+    if (isImportTransientHttpStatus(httpStatus)) {
         return MobileImportOutcome.Retry("http-$httpStatus")
     }
     if (httpStatus == 200) {
-        val root = try {
-            parseJson(body.toString(Charsets.UTF_8)) as? Map<*, *>
-        } catch (_: IllegalArgumentException) {
-            null
-        } ?: return MobileImportOutcome.Retry("unreadable-answer")
+        val root = parseJsonObject(body)
+            ?: return MobileImportOutcome.Retry("unreadable-answer")
 
         return when (operation) {
             MobileImportOperation.SAVE -> {
@@ -519,11 +564,8 @@ internal fun classifyMobileImportResponse(
         return MobileImportOutcome.Retry("http-$httpStatus")
     }
 
-    val root = try {
-        parseJson(body.toString(Charsets.UTF_8)) as? Map<*, *>
-    } catch (_: IllegalArgumentException) {
-        null
-    } ?: return MobileImportOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
+    val root = parseJsonObject(body)
+        ?: return MobileImportOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
 
     val step = if (operation == MobileImportOperation.START) ImportStep.START else ImportStep.SAVE
     val answer = root.proof(step, httpStatus, fallbackImportId, expectedItem)
@@ -532,30 +574,28 @@ internal fun classifyMobileImportResponse(
         return MobileImportOutcome.Delivered(original)
     }
 
-    val error = (root["error"] as? String)?.takeIf { it.isNotBlank() }
-    val reasonCode = root["reason_code"] as? String
-    val kind = root["kind"] as? String
-    if (httpStatus == 409 && reasonCode == "journal_busy") {
+    val fields = root.importErrorFields()
+    if (isJournalBusyConflict(httpStatus, fields.reasonCode)) {
         return MobileImportOutcome.Retry("journal-busy")
     }
     if (operation == MobileImportOperation.START &&
         httpStatus == 409 &&
-        reasonCode == "import_preview_required" &&
+        fields.reasonCode == "import_preview_required" &&
         answer == ImportProof.REVIEW
     ) {
         val importId = (root["import_id"] as? String)?.takeIf(::isValidImportId)
             ?: fallbackImportId?.takeIf(::isValidImportId)
         if (importId != null) {
             return MobileImportOutcome.ReviewRequired(
-                error = error ?: GENERIC_REFUSAL,
-                reasonCode = reasonCode,
-                kind = kind!!,
+                error = fields.error ?: GENERIC_REFUSAL,
+                reasonCode = fields.reasonCode,
+                kind = fields.kind!!,
                 importId = importId,
             )
         }
     }
-    if (error != null && reasonCode != null) {
-        return MobileImportOutcome.NeedsAttention(error, reasonCode, kind)
+    if (fields.error != null && fields.reasonCode != null) {
+        return MobileImportOutcome.NeedsAttention(fields.error, fields.reasonCode, fields.kind)
     }
 
     return MobileImportOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
@@ -566,15 +606,12 @@ internal fun classifyMobileImportInspectResponse(
     body: ByteArray,
     expected: String,
 ): MobileImportInspectOutcome {
-    if (httpStatus == 401 || httpStatus == 403) return MobileImportInspectOutcome.AuthStop
+    if (isImportAuthStop(httpStatus)) return MobileImportInspectOutcome.AuthStop
     if (httpStatus == 404) return MobileImportInspectOutcome.Expired
     if (httpStatus != 200) return MobileImportInspectOutcome.Transient("http-$httpStatus")
 
-    val root = try {
-        parseJson(body.toString(Charsets.UTF_8)) as? Map<*, *>
-    } catch (_: IllegalArgumentException) {
-        null
-    } ?: return MobileImportInspectOutcome.Transient("unreadable-answer")
+    val root = parseJsonObject(body)
+        ?: return MobileImportInspectOutcome.Transient("unreadable-answer")
 
     val status = root["status"] as? String
     val savedStart = root["saved_start"] as? Map<*, *>
@@ -602,15 +639,12 @@ internal fun classifyMobileImportRecentOutcome(
     body: ByteArray,
     expected: String,
 ): MobileImportRecentOutcome {
-    if (httpStatus == 401 || httpStatus == 403) return MobileImportRecentOutcome.AuthStop
+    if (isImportAuthStop(httpStatus)) return MobileImportRecentOutcome.AuthStop
     if (httpStatus == 404) return MobileImportRecentOutcome.Cleared
     if (httpStatus != 200) return MobileImportRecentOutcome.ItemTransient("http-$httpStatus")
 
-    val root = try {
-        parseJson(body.toString(Charsets.UTF_8)) as? Map<*, *>
-    } catch (_: IllegalArgumentException) {
-        null
-    } ?: return MobileImportRecentOutcome.ItemTransient("unreadable-answer")
+    val root = parseJsonObject(body)
+        ?: return MobileImportRecentOutcome.ItemTransient("unreadable-answer")
 
     val status = (root["status"] as? String)?.takeIf { it.isNotEmpty() }
     val timestamp = root["timestamp"] as? String

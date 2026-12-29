@@ -18,8 +18,6 @@ import app.solstone.observer.formfactor.phone.PhoneImportRecentReceipt
 import app.solstone.observer.formfactor.phone.PhoneImportRow
 import app.solstone.observer.formfactor.phone.PhoneIntakeLine
 import app.solstone.observer.formfactor.phone.importRecentState
-import app.solstone.platform.persistence.room.IMPORT_STATE_ATTENTION
-import app.solstone.platform.persistence.room.IMPORT_STATE_PENDING
 import app.solstone.platform.persistence.room.IMPORT_STATE_READY_TO_REVIEW
 import app.solstone.platform.persistence.room.IMPORT_STATE_REVIEW_EXPIRED
 import app.solstone.platform.persistence.room.ImportAttentionScope
@@ -27,14 +25,10 @@ import app.solstone.platform.persistence.room.ImportChange
 import app.solstone.platform.persistence.room.ImportRecentReceiptOutcome
 import app.solstone.platform.persistence.room.isImportRefusalRetryable
 import app.solstone.platform.work.ActivePairing
-import app.solstone.platform.work.ImportVersionGate
 import app.solstone.platform.work.ImportWaitingReason
 import app.solstone.platform.work.SyncStores
+import app.solstone.platform.work.classifyImportBacklog
 import app.solstone.platform.work.displayPairing
-import app.solstone.platform.work.effectiveImportGate
-import app.solstone.platform.work.importVersionGate
-import app.solstone.platform.work.importWaitingReason
-import app.solstone.platform.work.journalSupportsImportCaptions
 
 /** Reads the import pane's state from the import store and the pairing. Call off the main thread. */
 internal fun readImportPane(
@@ -47,27 +41,16 @@ internal fun readImportPane(
 ): PhoneImportPaneState {
     val active = activePairing
     val record = stores.journalVersionStore.load()
-    val gate = if (active == null) ImportVersionGate.UNKNOWN else importVersionGate(record, active.pairing.instanceId, active.caChainFingerprint)
     val items = intake.store.items(active?.pairing?.instanceId, record?.version)
-    val journalVersion = record?.version.orEmpty()
-    val waitingItems = items.filter { it.state == IMPORT_STATE_PENDING || it.scope == ImportAttentionScope.ELSEWHERE }
-    val captionHeldCount = if (gate == ImportVersionGate.SUPPORTED && !journalSupportsImportCaptions(journalVersion)) {
-        waitingItems.count { it.hasCaption && !it.hasSavedProgress }
-    } else {
-        0
-    }
-    val effectiveGate = effectiveImportGate(gate, journalVersion, waitingItems.size, captionHeldCount)
-    // A revoked pairing is a refusal too: only pairing again sends these.
-    val refused = active?.keyed != true && (pairingFact == PairingFact.REVOKED || (active != null &&
-        (stores.pairingRefusalStore?.refusedFor(active.pairing) ?: false)))
-    val effectiveAwaitingConfirmation = active?.keyed != true && awaitingConfirmation
-    val reason = importWaitingReason(
+    val breakdown = classifyImportBacklog(
+        active = active,
+        versionRecord = record,
+        items = items,
         paired = active != null || pairingFact != PairingFact.UNPAIRED,
-        pairingIncomplete = active?.keyed != true && pairingFact == PairingFact.INCOMPLETE,
-        awaitingConfirmation = effectiveAwaitingConfirmation,
-        refused = refused,
-        gate = effectiveGate,
-        sending = items.any { it.inFlight },
+        pairingIncomplete = pairingFact == PairingFact.INCOMPLETE,
+        pairingRevoked = pairingFact == PairingFact.REVOKED,
+        awaitingConfirmation = awaitingConfirmation,
+        refusedInStore = active != null && (stores.pairingRefusalStore?.refusedFor(active.pairing) ?: false),
     )
     val rows = items.map { item ->
         val kind = when {
@@ -97,30 +80,14 @@ internal fun readImportPane(
             resuming = item.resuming,
         )
     }
-    val pending = items.count { it.state == IMPORT_STATE_PENDING }
-    val attachedNoteUpdateWaiting = items.count {
-        it.state == IMPORT_STATE_ATTENTION &&
-            it.scope != ImportAttentionScope.ELSEWHERE &&
-            it.reasonCode == "attached_note_update"
-    }
-    val attention = items.count {
-        (it.state == IMPORT_STATE_ATTENTION &&
-            it.scope != ImportAttentionScope.ELSEWHERE &&
-            it.reasonCode != "attached_note_update") ||
-            it.state == IMPORT_STATE_REVIEW_EXPIRED
-    }
-    val effectiveWaitingReason = if (attachedNoteUpdateWaiting > 0 && waitingItems.isEmpty() && reason == ImportWaitingReason.WAITING) {
-        ImportWaiting.JOURNAL_TOO_OLD
-    } else {
-        reason.toPane()
-    }
     val delivered = intake.store.lastDelivery()?.instanceId?.let { it == active?.pairing?.instanceId } ?: false
     val line = when (val state = intake.state.value) {
         is IntakeState.Copying -> PhoneIntakeLine.Copying(state.done, state.total)
         is IntakeState.Finished -> PhoneIntakeLine.Finished(state.outcome.accepted, state.outcome.refused.map { IntakeRefusalLine(it.label, it.reason.toLine()) }, state.submission)
         IntakeState.Idle -> null
     }
-    val journalOpenable = active?.keyed == true || (pairingFact == PairingFact.PAIRED && !effectiveAwaitingConfirmation && !refused)
+    val journalOpenable = active?.keyed == true ||
+        (pairingFact == PairingFact.PAIRED && !breakdown.awaitingConfirmation && !breakdown.refused)
     val recentReceipts = if (journalOpenable && active != null) {
         intake.store.recentReceipts(active.pairing.instanceId).map { receipt ->
             PhoneImportRecentReceipt(
@@ -137,9 +104,9 @@ internal fun readImportPane(
     return PhoneImportPaneState(
         // An item another journal refused is going again here, so it counts as waiting.
         recent = importRecentState(
-            effectiveWaitingReason,
-            pending + items.count { it.scope == ImportAttentionScope.ELSEWHERE } + attachedNoteUpdateWaiting,
-            attention,
+            breakdown.waitingReason.toPane(),
+            breakdown.totalWaitingCount,
+            breakdown.attentionCount,
             delivered,
         ),
         rows = rows,

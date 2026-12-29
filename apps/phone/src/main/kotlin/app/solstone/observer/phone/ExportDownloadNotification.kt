@@ -25,7 +25,6 @@ internal object ExportDownloadNotification {
     private const val PAUSE_EXPORT_REQUEST_CODE = 211
     private const val RESUME_EXPORT_REQUEST_CODE = 212
     private const val CANCEL_EXPORT_REQUEST_CODE = 213
-    private const val PROGRESS_MAX = 1000
 
     val CHANNEL_NAME: String get() = phoneText("android.export.notify.channel")
     val TITLE: String get() = phoneText("android.export.notify.title")
@@ -61,8 +60,8 @@ internal object ExportDownloadNotification {
         bytesTotal: Long,
         phase: String?,
     ): String {
-        val saved = formatImportByteSize(context, bytesWritten)
-        val total = formatImportByteSize(context, bytesTotal)
+        val saved = formatTransferByteSize(context, bytesWritten)
+        val total = formatTransferByteSize(context, bytesTotal)
         return when {
             phase == "verifying" && !filename.isNullOrBlank() ->
                 phoneText("android.export.notify.checking", "filename" to filename)
@@ -85,7 +84,7 @@ internal object ExportDownloadNotification {
         ensureChannel(context)
         val text = contentText(context, filename, bytesWritten, bytesTotal, phase)
         val indeterminate = phase == "verifying" || bytesTotal <= 0L
-        val progress = if (indeterminate) 0 else ImportUploadNotification.scaledProgress(bytesWritten, bytesTotal)
+        val progress = if (indeterminate) 0 else scaledTransferProgress(bytesWritten, bytesTotal)
 
         val openIntent = Intent(context, PhoneShellActivity::class.java).apply {
             putExtra(EXTRA_PHONE_ROUTE, encodePhoneRoute(PhoneRoute.YourJournal))
@@ -153,7 +152,7 @@ internal object ExportDownloadNotification {
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(!isPaused)
             .setOnlyAlertOnce(true)
-            .setProgress(PROGRESS_MAX, progress, indeterminate)
+            .setProgress(TRANSFER_PROGRESS_MAX, progress, indeterminate)
             .setContentIntent(openPending)
             .addAction(toggleAction)
             .addAction(cancelAction)

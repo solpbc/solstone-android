@@ -80,7 +80,7 @@ class PhoneApplication : ObserverApplication(
     gapListener = { kind, source, reason, material ->
         PhoneDiagLog.emit(DiagEvent.GapRow(kind, source, reason, material))
     },
-), app.solstone.platform.work.KeyedSyncHost, app.solstone.platform.work.GlowWorkerHost, app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
+), app.solstone.platform.work.KeyedSyncHost, app.solstone.platform.work.ImportUploadRunnerHost, app.solstone.platform.work.GlowWorkerHost, app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
     override val keyedSyncEnabled: Boolean
         get() = keyedPairingEnabled
 
@@ -88,6 +88,12 @@ class PhoneApplication : ObserverApplication(
         if (!keyedSyncEnabled || AgeSignalGate.closed()) return false
         return restartSourcesForNewJournal(stopOnFailure = true) && !AgeSignalGate.closed()
     }
+
+    override fun isDedicatedImportRunnerActiveOrPending(): Boolean =
+        ImportUploadScheduler.isDedicatedImportRunnerActiveOrPending(this)
+
+    override fun dedicatedImportThresholdBytes(instanceId: String): Long =
+        ImportUploadScheduler.largeImportThresholdBytes(this, instanceId)
 
     internal val glow by lazy { PhoneGlow(this) }
 

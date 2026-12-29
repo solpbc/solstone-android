@@ -2192,6 +2192,138 @@ class SegmentDrainerTest {
         assertEquals(listOf(day1, day2, day3), drainedDays)
     }
 
+    @Test
+    fun watchDrainPreservesStoredTimezoneWithoutCopyingScreenshotMetadata() {
+        val fixture = TestFixture()
+        fixture.createSegment("w1", stream = "watch", sealedAt = 1)
+        var captured: BundleManifest? = null
+
+        val report = drainSegments(
+            store = fixture.store,
+            reconcile = uploadAll,
+            ingest = { manifest, bytes ->
+                captured = manifest
+                acceptedIngest("srv")(manifest, bytes)
+            },
+            openPayload = openBytes,
+            now = { NOW },
+            log = fixture.store::log,
+            finisher = fixture.finisher,
+            readStoredZone = {
+                StoredSegmentZone(
+                    zoneId = "America/Denver",
+                    utcOffsetSeconds = -25_200,
+                    screenshotCapturedAt = "2026-11-09T12:00:00Z",
+                    screenshotTakenFrom = "Screenshot",
+                )
+            },
+        )
+
+        assertEquals(SyncOutcome.SUCCESS, report.workOutcome)
+        assertEquals("America/Denver", captured?.zoneId)
+        assertEquals(-25_200, captured?.utcOffsetSeconds)
+        assertNull(captured?.screenshotCapturedAt)
+        assertNull(captured?.screenshotTakenFrom)
+    }
+
+    @Test
+    fun watchFailureSetsFailedThisRunAndStopsFifoOnRetryAndNeedsAttention() {
+        val failureCases: List<Pair<String, (BundleManifest, (BundleFile) -> InputStream) -> List<IngestOutcome>>> = listOf(
+            "retry-503" to rejectedIngest(503, "busy"),
+            "needs-attention" to { manifest, bytes ->
+                manifest.files.forEach { bytes(it).close() }
+                listOf(IngestOutcome.Failed("watch_note_invalid"))
+            },
+        )
+        for ((label, failFirst) in failureCases) {
+            val fixture = TestFixture()
+            val (first, _) = fixture.createSegment("w1", stream = "watch", sealedAt = 1)
+            val (second, _) = fixture.createSegment("w2", stream = "watch", sealedAt = 2)
+            val attempted = mutableListOf<String>()
+
+            val report = drainSegments(
+                store = fixture.store,
+                reconcile = uploadAll,
+                ingest = { manifest, bytes ->
+                    attempted += manifest.key.segment
+                    if (manifest.key.segment == "w1") failFirst(manifest, bytes)
+                    else acceptedIngest("srv")(manifest, bytes)
+                },
+                openPayload = openBytes,
+                now = { NOW },
+                log = fixture.store::log,
+                finisher = fixture.finisher,
+            )
+
+            assertTrue(report.failedThisRun, label)
+            assertFalse(report.cleanDrain, label)
+            assertEquals(SyncOutcome.RETRY, report.workOutcome, label)
+            assertEquals(listOf("w1"), attempted, label)
+            assertEquals(QueueState.FAILED, fixture.store.row(first.id).state, label)
+            assertEquals(QueueState.SEALED, fixture.store.row(second.id).state, label)
+            assertEquals(0, fixture.store.row(second.id).attemptCount, label)
+        }
+    }
+
+    @Test
+    fun nonWatchTransientFailureStillDrainsDueWatchSegmentInSameRun() {
+        val fixture = TestFixture()
+        val (mainSeg, _) = fixture.createSegment("m1", stream = MAIN_STREAM, sealedAt = 1)
+        val (watchSeg, _) = fixture.createSegment("w1", stream = "watch", sealedAt = 2)
+        val attempted = mutableListOf<String>()
+
+        val report = drainSegments(
+            store = fixture.store,
+            reconcile = uploadAll,
+            ingest = { manifest, bytes ->
+                attempted += manifest.key.segment
+                if (manifest.key.segment == "m1") rejectedIngest(503, "busy")(manifest, bytes)
+                else acceptedIngest("srv")(manifest, bytes)
+            },
+            openPayload = openBytes,
+            now = { NOW },
+            log = fixture.store::log,
+            finisher = fixture.finisher,
+        )
+
+        assertEquals(listOf("m1", "w1"), attempted)
+        assertTrue(report.failedThisRun)
+        assertFalse(report.cleanDrain)
+        assertEquals(SyncOutcome.RETRY, report.workOutcome)
+        assertEquals(QueueState.FAILED, fixture.store.row(mainSeg.id).state)
+        assertEquals(QueueState.EVICTED, fixture.store.row(watchSeg.id).state)
+    }
+
+    @Test
+    fun watchPassRetainsIndependentCapWhenNonWatchFillsItsCap() {
+        val fixture = TestFixture()
+        repeat(DRAIN_SEGMENT_CAP + 1) { i ->
+            fixture.createSegment("m${i.toString().padStart(2, '0')}", stream = MAIN_STREAM, sealedAt = i + 1L)
+        }
+        val (watchSeg, _) = fixture.createSegment("w1", stream = "watch", sealedAt = DRAIN_SEGMENT_CAP + 10L)
+        var mainDrained = 0
+        var watchDrained = 0
+
+        val report = drainSegments(
+            store = fixture.store,
+            reconcile = uploadAll,
+            ingest = { manifest, bytes ->
+                if (manifest.key.segment.startsWith("w")) watchDrained++ else mainDrained++
+                acceptedIngest("srv")(manifest, bytes)
+            },
+            openPayload = openBytes,
+            now = { NOW },
+            log = fixture.store::log,
+            finisher = fixture.finisher,
+        )
+
+        assertEquals(DRAIN_SEGMENT_CAP, mainDrained)
+        assertEquals(1, watchDrained)
+        assertEquals(QueueState.EVICTED, fixture.store.row(watchSeg.id).state)
+        assertEquals(SyncOutcome.RETRY, report.workOutcome)
+        assertFalse(report.failedThisRun)
+    }
+
     private class TestFixture(
         val root: Path = Files.createTempDirectory("drain-fixture"),
     ) {
