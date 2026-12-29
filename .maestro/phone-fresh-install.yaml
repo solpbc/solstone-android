@@ -1,18 +1,7 @@
 # The un-granted leg of the real-hardware gate.
 #
-# 🔴 WHY THIS EXISTS. `phone-smoke.yaml` runs after an `install -r -g`, which grants every runtime
-# permission before the app ever starts. That is the right shape for a reachability gate — it
-# walks the whole shell without a dialog interrupting — but it means the gate has NEVER seen the
-# app a new owner sees. A1 is what that cost: the app's main call to action opened a blank screen
-# carrying a raw platform exception (`validateClientPermissionsLocked … cannot open camera "0"
-# without camera permission`) because the scanner opened the camera before asking for it. That
-# shipped in 2.1.0 and 2.1.1 with every gate green, twice, because no gate ever installed without
-# `-g`.
-#
-# ⛔ So this leg installs with NOTHING granted, and the permission prompts are part of the flow it
-# drives rather than something removed before it starts. It is deliberately short: it covers the
-# first minute of a new install, which is the window `-g` erases.
-#
+# The main smoke flow starts with audio and notifications granted. This leg
+# starts without either and exercises the first camera request and refusal.
 # ⚠ The system dialog's exact wording is the OEM's, so every assertion on it is a loose regex.
 # What is asserted precisely is OUR side: that a system prompt arrived at all before any camera
 # was opened, and that declining lands on our own copy rather than on a platform exception.
@@ -21,14 +10,7 @@ appId: app.solstone.observer.phone
 # `clearState` here, unlike the granted leg: this flow is about first-run, and it must start
 # from one whether or not the installer left anything behind.
 - clearState
-# 🔴 `permissions: all: deny` is LOAD-BEARING, not belt-and-braces. Maestro's `launchApp`
-# GRANTS runtime permissions by default, which is the same blindness as the granted leg's
-# `install -r -g` and would silently defeat this entire flow: the app would already hold
-# CAMERA, the scanner would open with no prompt, and the A1 assertion below would fail
-# against a product that is behaving correctly. Measured 2026-09-20 on the A36: with the
-# default, the device reported CAMERA granted=true after every run and the flow landed on
-# the scanner; driven by hand from a genuinely un-granted install, the same tap raises
-# "Allow solstone to take pictures and record video?" with CAMERA still granted=false.
+# Keep the scanner permission prompt visible on first use.
 - launchApp:
     permissions:
       all: deny

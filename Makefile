@@ -220,9 +220,8 @@ ci-device-experimental:
 # guarantee gets spent on a deadline.
 ANDROID_HITL_SERIAL ?= RZGL11XCS9D
 HITL_FLOW := .maestro/phone-smoke.yaml
-# 🔴 The second leg, installed with NOTHING granted. `HITL_FLOW` runs after `install -g`, so it
-# has never seen the app a new owner sees — which is how A1 (the main call to action opening a
-# blank screen with a raw camera exception on it) shipped twice with every gate green.
+# The second leg starts with no grants so the scanner has to request camera access.
+HITL_PERMISSIONS = python3 tools/gate/phone-permissions.py "$(ANDROID_HITL_SERIAL)"
 HITL_FRESH_FLOW := .maestro/phone-fresh-install.yaml
 HITL_ARTIFACTS = $(ARTIFACTS)/hitl
 FROZEN_PHONE_APK ?=
@@ -248,11 +247,11 @@ hitl-phone:
 	@apk=$$(ls -t apps/phone/build/outputs/apk/real/release/*.apk 2>/dev/null | head -1); \
 	test -n "$$apk" || { echo "No signed release APK to gate — is the keystore env set?" >&2; exit 1; }; \
 	echo "HITL: gating $$apk on $(ANDROID_HITL_SERIAL)"; \
-	adb -s $(ANDROID_HITL_SERIAL) uninstall app.solstone.observer.phone >/dev/null 2>&1 || true; \
-	adb -s $(ANDROID_HITL_SERIAL) install -r -g "$$apk" || exit 1
+	$(HITL_PERMISSIONS) smoke "$$apk" || exit 1
 	mkdir -p $(HITL_ARTIFACTS)
 	@echo "HITL: driving $(HITL_FLOW) on $(ANDROID_HITL_SERIAL)"
 	MAESTRO_DRIVER_STARTUP_TIMEOUT=120000 maestro --device $(ANDROID_HITL_SERIAL) test $(HITL_FLOW)
+	$(HITL_PERMISSIONS) smoke
 	@echo "HITL GATE PASSED — every control on every harness screen was reachable on real hardware."
 
 # Full versioned releases use this target after `pull-phone-apk` has frozen the
@@ -270,8 +269,7 @@ hitl-phone-frozen:
 	}; \
 	digest_line=$$(sha256sum "$(FROZEN_PHONE_APK)"); before=$${digest_line%% *}; \
 	echo "HITL: gating frozen APK $(FROZEN_PHONE_APK) ($$before) on $(ANDROID_HITL_SERIAL)"; \
-	adb -s "$(ANDROID_HITL_SERIAL)" uninstall app.solstone.observer.phone >/dev/null 2>&1 || true; \
-	adb -s "$(ANDROID_HITL_SERIAL)" install -r -g "$(FROZEN_PHONE_APK)"; \
+	$(HITL_PERMISSIONS) smoke "$(FROZEN_PHONE_APK)"; \
 	mkdir -p "$(HITL_ARTIFACTS)"; \
 	if ! MAESTRO_DRIVER_STARTUP_TIMEOUT=120000 maestro --device "$(ANDROID_HITL_SERIAL)" test "$(HITL_FLOW)"; then \
 	  if [ "$$(sh tools/gate/hitl-foreign-dialog.sh "$(ANDROID_HITL_SERIAL)")" != none ]; then \
@@ -282,10 +280,11 @@ hitl-phone-frozen:
 	  fi; \
 	  echo "HITL GATE FAILED on $(HITL_FLOW)" >&2; exit 1; \
 	fi; \
+	$(HITL_PERMISSIONS) smoke; \
 	echo "HITL: un-granted leg — reinstalling $(FROZEN_PHONE_APK) with nothing granted"; \
-	adb -s "$(ANDROID_HITL_SERIAL)" uninstall app.solstone.observer.phone >/dev/null 2>&1 || true; \
-	adb -s "$(ANDROID_HITL_SERIAL)" install "$(FROZEN_PHONE_APK)"; \
+	$(HITL_PERMISSIONS) fresh "$(FROZEN_PHONE_APK)"; \
 	MAESTRO_DRIVER_STARTUP_TIMEOUT=120000 maestro --device "$(ANDROID_HITL_SERIAL)" test "$(HITL_FRESH_FLOW)"; \
+	$(HITL_PERMISSIONS) fresh; \
 	digest_line=$$(sha256sum "$(FROZEN_PHONE_APK)"); after=$${digest_line%% *}; \
 	test "$$after" = "$$before" || { echo "Frozen release APK changed during HITL" >&2; exit 1; }; \
 	echo "HITL FROZEN-APK GATE PASSED, BOTH LEGS — $$after"

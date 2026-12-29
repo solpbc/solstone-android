@@ -19,11 +19,15 @@
 # shelf panes, and the deepest control on each. Same guarantee, current surface.
 appId: app.solstone.observer.phone
 ---
-# No `clearState`. `make hitl-phone` uninstalls and reinstalls with `-g` immediately before
-# this runs, so the app is already clean AND holds its runtime permissions; `clearState` would
-# revoke them mid-gate and put every source into needs-attention, testing a state the gate is
-# not for.
-- launchApp
+# Keep the install's two grants. A bare launch would grant every permission.
+- launchApp:
+    permissions:
+      android.permission.RECORD_AUDIO: allow
+      android.permission.POST_NOTIFICATIONS: allow
+      android.permission.READ_CALENDAR: deny
+      android.permission.ACCESS_COARSE_LOCATION: deny
+      android.permission.ACCESS_MEDIA_LOCATION: deny
+      android.permission.CAMERA: deny
 # A grant-seeded install may already have sources. A clean launch waits for Start.
 - runFlow:
     when:
