@@ -726,6 +726,16 @@ class KeyedJournalDropRuntimeTest {
         }
     }
 
+    @Test(timeout = 25_000L)
+    fun aJournalThatStaysOfflineReleasesTheSaveWorker() {
+        val page = keyedPageJournal(host, KeyedViewer(pairing, 0L))
+        val start = SystemClock.elapsedRealtime()
+        val failure = runCatching { page.openDownload().close() }.exceptionOrNull()
+        assertTrue(failure is IOException && failure !is JournalBrowserIdentityException)
+        assertEquals(0L, host.saveWaiting.count)
+        assertTrue(SystemClock.elapsedRealtime() - start >= 9_000L)
+    }
+
     @Test
     fun aKeyedAttachmentIsSavedWholeOrNotAtAll() {
         assumeTrue("drives the emulator's own Files app", Build.HARDWARE in setOf("ranchu", "goldfish"))

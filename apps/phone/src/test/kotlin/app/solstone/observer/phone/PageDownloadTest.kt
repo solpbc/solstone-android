@@ -16,7 +16,6 @@ import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.platform.identity.file.FilePairingGraph
 import app.solstone.platform.identity.file.KeyedSetup
 import app.solstone.platform.work.JournalBrowserUpstreamAdapter
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.io.File
@@ -190,7 +189,7 @@ class PageDownloadTest {
 
     @Test
     fun onlyTheOriginalViewerCanReopenAndOnlyBeforeTheRequest() {
-        for (case in listOf("identity", "epoch", "another", "timeout", "offline twice", "during reopen", "stream")) {
+        for (case in listOf("identity", "epoch", "another", "absent", "offline twice", "during reopen", "stream")) {
             val journal = Journal(keyed = true)
             var attempts = 0
             var waits = 0
@@ -213,7 +212,7 @@ class PageDownloadTest {
                             reachedInvalidation = false
                         }
                         "another" -> emit(viewer.copy(pairing = pairingOf("another")))
-                        "timeout" -> awaitCancellation()
+                        "absent" -> Unit
                         else -> emit(viewer)
                     }
                 }
