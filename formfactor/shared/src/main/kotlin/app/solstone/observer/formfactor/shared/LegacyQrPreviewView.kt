@@ -29,8 +29,6 @@ class LegacyQrPreviewView(
     private val status: (String) -> Unit,
 ) : SurfaceView(context), SurfaceHolder.Callback {
     private val threadName = "solstone-$threadLabel-qr"
-    private val testWorkerLock = Any()
-    private var testWorker: QrHandlerWorker? = null
     private var viewWidth = 0
     private var viewHeight = 0
 
@@ -151,21 +149,11 @@ class LegacyQrPreviewView(
         coordinator.closeCurrentSession()
     }
 
-    override fun onDetachedFromWindow() {
-        super.onDetachedFromWindow()
-        quitTestWorker()
-    }
-
-    fun submitDecodedTextForTest(rawText: String) {
-        val worker = ensureTestWorker()
-        worker.handler.post { handleDecodedText(rawText, session = null) }
-    }
-
     private fun handleDecodedText(
         text: String,
-        session: QrPreviewSession<QrHandlerWorker, LegacySessionResources>?,
+        session: QrPreviewSession<QrHandlerWorker, LegacySessionResources>,
     ) {
-        if (session != null && session.isClosed()) return
+        if (session.isClosed()) return
         if (onDecoded != null) {
             onDecoded.invoke(text)
             return
@@ -174,27 +162,10 @@ class LegacyQrPreviewView(
             val outcome = controller.onScannedPairLinkClassified(text)
             report(session, pairStatusText(outcome))
             if (outcome.isSuccessfulPair()) {
-                if (session != null) {
-                    coordinator.closeSession(session)
-                } else {
-                    coordinator.closeCurrentSession()
-                }
+                coordinator.closeSession(session)
                 post { onPairingCommitted() }
             }
         }
-    }
-
-    private fun ensureTestWorker(): QrHandlerWorker = synchronized(testWorkerLock) {
-        testWorker?.takeIf { it.thread.isAlive } ?: QrHandlerWorker.start("$threadName-test").also {
-            testWorker = it
-        }
-    }
-
-    private fun quitTestWorker() {
-        val worker = synchronized(testWorkerLock) {
-            testWorker.also { testWorker = null }
-        }
-        worker?.quitSafely()
     }
 
     private fun schedulePreviewTransform(
