@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - the solstone app on android does less work while it's open. it pauses the preloaded journal view once ready until you open your journal, and avoids duplicate status and notification checks.
 - the solstone app writes less to phone storage when checks on chosen folders find nothing new and checks folders with many subfolders faster. it also finishes faster when you set up a large folder, bring in older files, or after you delete many files from one.
+- checks on your screenshots folder finish faster when it's large: the solstone app skips re-reading unchanged screenshots that are too big, couldn't be read, or fall outside what you chose to bring in.
 
 ### Fixed
 

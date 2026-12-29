@@ -58,11 +58,10 @@ enum class ShotFate { SKIP, COUNT, SEND, ALREADY, REFUSED_SIZE, REFUSED_TYPE, UN
  * One the journal paired now already ended is not sent again.
  * Before the owner confirms, an eligible screenshot is only counted.
  */
-fun shotFate(
+private fun shotFateCore(
     read: ShotRead,
     atMs: Long?,
-    sha256: String?,
-    received: List<ReceivedHash>,
+    alreadyReceived: Boolean,
     lowerBoundMs: Long,
     pauses: List<PauseSpan>,
     confirmed: Boolean,
@@ -73,7 +72,7 @@ fun shotFate(
         is ShotRead.Shot -> null
     }
     if (atMs == null || !eligibleCapture(atMs, lowerBoundMs, pauses)) return ShotFate.SKIP
-    if (sha256 != null && alreadyWithJournal(received, sha256)) return ShotFate.ALREADY
+    if (alreadyReceived) return ShotFate.ALREADY
     return when (ended) {
         ShotEnd.REFUSED_SIZE -> ShotFate.REFUSED_SIZE
         ShotEnd.REFUSED_TYPE -> ShotFate.REFUSED_TYPE
@@ -81,6 +80,41 @@ fun shotFate(
         null -> if (confirmed) ShotFate.SEND else ShotFate.COUNT
     }
 }
+
+fun shotFate(
+    read: ShotRead,
+    atMs: Long?,
+    sha256: String?,
+    received: List<ReceivedHash>,
+    lowerBoundMs: Long,
+    pauses: List<PauseSpan>,
+    confirmed: Boolean,
+): ShotFate = shotFateCore(
+    read = read,
+    atMs = atMs,
+    alreadyReceived = sha256 != null && alreadyWithJournal(received, sha256),
+    lowerBoundMs = lowerBoundMs,
+    pauses = pauses,
+    confirmed = confirmed,
+)
+
+/** O(1) hash-membership overload for folder scans over large received histories. */
+fun shotFate(
+    read: ShotRead,
+    atMs: Long?,
+    sha256: String?,
+    receivedHashes: Set<String>,
+    lowerBoundMs: Long,
+    pauses: List<PauseSpan>,
+    confirmed: Boolean,
+): ShotFate = shotFateCore(
+    read = read,
+    atMs = atMs,
+    alreadyReceived = sha256 != null && sha256 in receivedHashes,
+    lowerBoundMs = lowerBoundMs,
+    pauses = pauses,
+    confirmed = confirmed,
+)
 
 fun backfillOpen(done: Int, total: Int): Boolean = total > 0 && done < total
 

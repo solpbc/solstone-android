@@ -33,6 +33,7 @@ import app.solstone.core.screenshots.backgroundCheckWanted
 import app.solstone.core.screenshots.classifyScreenshot
 import app.solstone.core.screenshots.decodeBook
 import app.solstone.core.screenshots.decodeKnown
+import app.solstone.core.screenshots.eligibleCapture
 import app.solstone.core.screenshots.encodeBook
 import app.solstone.core.screenshots.encodeKnown
 import app.solstone.core.screenshots.fileNameFor
@@ -142,6 +143,7 @@ class ScreenshotSession internal constructor(
     private val folder: SafFolder,
     private val currentJournalId: () -> String? = { null },
     private val isTurnedOff: () -> Boolean = { !wishOn() },
+    private val hasher: (ByteArray) -> String = ::sha256,
 ) {
     /** [isTurnedOff] is true once the switch was read and isn't on, and not while it can't be read. */
     constructor(
@@ -185,6 +187,7 @@ class ScreenshotSession internal constructor(
 
     /** The book couldn't be saved yet. What is in it counts either way. */
     private var bookUnsaved = false
+    private var knownUnsaved = false
 
     /** Something the owner chose isn't saved yet; the app keeps retrying. */
     private var choiceUnsaved = false
@@ -254,7 +257,7 @@ class ScreenshotSession internal constructor(
     /** A failed read proves nothing. An oversized file cannot be the one we sealed. */
     private fun currentHash(uri: Uri, file: FolderFile, signal: CancellationSignal): String? = try {
         when (val read = folder.read(uri, file, signal, SCREENSHOT_MAX_BYTES.toInt())) {
-            is FolderRead.Stable -> sha256(read.bytes)
+            is FolderRead.Stable -> hasher(read.bytes)
             is FolderRead.TooLarge -> ""
             FolderRead.Unavailable -> null
         }
@@ -264,16 +267,25 @@ class ScreenshotSession internal constructor(
         null
     }
 
-    private fun discardReplaced(staged: StagedShot) {
+    private fun discardReplaced(staged: StagedShot, batch: BookBatch? = null) {
         when (delivery.discardUnsent(staged.segmentId)) {
             DiscardResult.IN_FLIGHT -> return
             DiscardResult.ALREADY_DELIVERED -> {
-                receive(staged.sha256, ReceivedEnd.DELIVERED)
-                mark(staged.documentId, ReceivedEnd.DELIVERED)
+                if (batch != null) {
+                    batch.receive(staged.sha256, ReceivedEnd.DELIVERED)
+                    batch.mark(staged.documentId, ReceivedEnd.DELIVERED)
+                } else {
+                    receive(staged.sha256, ReceivedEnd.DELIVERED)
+                    mark(staged.documentId, ReceivedEnd.DELIVERED)
+                }
             }
             DiscardResult.DISCARDED, DiscardResult.NOT_FOUND -> Unit
         }
-        book = book.copy(staged = book.staged - staged)
+        if (batch != null) {
+            batch.removeStaged(staged)
+        } else {
+            book = book.copy(staged = book.staged - staged)
+        }
     }
 
     private fun submitHold(action: () -> Unit) {
@@ -350,6 +362,8 @@ class ScreenshotSession internal constructor(
             val previousTree = book.treeUri
             val nextTree = uri.toString()
             val staged = if (previousTree != null && previousTree != nextTree) {
+                known.clear()
+                saveKnown()
                 book.staged.map { if (it.treeUri == null) it.copy(treeUri = previousTree) else it }
             } else {
                 book.staged
@@ -533,14 +547,20 @@ class ScreenshotSession internal constructor(
         }
         accessLost = false
         val zone = ZoneId.systemDefault()
+        val lowerBoundMs = if (book.confirmed) book.lowerBoundMs else historyLowerBound(book.history, LocalDate.now(zone), zone)
         val seen = mutableSetOf<String>()
         var preview = 0
         var tooBig = 0
         var unread = 0
         var stagedNow = false
+        var knownDirty = false
         observeStaged()
-        val waiting = book.staged.filter { it.treeUri == null || it.treeUri == uri.toString() }
+        val batch = BookBatch(book)
+        val waiting = batch.staged.filter { it.treeUri == null || it.treeUri == uri.toString() }
             .groupBy { it.documentId }
+        fun rememberTracking(file: FolderFile, verdict: KnownVerdict) {
+            if (remember(file, verdict)) knownDirty = true
+        }
         try {
             for (file in files) {
                 signal.throwIfCanceled()
@@ -552,42 +572,93 @@ class ScreenshotSession internal constructor(
                 // loss handling) until the owner confirms which history to include.
                 if (book.confirmed && copies.isNotEmpty()) {
                     val current = currentHash(uri, file, signal) ?: continue
-                    for (copy in copies) if (copy.sha256 != current) discardReplaced(copy)
+                    for (copy in copies) if (copy.sha256 != current) discardReplaced(copy, batch)
                     if (copies.any { it.sha256 == current }) continue
-                    known.remove(file.documentId)
+                    if (known.remove(file.documentId) != null) knownDirty = true
                 }
-                when (knownVerdict(known[file.documentId], file.size, file.modifiedMs)) {
+                val marked = batch.markOf(file.documentId)
+                val retrying = retryUnread && marked?.end == ReceivedEnd.UNREADABLE
+                when (val cached = knownVerdict(known[file.documentId], file.size, file.modifiedMs)) {
                     KnownVerdict.NotScreenshot -> {
-                        mark(file.documentId, ReceivedEnd.GONE)
+                        batch.mark(file.documentId, ReceivedEnd.GONE)
                         continue
                     }
                     KnownVerdict.InJournal -> {
-                        mark(file.documentId, ReceivedEnd.DELIVERED)
+                        batch.mark(file.documentId, ReceivedEnd.DELIVERED)
                         continue
+                    }
+                    is KnownVerdict.Header -> {
+                        if (PrivateScreens.current?.excludes(cached.localDateTime, cached.offset, file.modifiedMs) == true) {
+                            continue
+                        }
+                        if (!(cached.end == ShotEnd.UNREADABLE && retryUnread)) {
+                            val cachedWhen = screenshotWhen(cached.localDateTime, file.modifiedMs, zone, cached.offset)
+                            val cachedFate = shotFate(
+                                read = cached.toShotRead(),
+                                atMs = cachedWhen?.epochMs,
+                                sha256 = null,
+                                receivedHashes = emptySet(),
+                                lowerBoundMs = lowerBoundMs,
+                                pauses = book.pauses,
+                                confirmed = book.confirmed,
+                            )
+                            val resolvedFromCache = when (cachedFate) {
+                                ShotFate.SKIP -> true
+                                ShotFate.COUNT -> if (batch.receivedBySha.isEmpty()) {
+                                    preview++
+                                    true
+                                } else {
+                                    false
+                                }
+                                ShotFate.REFUSED_SIZE -> if (book.confirmed || batch.receivedBySha.isEmpty()) {
+                                    tooBig++
+                                    if (!book.confirmed) preview++ else batch.mark(file.documentId, ReceivedEnd.REFUSED_SIZE)
+                                    true
+                                } else {
+                                    false
+                                }
+                                ShotFate.REFUSED_TYPE -> if (book.confirmed || batch.receivedBySha.isEmpty()) {
+                                    if (!book.confirmed) preview++ else batch.mark(file.documentId, ReceivedEnd.REFUSED_TYPE)
+                                    true
+                                } else {
+                                    false
+                                }
+                                ShotFate.UNREADABLE -> if (book.confirmed || batch.receivedBySha.isEmpty()) {
+                                    unread++
+                                    if (!book.confirmed) preview++ else if (!retrying) batch.mark(file.documentId, ReceivedEnd.UNREADABLE)
+                                    true
+                                } else {
+                                    false
+                                }
+                                ShotFate.SEND, ShotFate.ALREADY -> false
+                            }
+                            if (resolvedFromCache) continue
+                        }
                     }
                     null -> Unit
                 }
                 val read = when (val probe = readShot(uri, file, signal)) {
                     null -> continue
                     NOT_A_SCREENSHOT -> {
-                        mark(file.documentId, ReceivedEnd.GONE)
-                        remember(file, KnownVerdict.NotScreenshot)
+                        batch.mark(file.documentId, ReceivedEnd.GONE)
+                        rememberTracking(file, KnownVerdict.NotScreenshot)
                         continue
                     }
                     else -> probe
                 }
+                // Cache strictly immutable header facts before checking dynamic PrivateScreens spans.
+                read.toKnownHeader()?.let { rememberTracking(file, it) }
                 if (PrivateScreens.current?.excludes(read.localDateTime, read.offset, file.modifiedMs) == true) continue
                 val whenShot = screenshotWhen(read.localDateTime, file.modifiedMs, zone, read.offset)
                 val full = read.bytes
-                val sha = full?.let { sha256(it) }
-                val marked = book.marks.firstOrNull { it.documentId == file.documentId }
-                val retrying = retryUnread && marked?.end == ReceivedEnd.UNREADABLE
+                val eligible = whenShot != null && eligibleCapture(whenShot.epochMs, lowerBoundMs, book.pauses)
+                val sha = if (eligible && full != null) hasher(full) else null
                 val fate = shotFate(
                     read = read.classified,
                     atMs = whenShot?.epochMs,
                     sha256 = sha,
-                    received = book.received,
-                    lowerBoundMs = if (book.confirmed) book.lowerBoundMs else historyLowerBound(book.history, LocalDate.now(zone), zone),
+                    receivedHashes = batch.receivedBySha.keys,
+                    lowerBoundMs = lowerBoundMs,
                     pauses = book.pauses,
                     confirmed = book.confirmed,
                 )
@@ -595,12 +666,10 @@ class ScreenshotSession internal constructor(
                     ShotFate.SKIP -> Unit
                     ShotFate.COUNT -> preview++
                     ShotFate.ALREADY -> {
-                        val receivedEnd = sha?.let { hash ->
-                            book.received.firstOrNull { it.sha256 == hash }?.end
-                        } ?: ReceivedEnd.DELIVERED
-                        mark(file.documentId, receivedEnd)
+                        val receivedEnd = sha?.let { batch.receivedBySha[it] } ?: ReceivedEnd.DELIVERED
+                        batch.mark(file.documentId, receivedEnd)
                         if (receivedEnd == ReceivedEnd.DELIVERED) {
-                            remember(file, KnownVerdict.InJournal)
+                            rememberTracking(file, KnownVerdict.InJournal)
                         }
                         if (receivedEnd == ReceivedEnd.REFUSED_SIZE) {
                             tooBig++
@@ -608,26 +677,26 @@ class ScreenshotSession internal constructor(
                     }
                     ShotFate.REFUSED_SIZE -> {
                         tooBig++
-                        if (!book.confirmed) preview++ else mark(file.documentId, ReceivedEnd.REFUSED_SIZE)
+                        if (!book.confirmed) preview++ else batch.mark(file.documentId, ReceivedEnd.REFUSED_SIZE)
                     }
                     ShotFate.REFUSED_TYPE -> {
-                        if (!book.confirmed) preview++ else mark(file.documentId, ReceivedEnd.REFUSED_TYPE)
+                        if (!book.confirmed) preview++ else batch.mark(file.documentId, ReceivedEnd.REFUSED_TYPE)
                     }
                     ShotFate.UNREADABLE -> {
                         unread++
-                        if (!book.confirmed) preview++ else if (!retrying) mark(file.documentId, ReceivedEnd.UNREADABLE)
+                        if (!book.confirmed) preview++ else if (!retrying) batch.mark(file.documentId, ReceivedEnd.UNREADABLE)
                     }
                     ShotFate.SEND -> {
                         if (full == null || whenShot == null || sha == null) {
                             unread++
-                            mark(file.documentId, ReceivedEnd.UNREADABLE)
+                            batch.mark(file.documentId, ReceivedEnd.UNREADABLE)
                         } else if (marked?.end == ReceivedEnd.UNREADABLE && !retrying) {
                             Unit
                         } else {
                             val segmentId = seal(full, read.classified as ShotRead.Shot, whenShot.capturedAt, whenShot.takenFrom)
                             if (segmentId != null) {
-                                book = book.copy(
-                                    staged = book.staged + StagedShot(
+                                batch.addStaged(
+                                    StagedShot(
                                         file.documentId, sha, whenShot.capturedAt, whenShot.takenFrom.name.lowercase(),
                                         segmentId, whenShot.epochMs, uri.toString(),
                                     ),
@@ -640,22 +709,28 @@ class ScreenshotSession internal constructor(
             }
             signal.throwIfCanceled()
         } catch (error: Exception) {
-            // A cancelled check can already have handed complete items to the spool.
-            if (stagedNow) {
-                save()
-                onSealed()
-            }
+            // A cancelled check can already have handed complete items to the spool or mutated book/known.
+            val flushed = batch.flushInto(book)
+            val bookChanged = flushed !== book
+            if (bookChanged) book = flushed
+            if (bookChanged || stagedNow) save()
+            if (stagedNow) onSealed()
+            if (knownDirty || knownUnsaved) saveKnown()
             throw error
         }
+        book = batch.flushInto(book)
         retryUnread = false
         dropDeletedStaged(uri.toString(), seen)
-        if (book.confirmed) {
+        if (book.confirmed && book.frozen.isNotEmpty()) {
+            val missingBatch = BookBatch(book)
             for (id in book.frozen) {
-                if (id !in seen && book.marks.none { it.documentId == id }) mark(id, ReceivedEnd.GONE)
+                if (id !in seen) missingBatch.mark(id, ReceivedEnd.GONE)
             }
+            book = missingBatch.flushInto(book)
         }
-        known.keys.retainAll(seen)
-        saveKnown()
+        if (known.keys.retainAll(seen) || knownDirty || knownUnsaved) {
+            saveKnown()
+        }
         previewCount = preview
         refusedSize = tooBig
         refusedUnread = unread
@@ -727,16 +802,40 @@ class ScreenshotSession internal constructor(
         return ReadShot(classified, if (oversize) null else bytes, shot?.localDateTime, shot?.offset)
     }
 
+    private fun ReadShot.toKnownHeader(): KnownVerdict.Header? = when (val c = classified) {
+        is ShotRead.Shot -> KnownVerdict.Header(c.kind, localDateTime, offset, null)
+        is ShotRead.Ended -> KnownVerdict.Header(c.kind, localDateTime, offset, c.end)
+        ShotRead.NotScreenshot -> null
+    }
+
+    private fun KnownVerdict.Header.toShotRead(): ShotRead =
+        end?.let { ShotRead.Ended(kind, it) } ?: ShotRead.Shot(kind, localDateTime, 0, 0, offset)
+
     private fun eligibleIds(uri: Uri, lower: Long): Set<String> {
         val zone = ZoneId.systemDefault()
         val signal = CancellationSignal()
         return folder.walk(uri, signal) { document, _ -> document.file }.mapNotNull { file ->
             if (checks.mustMakeWay) throw OperationCanceledException()
-            if (knownVerdict(known[file.documentId], file.size, file.modifiedMs) == KnownVerdict.NotScreenshot) return@mapNotNull null
-            val shot = readShot(uri, file, signal)?.takeIf { it !== NOT_A_SCREENSHOT } ?: return@mapNotNull null
-            if (PrivateScreens.current?.excludes(shot.localDateTime, shot.offset, file.modifiedMs) == true) return@mapNotNull null
-            val at = screenshotWhen(shot.localDateTime, file.modifiedMs, zone, shot.offset)?.epochMs ?: return@mapNotNull null
-            val fate = shotFate(shot.classified, at, null, emptyList(), lower, book.pauses, confirmed = false)
+            val classified: ShotRead
+            val localDateTime: String?
+            val offset: String?
+            when (val cached = knownVerdict(known[file.documentId], file.size, file.modifiedMs)) {
+                KnownVerdict.NotScreenshot -> return@mapNotNull null
+                is KnownVerdict.Header -> {
+                    classified = cached.toShotRead()
+                    localDateTime = cached.localDateTime
+                    offset = cached.offset
+                }
+                KnownVerdict.InJournal, null -> {
+                    val shot = readShot(uri, file, signal)?.takeIf { it !== NOT_A_SCREENSHOT } ?: return@mapNotNull null
+                    classified = shot.classified
+                    localDateTime = shot.localDateTime
+                    offset = shot.offset
+                }
+            }
+            if (PrivateScreens.current?.excludes(localDateTime, offset, file.modifiedMs) == true) return@mapNotNull null
+            val at = screenshotWhen(localDateTime, file.modifiedMs, zone, offset)?.epochMs ?: return@mapNotNull null
+            val fate = shotFate(classified, at, null, emptySet(), lower, book.pauses, confirmed = false)
             when (fate) {
                 ShotFate.COUNT, ShotFate.REFUSED_SIZE, ShotFate.REFUSED_TYPE, ShotFate.UNREADABLE -> file.documentId
                 else -> null
@@ -789,17 +888,21 @@ class ScreenshotSession internal constructor(
         val seen = files.mapTo(HashSet()) { it.documentId }
         val before = book
         dropDeletedStaged(currentTree, seen)
-        if (book.confirmed) {
+        if (book.confirmed && book.frozen.isNotEmpty()) {
+            val missingBatch = BookBatch(book)
             for (id in book.frozen) {
-                if (id !in seen && book.marks.none { it.documentId == id }) mark(id, ReceivedEnd.GONE)
+                if (id !in seen) missingBatch.mark(id, ReceivedEnd.GONE)
             }
+            book = missingBatch.flushInto(book)
         }
         if (book != before) save()
     }
 
     private fun dropDeletedStaged(currentTree: String, seen: Set<String>) {
         if (book.staged.isEmpty()) return
+        val batch = BookBatch(book)
         val kept = mutableListOf<StagedShot>()
+        var stagedChanged = false
         for (staged in book.staged) {
             val sameFolder = staged.treeUri == null || staged.treeUri == currentTree
             if (!sameFolder || staged.documentId in seen) {
@@ -807,43 +910,115 @@ class ScreenshotSession internal constructor(
                 continue
             }
             when (delivery.discardUnsent(staged.segmentId)) {
-                DiscardResult.DISCARDED, DiscardResult.NOT_FOUND -> Unit
+                DiscardResult.DISCARDED, DiscardResult.NOT_FOUND -> stagedChanged = true
                 DiscardResult.ALREADY_DELIVERED -> {
-                    receive(staged.sha256, ReceivedEnd.DELIVERED)
-                    mark(staged.documentId, ReceivedEnd.DELIVERED)
+                    batch.receive(staged.sha256, ReceivedEnd.DELIVERED)
+                    batch.mark(staged.documentId, ReceivedEnd.DELIVERED)
+                    stagedChanged = true
                 }
                 DiscardResult.IN_FLIGHT -> kept += staged
             }
         }
-        book = book.copy(staged = kept)
+        if (stagedChanged) {
+            batch.replaceStaged(kept)
+            book = batch.flushInto(book)
+        }
     }
 
     private fun observeStaged() {
+        if (book.staged.isEmpty()) return
+        val batch = BookBatch(book)
         val still = mutableListOf<StagedShot>()
+        var stagedChanged = false
         for (staged in book.staged) {
             val row = delivery.receipt(staged.segmentId)
             when {
                 row == null -> still += staged
                 row.journalHasSegment() || row.lastError?.startsWith("local copy unproven:") == true -> {
-                    receive(staged.sha256, ReceivedEnd.DELIVERED)
-                    mark(staged.documentId, ReceivedEnd.DELIVERED)
+                    batch.receive(staged.sha256, ReceivedEnd.DELIVERED)
+                    batch.mark(staged.documentId, ReceivedEnd.DELIVERED)
+                    stagedChanged = true
                 }
                 row.lastError == DISCARDED_LOCALLY || row.lastError == "removed_in_journal" -> {
-                    receive(staged.sha256, ReceivedEnd.DISCARDED)
-                    mark(staged.documentId, ReceivedEnd.DISCARDED)
+                    batch.receive(staged.sha256, ReceivedEnd.DISCARDED)
+                    batch.mark(staged.documentId, ReceivedEnd.DISCARDED)
+                    stagedChanged = true
                 }
                 row.lastError == "screenshot_invalid" -> {
-                    receive(staged.sha256, ReceivedEnd.REFUSED_TYPE)
-                    mark(staged.documentId, ReceivedEnd.REFUSED_TYPE)
+                    batch.receive(staged.sha256, ReceivedEnd.REFUSED_TYPE)
+                    batch.mark(staged.documentId, ReceivedEnd.REFUSED_TYPE)
+                    stagedChanged = true
                 }
                 row.lastError == "multipart_part_too_large" -> {
-                    receive(staged.sha256, ReceivedEnd.REFUSED_SIZE)
-                    mark(staged.documentId, ReceivedEnd.REFUSED_SIZE)
+                    batch.receive(staged.sha256, ReceivedEnd.REFUSED_SIZE)
+                    batch.mark(staged.documentId, ReceivedEnd.REFUSED_SIZE)
+                    stagedChanged = true
                 }
                 else -> still += staged
             }
         }
-        book = book.copy(staged = still)
+        if (stagedChanged) {
+            batch.replaceStaged(still)
+            book = batch.flushInto(book)
+        }
+    }
+
+    private class BookBatch(initial: ScreenshotBook) {
+        private val frozen = initial.frozen
+        private val marksList = initial.marks.toMutableList()
+        private val marksById = HashMap<String, DocMark>(initial.marks.size * 2 + 1).apply {
+            for (m in initial.marks) put(m.documentId, m)
+        }
+        private val receivedList = initial.received.toMutableList()
+        val receivedBySha = HashMap<String, ReceivedEnd>(initial.received.size * 2 + 1).apply {
+            for (r in initial.received) put(r.sha256, r.end)
+        }
+        val staged: MutableList<StagedShot> = initial.staged.toMutableList()
+        private var changed = false
+
+        fun markOf(documentId: String): DocMark? = marksById[documentId]
+
+        fun mark(documentId: String, end: ReceivedEnd) {
+            if (documentId !in frozen || documentId in marksById) return
+            val docMark = DocMark(documentId, end)
+            marksList.add(docMark)
+            marksById[documentId] = docMark
+            changed = true
+        }
+
+        fun receive(sha: String, end: ReceivedEnd) {
+            if (sha in receivedBySha) return
+            receivedList.add(ReceivedHash(sha, end))
+            receivedBySha[sha] = end
+            changed = true
+        }
+
+        fun addStaged(shot: StagedShot) {
+            staged.add(shot)
+            changed = true
+        }
+
+        fun removeStaged(shot: StagedShot) {
+            if (staged.remove(shot)) changed = true
+        }
+
+        fun replaceStaged(next: List<StagedShot>) {
+            staged.clear()
+            staged.addAll(next)
+            changed = true
+        }
+
+        fun flushInto(current: ScreenshotBook): ScreenshotBook =
+            if (!changed) {
+                current
+            } else {
+                changed = false
+                current.copy(
+                    marks = marksList.toList(),
+                    received = receivedList.toList(),
+                    staged = staged.toList(),
+                )
+            }
     }
 
     private fun mark(documentId: String, end: ReceivedEnd) {
@@ -938,16 +1113,23 @@ class ScreenshotSession internal constructor(
         refresh()
     }
 
-    private fun remember(file: FolderFile, verdict: KnownVerdict) {
-        val size = file.size ?: return
-        val modified = file.modifiedMs ?: return
-        known[file.documentId] = KnownFile(file.documentId, size, modified, verdict)
+    private fun remember(file: FolderFile, verdict: KnownVerdict): Boolean {
+        val size = file.size ?: return false
+        val modified = file.modifiedMs ?: return false
+        val next = KnownFile(file.documentId, size, modified, verdict)
+        if (known[file.documentId] == next) return false
+        known[file.documentId] = next
+        return true
     }
 
     private fun loadKnown(): MutableMap<String, KnownFile> =
         knownFile.read()?.let { text -> runCatching { decodeKnown(text).toMutableMap() }.getOrNull() } ?: linkedMapOf()
 
-    private fun saveKnown(): Boolean = runCatching { knownFile.replace(encodeKnown(known.values)) }.isSuccess
+    private fun saveKnown(): Boolean {
+        val ok = runCatching { knownFile.replace(encodeKnown(known.values)) }.isSuccess
+        knownUnsaved = !ok
+        return ok
+    }
 
     private fun load(): ScreenshotBook {
         // A book saved before the check time had its own record carries it inline.

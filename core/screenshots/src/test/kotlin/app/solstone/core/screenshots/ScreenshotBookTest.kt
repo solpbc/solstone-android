@@ -5,6 +5,7 @@ package app.solstone.core.screenshots
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ScreenshotBookTest {
     @Test
@@ -155,5 +156,40 @@ class ScreenshotBookTest {
             staged = listOf(withTree, legacy),
         )
         assertEquals(book, decodeBook(encodeBook(book)))
+    }
+
+    @Test
+    fun backfillProgressAndHashSetShotFateScaleLinearlyAt20000Entries() {
+        val count = 40_000
+        val frozen = LinkedHashSet<String>(count * 2)
+        val marks = ArrayList<DocMark>(count)
+        val received = HashSet<String>(count * 2)
+        for (i in 0 until count) {
+            val id = "doc/$i"
+            frozen.add(id)
+            if (i % 2 == 0) marks.add(DocMark(id, ReceivedEnd.DELIVERED))
+            received.add("sha_$i")
+        }
+        val book = ScreenshotBook(frozen = frozen, marks = marks)
+        val shot = ShotRead.Shot(ShotKind.PNG, "2026:11:03 14:32:07", 1080, 2400)
+
+        val startNs = System.nanoTime()
+        val progress = backfillProgress(book)
+        var alreadyCount = 0
+        var sendCount = 0
+        for (i in 0 until count) {
+            val sha = if (i % 2 == 0) "sha_$i" else "unseen_$i"
+            when (shotFate(shot, 1_795_000_000_000L, sha, received, 0L, emptyList(), confirmed = true)) {
+                ShotFate.ALREADY -> alreadyCount++
+                ShotFate.SEND -> sendCount++
+                else -> error("unexpected fate")
+            }
+        }
+        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+
+        assertEquals(count / 2 to count, progress)
+        assertEquals(count / 2, alreadyCount)
+        assertEquals(count / 2, sendCount)
+        assertTrue(elapsedMs < 750L, "Expected O(N) backfillProgress + shotFate over 40k entries < 750ms, took ${elapsedMs}ms")
     }
 }

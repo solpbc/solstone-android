@@ -65,7 +65,10 @@ fun backgroundCheckWanted(book: ScreenshotBook, wishOn: Boolean): Boolean =
     book.treeUri != null && book.confirmed && wishOn
 
 fun backfillProgress(book: ScreenshotBook): Pair<Int, Int> {
-    val done = book.frozen.count { id -> book.marks.any { it.documentId == id } }
+    if (book.frozen.isEmpty()) return 0 to 0
+    val markedIds = HashSet<String>(book.marks.size * 2 + 1)
+    for (mark in book.marks) markedIds.add(mark.documentId)
+    val done = book.frozen.count { it in markedIds }
     return done to book.frozen.size
 }
 
