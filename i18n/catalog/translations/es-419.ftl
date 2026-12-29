@@ -2895,7 +2895,7 @@ android.switches.unreadable.no.detail = no hay detalles del error disponibles.
 
 android.switches.unreadable.reset = iniciar con interruptores desactivados
 
-android.switches.unreadable.reset.body = reemplaza el archivo de interruptores ilegible y deja desactivadas las fuentes de este dispositivo. lo que está en tu diario se queda ahí y los archivos de este dispositivo no se eliminan. los cambios de carpeta sin enviar se borran y luego puedes volver a activar las fuentes.
+android.switches.unreadable.reset.body = esto reemplaza el archivo de interruptores ilegible y deja desactivadas las fuentes de este dispositivo. lo que está en tu diario se queda ahí y los archivos de este dispositivo no se eliminan. los cambios de carpeta sin enviar se borran y luego puedes reactivar las fuentes.
 
 android.switches.unreadable.reset.failed = no se pudo iniciar con interruptores desactivados en este momento.
 

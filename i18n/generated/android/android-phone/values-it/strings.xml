@@ -1398,7 +1398,7 @@
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6c656164">"non è stato possibile leggere i tuoi interruttori salvati"</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6e6f2e64657461696c">"nessun dettaglio di errore disponibile."</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e7265736574">"inizia con gli interruttori disattivati"</string>
-  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479">"sostituisce il file illeggibile degli interruttori e avvia le fonti disattivate sul dispositivo. ciò che è nel tuo diario resta lì e i file sul dispositivo non vengono eliminati. le modifiche non inviate delle cartelle vengono cancellate; puoi riattivare le fonti in seguito."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479">"sostituisce il file illeggibile degli interruttori e lascia disattivate le fonti su questo dispositivo. ciò che è nel tuo diario resta lì e i file sul dispositivo non vengono eliminati. le modifiche non inviate delle cartelle vengono cancellate; poi puoi riattivare le fonti."</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e6661696c6564">"non è stato possibile iniziare con gli interruttori disattivati ora."</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e7469746c65">"iniziare con gli interruttori disattivati?"</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e747279696e67">"tentativo in corso…"</string>

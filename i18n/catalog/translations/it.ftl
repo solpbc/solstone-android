@@ -2874,7 +2874,7 @@ android.switches.unreadable.no.detail = nessun dettaglio di errore disponibile.
 
 android.switches.unreadable.reset = inizia con gli interruttori disattivati
 
-android.switches.unreadable.reset.body = sostituisce il file illeggibile degli interruttori e avvia le fonti disattivate sul dispositivo. ciò che è nel tuo diario resta lì e i file sul dispositivo non vengono eliminati. le modifiche non inviate delle cartelle vengono cancellate; puoi riattivare le fonti in seguito.
+android.switches.unreadable.reset.body = sostituisce il file illeggibile degli interruttori e lascia disattivate le fonti su questo dispositivo. ciò che è nel tuo diario resta lì e i file sul dispositivo non vengono eliminati. le modifiche non inviate delle cartelle vengono cancellate; poi puoi riattivare le fonti.
 
 android.switches.unreadable.reset.failed = non è stato possibile iniziare con gli interruttori disattivati ora.
 

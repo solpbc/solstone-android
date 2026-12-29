@@ -1398,7 +1398,7 @@
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6c656164">"no se pudieron leer tus interruptores guardados"</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e6e6f2e64657461696c">"no hay detalles del error disponibles."</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e7265736574">"iniciar con interruptores desactivados"</string>
-  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479">"reemplaza el archivo de interruptores ilegible y deja desactivadas las fuentes de este dispositivo. lo que está en tu diario se queda ahí y los archivos de este dispositivo no se eliminan. los cambios de carpeta sin enviar se borran y luego puedes volver a activar las fuentes."</string>
+  <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e626f6479">"esto reemplaza el archivo de interruptores ilegible y deja desactivadas las fuentes de este dispositivo. lo que está en tu diario se queda ahí y los archivos de este dispositivo no se eliminan. los cambios de carpeta sin enviar se borran y luego puedes reactivar las fuentes."</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e6661696c6564">"no se pudo iniciar con interruptores desactivados en este momento."</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e7469746c65">"¿iniciar con interruptores desactivados?"</string>
   <string name="m616e64726f69642e73776974636865732e756e7265616461626c652e747279696e67">"intentando…"</string>

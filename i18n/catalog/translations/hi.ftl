@@ -2772,7 +2772,7 @@ android.folders.software.on.note = टूलकिट, कोड लाइब्
 
 android.folders.software.show.all = सभी { $count } दिखाएँ
 
-android.folders.software.stays.note = आपके जर्नल में पहले से मौजूद डेटा वहीं रहता है।
+android.folders.software.stays.note = आपके जर्नल में पहले से मौजूद डेटा वहीं रहेगा।
 
 android.folders.software.toggle = सॉफ़्टवेयर पैकेज जोड़ें
 
@@ -2790,7 +2790,7 @@ android.switches.unreadable.no.detail = त्रुटि का कोई व�
 
 android.switches.unreadable.reset = स्विच बंद रखकर शुरू करें
 
-android.switches.unreadable.reset.body = इससे न पढ़ी जा सकने वाली स्विच फ़ाइल की जगह नई फ़ाइल बनती है और इस डिवाइस के डेटा स्रोत बंद शुरू होते हैं। आपके जर्नल में मौजूद डेटा वहीं रहता है, और इस डिवाइस की फ़ाइलें नहीं मिटतीं। न भेजे गए फ़ोल्डर बदलाव हटा दिए जाते हैं, और बाद में डेटा स्रोत फिर चालू किए जा सकते हैं।
+android.switches.unreadable.reset.body = इससे न पढ़ी जा सकने वाली स्विच फ़ाइल की जगह नई फ़ाइल बनती है और इस डिवाइस के डेटा स्रोत शुरू में बंद रहते हैं। आपके जर्नल में मौजूद डेटा वहीं रहता है, और इस डिवाइस की फ़ाइलें नहीं मिटतीं। न भेजे गए फ़ोल्डर बदलाव हटा दिए जाते हैं, और बाद में डेटा स्रोत फिर चालू किए जा सकते हैं।
 
 android.switches.unreadable.reset.failed = अभी स्विच बंद रखकर शुरू नहीं हो सका।
 
