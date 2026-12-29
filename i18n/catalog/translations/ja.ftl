@@ -3196,7 +3196,7 @@ android.switches.unreadable.no.detail = エラーの詳細はありません。
 
 android.switches.unreadable.reset = スイッチをオフにして始める
 
-android.switches.unreadable.reset.body = 読み取れないスイッチの設定ファイルを置き換え、このデバイスのソースをオフの状態で始めます。ジャーナルにあるものはそのまま残り、このデバイスのファイルは削除されません。未送信のフォルダの変更は消去されます。ソースはあとでオンに戻せます。
+android.switches.unreadable.reset.body = 読み取れないスイッチの設定ファイルを置き換え、このデバイスのソースをオフの状態で始めます。ジャーナルにあるものはそのまま残り、このデバイスのファイルは削除されません。フォルダの未送信の変更はクリアされます。ソースはあとでオンに戻せます。
 
 android.switches.unreadable.reset.failed = 現在、スイッチをオフにして始められません。
 
