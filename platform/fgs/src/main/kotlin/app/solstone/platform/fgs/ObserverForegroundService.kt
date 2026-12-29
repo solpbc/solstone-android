@@ -360,6 +360,11 @@ class ObserverForegroundService : Service() {
                 shownNotifications.forget(ObserverNotification.SERVICE_NOTIFICATION_ID)
             }
         private val shownNotifications = NotificationPostGate()
+        private val inactiveNotificationPresence = InactiveNotificationPresenceGate()
+
+        internal fun noteBootNotificationPosted() {
+            inactiveNotificationPresence.markPossiblyPresent()
+        }
         @Volatile var captureWishRead: (() -> CaptureWishRead)? = null
         @Volatile var captureWishTypes: (() -> Set<CaptureForegroundType>?)? = null
         @Volatile var rehydrator: ObserverServiceRehydrator? = null
@@ -553,6 +558,7 @@ class ObserverForegroundService : Service() {
             shownNotifications.posted(ObserverNotification.SERVICE_NOTIFICATION_ID, shown, now)
             manager.cancel(ObserverNotification.BOOT_NOTIFICATION_ID)
             shownNotifications.forget(ObserverNotification.BOOT_NOTIFICATION_ID)
+            inactiveNotificationPresence.markCancelled()
         }
 
         fun postAttentionNotification(context: Context) = postInactiveNotification(context, stopped = false)
@@ -569,14 +575,28 @@ class ObserverForegroundService : Service() {
             stopped: Boolean,
             onlyIfPresent: Boolean = false,
             unlessShown: Boolean = false,
-        ) =
+        ) {
+            if (onlyIfPresent) {
+                if (!inactiveNotificationPresence.shouldCheck()) return
+            } else {
+                inactiveNotificationPresence.markPossiblyPresent()
+            }
             onNotificationThread {
                 if (heldCaptureForegroundTypes != null || !ObserverNotification.notificationsPermitted(context)) {
                     return@onNotificationThread
                 }
                 val manager = context.getSystemService(NotificationManager::class.java) ?: return@onNotificationThread
-                if (onlyIfPresent && manager.activeNotifications.none { it.id == ObserverNotification.BOOT_NOTIFICATION_ID }) {
-                    return@onNotificationThread
+                if (onlyIfPresent) {
+                    val observedGen = inactiveNotificationPresence.snapshotGeneration()
+                    if (manager.activeNotifications.none { it.id == ObserverNotification.BOOT_NOTIFICATION_ID }) {
+                        inactiveNotificationPresence.markAbsent(observedGen)
+                        return@onNotificationThread
+                    }
+                } else {
+                    // Re-assert presence on the main notification thread in FIFO order so an
+                    // earlier queued absence check or cancel cannot leave the gate stuck false
+                    // after this post runs.
+                    inactiveNotificationPresence.markPossiblyPresent()
                 }
                 val notification = ObserverNotification.ongoing(
                     context,
@@ -594,10 +614,12 @@ class ObserverForegroundService : Service() {
                 manager.notify(ObserverNotification.BOOT_NOTIFICATION_ID, notification)
                 shownNotifications.posted(ObserverNotification.BOOT_NOTIFICATION_ID, shown, now)
             }
+        }
 
         fun cancelAttentionNotification(context: Context) = onNotificationThread {
             context.getSystemService(NotificationManager::class.java)?.cancel(ObserverNotification.BOOT_NOTIFICATION_ID)
             shownNotifications.forget(ObserverNotification.BOOT_NOTIFICATION_ID)
+            inactiveNotificationPresence.markCancelled()
         }
 
         private fun handleStartFailure(context: Context, exceptionClassName: String) {

@@ -81,19 +81,19 @@ class PhoneStatusViewModel(
     }
 
     /**
-     * Shows a status the app already read in the background, without reading it again. The screen
-     * keeps what it shows until this lands, so a routine refresh never blinks through loading.
+     * Shows a status snapshot the app already built in the background, without reading
+     * sources, gaps, or backlog a second time. Stamps current [unknownJournals] on the
+     * main thread so an in-flight background read never overwrites a newer sighting.
      */
-    fun publish(backlog: HarnessBacklogStatus) {
+    fun publish(snapshot: PhoneStatusSnapshot) {
         if (capturedStatusState != null || readInFlight) return
-        val generation = ++requestedGeneration
-        asyncLoad.load({ snapshotOf(backlog) }) { incoming ->
-            if (incoming is LoadState.Loading) return@load
-            if (generation == requestedGeneration) {
-                statusState = incoming
-                if (incoming is LoadState.Loaded) advanceNowOnMinuteBoundary()
-            }
+        ++requestedGeneration
+        val stamped = snapshot.copy(status = snapshot.status.copy(unknownJournals = unknownJournals()))
+        val next = LoadState.Loaded(stamped)
+        if (statusState != next) {
+            statusState = next
         }
+        advanceNowOnMinuteBoundary()
     }
 
     /**

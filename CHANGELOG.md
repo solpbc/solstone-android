@@ -10,6 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - the solstone app on android now comes in Marathi.
 
+### Changed
+
+- the solstone app on android does less work while it's open. it pauses the preloaded journal view once ready until you open your journal, and avoids duplicate status and notification checks.
+
 ### Fixed
 
 - in Burmese, counts, dates, file sizes, and other numbers in the app could show Myanmar digits instead of the 0-9 digits used in the surrounding text. they now use 0-9 digits.

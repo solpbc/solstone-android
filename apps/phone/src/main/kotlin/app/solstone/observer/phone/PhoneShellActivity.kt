@@ -370,9 +370,16 @@ class PhoneShellActivity : ComponentActivity() {
     }
     private var ageHeld = false
     private var recreatingForAgeClear = false
-    private val statusListener: (HarnessBacklogStatus) -> Unit = { backlog ->
-        mainHandler.post { if (::statusViewModel.isInitialized) statusViewModel.publish(backlog) }
+    private val statusListener: (PhoneStatusSnapshot) -> Unit = { snapshot ->
+        mainHandler.post { if (::statusViewModel.isInitialized) statusViewModel.publish(snapshot) }
     }
+    private val playServicesAvailabilityCache = PlayServicesAvailabilityCache(
+        clockMs = android.os.SystemClock::elapsedRealtime,
+        probe = {
+            com.google.android.gms.common.GoogleApiAvailabilityLight.getInstance()
+                .isGooglePlayServicesAvailable(this@PhoneShellActivity) == com.google.android.gms.common.ConnectionResult.SUCCESS
+        },
+    )
     private val storeRecoveryListener: () -> Unit = {
         wishStoreRefreshEpoch++
         if (::sourcesViewModel.isInitialized) sourcesViewModel.refresh()
@@ -1853,7 +1860,12 @@ class PhoneShellActivity : ComponentActivity() {
                 val appContext = applicationContext
                 { GarminWatchPage.openStore(appContext, "com.google.android.gms") }
             }
-            val onWatchRetry = remember<() -> Unit> { { watchReloadTrigger++ } }
+            val onWatchRetry = remember<() -> Unit> {
+                {
+                    playServicesAvailabilityCache.invalidate()
+                    watchReloadTrigger++
+                }
+            }
             LaunchedEffect(pollWatch, watchReloadTrigger) {
                 if (!pollWatch) return@LaunchedEffect
                 everyWhileStarted(2_000) {
@@ -1869,10 +1881,7 @@ class PhoneShellActivity : ComponentActivity() {
                                 firstReceiptEpochMs = first,
                                 storageLow = { filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES },
                                 heldOnPhone = { dao.heldOnPhone(stores.segmentDestination(applicationContext, loadOffline = true).instanceId) },
-                                playServicesAvailable = {
-                                    com.google.android.gms.common.GoogleApiAvailabilityLight.getInstance()
-                                        .isGooglePlayServicesAvailable(this@PhoneShellActivity) == com.google.android.gms.common.ConnectionResult.SUCCESS
-                                },
+                                playServicesAvailable = playServicesAvailabilityCache::get,
                                 nowMs = System.currentTimeMillis(),
                                 buildGarmin = { garminContact, firstReceipt, held, low, now ->
                                     GarminWatchPage.build(
@@ -4052,6 +4061,7 @@ class PhoneShellActivity : ComponentActivity() {
         // observed. ⛔ Not inside `refreshPermissions()` — that is a query a dozen internal paths
         // call — and ⛔ not inline: it writes a file and can start an engine.
         container.onOwnerResumed()
+        playServicesAvailabilityCache.invalidate()
         refreshIntake()
         triggerImportReconciliation()
         if (::statusHost.isInitialized) statusHost.onResume()

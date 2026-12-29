@@ -183,13 +183,14 @@ class ImportUploadJobService : JobService() {
         ): () -> Unit {
             val lastNotifyAtMs = AtomicLong(0L)
             val lastPhase = AtomicReference<String?>(null)
+            val displayNames = ImportDisplayNameCache { id -> ImportIntake.get(app).store.item(id)?.displayName }
             val listener: (ImportUploadProgressEvent) -> Unit = { event ->
                 val nowMs = System.currentTimeMillis()
                 val phaseChanged = lastPhase.getAndSet(event.phase) != event.phase
                 val prevAt = lastNotifyAtMs.get()
                 if (phaseChanged || (nowMs - prevAt) >= NOTIFY_MIN_INTERVAL_MS) {
                     lastNotifyAtMs.set(nowMs)
-                    val name = ImportIntake.get(app).store.item(event.itemId)?.displayName
+                    val name = displayNames.resolve(event.itemId)
                     postNotification(name, event.bytesSent, event.bytesTotal, event.phase, event.itemId)
                 }
             }

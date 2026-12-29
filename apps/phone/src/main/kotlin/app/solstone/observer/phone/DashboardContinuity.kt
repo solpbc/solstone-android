@@ -11,20 +11,84 @@ import androidx.compose.runtime.setValue
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.solstone.core.pl.toJson
 import org.json.JSONObject
 
+/** Pure pause/resume state machine for a prepared off-screen WebView. */
+internal class DashboardPreparedPauseGate(
+    private val onPause: () -> Unit,
+    private val onResume: () -> Unit,
+) {
+    private var paused = false
+    private var retired = false
+
+    val isPaused: Boolean get() = paused
+
+    fun onPreparedSettled(ok: Boolean) {
+        if (!ok || paused || retired) return
+        paused = true
+        onPause()
+    }
+
+    fun onPresent() {
+        if (!paused || retired) return
+        paused = false
+        onResume()
+    }
+
+    fun onRetire() {
+        retired = true
+        paused = false
+    }
+}
+
+internal interface ContinuityReply {
+    val token: Any
+    fun postMessage(message: String)
+}
+
+private class WebKitContinuityReply(private val proxy: JavaScriptReplyProxy) : ContinuityReply {
+    override val token: Any get() = proxy
+    override fun postMessage(message: String) = proxy.postMessage(message)
+}
+
+internal interface DashboardContinuityHost {
+    fun shield(hidden: Boolean)
+    fun pauseView()
+    fun resumeView()
+    fun pauseMedia()
+    fun postVisualState(requestId: Long, onComplete: (Long) -> Unit)
+}
+
+private class WebViewContinuityHost(private val view: WebView) : DashboardContinuityHost {
+    override fun shield(hidden: Boolean) = shieldDashboard(view, hidden)
+    override fun pauseView() = view.onPause()
+    override fun resumeView() = view.onResume()
+    override fun pauseMedia() {
+        view.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())", null)
+    }
+    override fun postVisualState(requestId: Long, onComplete: (Long) -> Unit) {
+        view.postVisualStateCallback(requestId, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) = onComplete(requestId)
+        })
+    }
+}
+
 /** Admission to the screen belongs to a single showing of a single document. */
-internal class DashboardContinuity(
-    val view: WebView,
+internal class DashboardContinuity internal constructor(
+    private val host: DashboardContinuityHost,
     preparing: Boolean,
     private val wake: () -> Unit,
 ) {
+    constructor(view: WebView, preparing: Boolean, wake: () -> Unit) :
+        this(WebViewContinuityHost(view), preparing, wake)
+
     private val session = java.util.UUID.randomUUID().toString()
     private var sequence = 1L
     private var received = 0L
     private var visibility = if (preparing) "preparing" else "visible"
     private var availability = "unknown"
-    private var document: JavaScriptReplyProxy? = null
+    private var document: ContinuityReply? = null
     var participating by mutableStateOf(false)
         private set
     var prepared by mutableStateOf<Boolean?>(null)
@@ -32,15 +96,24 @@ internal class DashboardContinuity(
     var fenced by mutableStateOf(preparing)
         private set
     private var retired = false
+    private val preparedPause = DashboardPreparedPauseGate(
+        onPause = host::pauseView,
+        onResume = host::resumeView,
+    )
 
     init {
         if (preparing) shield(true)
     }
 
-    private fun state() = JSONObject().put("session", session).put("sequence", sequence)
-        .put("version", 1).put("visibility", visibility).put("availability", availability)
+    private fun stateMap(): Map<String, Any> = linkedMapOf(
+        "session" to session,
+        "sequence" to sequence,
+        "version" to 1,
+        "visibility" to visibility,
+        "availability" to availability,
+    )
 
-    fun initial() = state().toString()
+    fun initial(): String = toJson(stateMap())
 
     fun documentStarted() {
         document = null
@@ -51,7 +124,7 @@ internal class DashboardContinuity(
 
     private fun publish() {
         sequence++
-        document?.postMessage(JSONObject().put("continuity", state()).toString())
+        document?.postMessage(toJson(linkedMapOf("continuity" to stateMap())))
     }
 
     fun hide() {
@@ -62,11 +135,12 @@ internal class DashboardContinuity(
             fenced = true
             publish()
         }
-        view.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())", null)
+        host.pauseMedia()
     }
 
     fun present(online: Boolean, covered: Boolean) {
         if (retired) return
+        preparedPause.onPresent()
         val next = if (online) "available" else "unavailable"
         val changed = visibility != "visible" || next != availability
         availability = next
@@ -83,23 +157,52 @@ internal class DashboardContinuity(
         publish()
     }
 
-    private fun shield(hidden: Boolean) = shieldDashboard(view, hidden)
+    private fun shield(hidden: Boolean) = host.shield(hidden)
 
     fun retire() {
         if (retired) return
         retired = true
+        preparedPause.onRetire()
         visibility = "retired"
         publish()
         document = null
     }
 
     fun receive(message: JSONObject, reply: JavaScriptReplyProxy) {
-        if (retired || message.opt("session") != session || message.optString("id").isBlank()) return
         val number = message.opt("sequence")
-        if (number !is Int && number !is Long) return
-        if (message.getLong("sequence") <= received) return
-        if (document != null && document !== reply) return
-        when (message.opt("type")) {
+        val seq = when (number) {
+            is Int -> number.toLong()
+            is Long -> number
+            else -> null
+        }
+        val answers = (message.opt("answers") as? Number)?.toString()
+        receiveEvent(
+            type = message.opt("type") as? String,
+            sessionId = message.opt("session") as? String,
+            id = message.optString("id"),
+            messageSequence = seq,
+            answers = answers,
+            state = message.opt("state") as? String,
+            reason = message.opt("reason") as? String,
+            reply = WebKitContinuityReply(reply),
+        )
+    }
+
+    internal fun receiveEvent(
+        type: String?,
+        sessionId: String?,
+        id: String?,
+        messageSequence: Long?,
+        answers: String?,
+        state: String?,
+        reason: String?,
+        reply: ContinuityReply,
+    ) {
+        if (retired || sessionId != session || id.isNullOrBlank()) return
+        if (messageSequence == null || messageSequence <= received) return
+        val currentDoc = document
+        if (currentDoc != null && currentDoc.token !== reply.token) return
+        when (type) {
             "continuity.ready" -> {
                 document = reply
                 participating = true
@@ -107,31 +210,30 @@ internal class DashboardContinuity(
                 publish()
             }
             "continuity.settled" -> {
-                if (reply !== document || message.opt("answers") !is Number ||
-                    message.opt("answers").toString() != sequence.toString()) return
-                val result = message.opt("state")
+                if (currentDoc == null || reply.token !== currentDoc.token || answers != sequence.toString()) return
                 if (visibility == "preparing") {
-                    prepared = result == "content" || result == "empty" || result == "locked"
+                    val ok = state == "content" || state == "empty" || state == "locked"
+                    prepared = ok
+                    preparedPause.onPreparedSettled(ok)
                 } else if (visibility == "visible" && fenced &&
-                    result in setOf("content", "empty", "locked", "error")
+                    state in setOf("content", "empty", "locked", "error")
                 ) {
-                    view.postVisualStateCallback(sequence, object : WebView.VisualStateCallback() {
-                        override fun onComplete(requestId: Long) {
-                            if (!retired && document === reply && visibility == "visible" && sequence == requestId) {
-                                fenced = false
-                            }
+                    val docToken = reply.token
+                    host.postVisualState(sequence) { requestId ->
+                        if (!retired && document?.token === docToken && visibility == "visible" && sequence == requestId) {
+                            fenced = false
                         }
-                    })
+                    }
                 }
             }
             "continuity.wake" -> {
-                if (reply !== document || visibility != "visible" ||
-                    message.opt("reason") !in setOf("blocked", "refused")) return
+                if (currentDoc == null || reply.token !== currentDoc.token || visibility != "visible" ||
+                    reason !in setOf("blocked", "refused")) return
                 retry()
             }
             else -> return
         }
-        received = message.getLong("sequence")
+        received = messageSequence
     }
 }
 

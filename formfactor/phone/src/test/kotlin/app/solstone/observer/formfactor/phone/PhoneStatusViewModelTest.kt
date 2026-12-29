@@ -54,20 +54,49 @@ class PhoneStatusViewModelTest {
         val runner = ManualRunner()
         val poster = ManualPoster()
         var reads = 0
-        val viewModel = viewModel(runner, poster) {
-            reads += 1
-            HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 6, emptyList())
+        var sourceReads = 0
+        val countingSources = object : SourcesReader {
+            override fun snapshot(): SourcesReadModel {
+                sourceReads += 1
+                return TestSourcesReader.snapshot()
+            }
+
+            override fun setWish(sourceId: String, wish: SourceWish): SourceToggleResult =
+                TestSourcesReader.setWish(sourceId, wish)
+
+            override fun subscribe(listener: SourcesChangeListener): SourcesSubscription =
+                TestSourcesReader.subscribe(listener)
         }
+        val viewModel = PhoneStatusViewModel(
+            read = {
+                reads += 1
+                HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 6, emptyList())
+            },
+            sources = countingSources,
+            asyncLoad = AsyncLoad(runner, poster),
+            awaitingMarkConfirmation = { false },
+            recoveryCompleted = { true },
+            audioAwaitingCustody = { false },
+        )
         runner.runNext()
         poster.runNext()
+        assertEquals(1, reads)
+        assertEquals(1, sourceReads)
 
-        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 1, emptyList()))
+        val incoming = phoneStatusSnapshotOf(
+            backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 1, emptyList()),
+            registered = emptyList(),
+            awaitingMarkConfirmation = false,
+            recoveryCompleted = true,
+            audioAwaitingCustody = false,
+        )
+        viewModel.publish(incoming)
 
-        assertEquals(6, assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState).value.status.pendingCount)
-        runner.runNext()
-        poster.runNext()
+        // Applied synchronously on main with zero background runner work or duplicate source reads
+        assertEquals(0, runner.pendingCount)
         assertEquals(1, assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState).value.status.pendingCount)
         assertEquals(1, reads)
+        assertEquals(1, sourceReads)
     }
 
     // Falsified by a refresh dropping a shown status to loading: the pill left the bar on every
@@ -203,47 +232,77 @@ class PhoneStatusViewModelTest {
     fun publishAndRefreshBothReadAwaitingMarkConfirmation() {
         val runner = ManualRunner()
         val poster = ManualPoster()
-        var awaiting = true
-        val viewModel = viewModel(runner, poster, awaitingMarkConfirmation = { awaiting }) {
+        var awaitingCalls = 0
+        val viewModel = viewModel(
+            runner,
+            poster,
+            awaitingMarkConfirmation = {
+                awaitingCalls++
+                true
+            },
+        ) {
             HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 2, emptyList())
         }
         runner.runNext()
         poster.runNext()
         val initial = assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState)
-        kotlin.test.assertTrue(initial.value.status.awaitingMarkConfirmation)
+        assertTrue(initial.value.status.awaitingMarkConfirmation)
+        assertEquals(1, awaitingCalls)
 
-        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 3, emptyList()))
-        runner.runNext()
-        poster.runNext()
+        viewModel.publish(
+            phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 3, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = true,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+            ),
+        )
         val published = assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState)
-        kotlin.test.assertTrue(published.value.status.awaitingMarkConfirmation)
+        assertTrue(published.value.status.awaitingMarkConfirmation)
+        assertEquals(1, awaitingCalls, "publish(snapshot) must not re-invoke awaitingMarkConfirmation()")
 
-        awaiting = false
-        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 4, emptyList()))
-        runner.runNext()
-        poster.runNext()
+        viewModel.publish(
+            phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 4, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+            ),
+        )
         val publishedFalse = assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState)
-        kotlin.test.assertFalse(publishedFalse.value.status.awaitingMarkConfirmation)
+        assertFalse(publishedFalse.value.status.awaitingMarkConfirmation)
+        assertEquals(1, awaitingCalls, "publish(snapshot) must not re-invoke awaitingMarkConfirmation()")
     }
 
     @Test
     fun publishAndRefreshBothReadCustodyAndRecoveryFacts() {
         val runner = ManualRunner()
         val poster = ManualPoster()
-        var recovering = false
-        var custody = true
-        var gaps = PhoneGapStatus(
-            unknownPresent = true,
-            technicalDetails = "complete 1",
-        )
+        var recoveryCalls = 0
+        var custodyCalls = 0
+        var gapCalls = 0
         val viewModel = PhoneStatusViewModel(
             read = { HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 1, emptyList()) },
             sources = TestSourcesReader,
             asyncLoad = AsyncLoad(runner, poster),
             awaitingMarkConfirmation = { false },
-            recoveryCompleted = { recovering },
-            audioAwaitingCustody = { custody },
-            gapStatus = { gaps },
+            recoveryCompleted = {
+                recoveryCalls++
+                false
+            },
+            audioAwaitingCustody = {
+                custodyCalls++
+                true
+            },
+            gapStatus = {
+                gapCalls++
+                PhoneGapStatus(
+                    unknownPresent = true,
+                    technicalDetails = "complete 1",
+                )
+            },
         )
         runner.runNext()
         poster.runNext()
@@ -252,17 +311,135 @@ class PhoneStatusViewModelTest {
         assertTrue(initial.value.status.audioAwaitingCustody)
         assertTrue(initial.value.status.unknownPresent)
         assertEquals("complete 1", initial.value.status.gapTechnicalDetails)
+        assertEquals(1, recoveryCalls)
+        assertEquals(1, custodyCalls)
+        assertEquals(1, gapCalls)
 
-        recovering = true
-        custody = false
-        gaps = PhoneGapStatus()
-        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 2, emptyList()))
-        runner.runNext()
-        poster.runNext()
+        viewModel.publish(
+            phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 2, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+                gaps = PhoneGapStatus(),
+            ),
+        )
         val published = assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState)
         assertTrue(published.value.status.recoveryCompleted)
         assertFalse(published.value.status.audioAwaitingCustody)
         assertFalse(published.value.status.unknownPresent)
+        assertEquals(1, recoveryCalls, "publish(snapshot) must not re-invoke recoveryCompleted()")
+        assertEquals(1, custodyCalls, "publish(snapshot) must not re-invoke audioAwaitingCustody()")
+        assertEquals(1, gapCalls, "publish(snapshot) must not re-invoke gapStatus()")
+    }
+
+    @Test
+    fun publishIsIgnoredWhileReadIsInFlight() {
+        val runner = ManualRunner()
+        val poster = ManualPoster()
+        var pending = 1
+        val viewModel = viewModel(runner, poster) {
+            HarnessBacklogStatus(HarnessPlStatus.Reachable(200), pending, emptyList())
+        }
+        runner.runNext()
+        poster.runNext()
+        assertEquals(1, assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState).value.status.pendingCount)
+
+        // Start a refresh so readInFlight == true
+        pending = 7
+        viewModel.refresh()
+        assertEquals(1, runner.pendingCount)
+
+        // Background publish during in-flight refresh must be ignored
+        viewModel.publish(
+            phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 99, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+            ),
+        )
+        assertEquals(1, assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState).value.status.pendingCount)
+
+        // In-flight refresh still completes normally and publishes 7
+        runner.runNext()
+        poster.runNext()
+        assertEquals(7, assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState).value.status.pendingCount)
+    }
+
+    @Test
+    fun publishIsIgnoredWhenCapturedStatusStateIsSet() {
+        val runner = ManualRunner()
+        val poster = ManualPoster()
+        val captured = phoneStatusSnapshotOf(
+            backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 42, emptyList()),
+            registered = emptyList(),
+            awaitingMarkConfirmation = false,
+            recoveryCompleted = true,
+            audioAwaitingCustody = false,
+        )
+        val viewModel = PhoneStatusViewModel(
+            read = { error("captured state should not read") },
+            sources = TestSourcesReader,
+            asyncLoad = AsyncLoad(runner, poster),
+            awaitingMarkConfirmation = { false },
+            recoveryCompleted = { true },
+            audioAwaitingCustody = { false },
+            capturedStatusState = LoadState.Loaded(captured),
+        )
+        assertEquals(42, assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState).value.status.pendingCount)
+
+        viewModel.publish(
+            phoneStatusSnapshotOf(
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()),
+                registered = emptyList(),
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+            ),
+        )
+        assertEquals(42, assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState).value.status.pendingCount)
+    }
+
+    @Test
+    fun publishStampsCurrentUnknownJournalsOnMainThread() {
+        val runner = ManualRunner()
+        val poster = ManualPoster()
+        val sightings = mutableListOf<app.solstone.core.pl.UnknownJournalSighting>()
+        val viewModel = PhoneStatusViewModel(
+            read = { HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()) },
+            sources = TestSourcesReader,
+            asyncLoad = AsyncLoad(runner, poster),
+            awaitingMarkConfirmation = { false },
+            recoveryCompleted = { true },
+            audioAwaitingCustody = { false },
+            unknownJournals = { sightings.toList() },
+        )
+        runner.runNext()
+        poster.runNext()
+
+        val sighting = app.solstone.core.pl.UnknownJournalSighting(
+            address = "192.168.4.99:21000",
+            claimedJournalId = "other-id",
+            mark = app.solstone.core.pl.ClaimedJournalMark.Pending,
+        )
+        sightings.add(sighting)
+        viewModel.onUnknownJournalsChanged()
+        assertEquals(listOf(sighting), assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState).value.status.unknownJournals)
+
+        // Background snapshot built without sightings must not overwrite newer main-thread sightings
+        val bgSnapshot = phoneStatusSnapshotOf(
+            backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 1, emptyList()),
+            registered = emptyList(),
+            awaitingMarkConfirmation = false,
+            recoveryCompleted = true,
+            audioAwaitingCustody = false,
+            unknownJournals = emptyList(),
+        )
+        viewModel.publish(bgSnapshot)
+        assertEquals(listOf(sighting), assertIs<LoadState.Loaded<PhoneStatusSnapshot>>(viewModel.statusState).value.status.unknownJournals)
     }
 
     @Test
@@ -369,9 +546,14 @@ class PhoneStatusViewModelTest {
         viewModel.onHostStarted()
         assertEquals(1_762_000_025_000L, viewModel.nowEpochMs)
         clockNow = 1_762_000_030_000L
-        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()))
-        runner.runNext()
-        poster.runNext()
+        val quietSnapshot = phoneStatusSnapshotOf(
+            backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()),
+            registered = emptyList(),
+            awaitingMarkConfirmation = false,
+            recoveryCompleted = true,
+            audioAwaitingCustody = false,
+        )
+        viewModel.publish(quietSnapshot)
         assertEquals(1_762_000_025_000L, viewModel.nowEpochMs)
 
         clockNow = 1_762_000_075_000L // +55s from minute start, still same clock minute
@@ -382,9 +564,7 @@ class PhoneStatusViewModelTest {
 
         // Crossing into the next clock minute (+60s from minute start) advances nowEpochMs.
         clockNow = 1_762_000_080_000L
-        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()))
-        runner.runNext()
-        poster.runNext()
+        viewModel.publish(quietSnapshot)
         assertEquals(1_762_000_080_000L, viewModel.nowEpochMs)
 
         // onHostResumed() and onNow() still update immediately within the same minute.

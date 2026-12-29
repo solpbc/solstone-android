@@ -21,6 +21,7 @@ import app.solstone.observer.formfactor.phone.PhoneIntakeNotificationModel
 import app.solstone.observer.formfactor.phone.PhoneObserverWidgetModel
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
 import app.solstone.observer.formfactor.phone.PhoneStatusOverlay
+import app.solstone.observer.formfactor.phone.PhoneStatusSnapshot
 import app.solstone.observer.formfactor.phone.applyStatusOverlay
 import app.solstone.observer.formfactor.phone.derivePhoneIntakeNotification
 import app.solstone.observer.harness.FileSourceWishStore
@@ -267,13 +268,13 @@ class PhoneApplication : ObserverApplication(
 
     // The in-app status reads through the same background poll the widget does, so an open screen
     // follows the backlog as it drains instead of holding the count it read when it last resumed.
-    private val statusListeners = CopyOnWriteArraySet<(HarnessBacklogStatus) -> Unit>()
+    private val statusListeners = CopyOnWriteArraySet<(PhoneStatusSnapshot) -> Unit>()
 
-    internal fun addStatusListener(listener: (HarnessBacklogStatus) -> Unit) {
+    internal fun addStatusListener(listener: (PhoneStatusSnapshot) -> Unit) {
         statusListeners += listener
     }
 
-    internal fun removeStatusListener(listener: (HarnessBacklogStatus) -> Unit) {
+    internal fun removeStatusListener(listener: (PhoneStatusSnapshot) -> Unit) {
         statusListeners -= listener
     }
 
@@ -816,11 +817,13 @@ class PhoneApplication : ObserverApplication(
     }
 
     private fun onIntakeStatusBacklogRead(
-        backlog: HarnessBacklogStatus,
+        snapshot: PhoneStatusSnapshot?,
         model: PhoneStatusModel,
         readModel: SourcesReadModel?,
     ) {
-        statusListeners.forEach { listener -> runCatching { listener(backlog) } }
+        if (snapshot != null) {
+            statusListeners.forEach { listener -> runCatching { listener(snapshot) } }
+        }
         val container = runtime.containerIfInitialized
         val advertised = readModel?.let {
             runCatching {

@@ -21,11 +21,11 @@ import app.solstone.observer.formfactor.phone.PhoneIntakeNotificationModel
 import app.solstone.observer.formfactor.phone.PhoneObserverWidgetModel
 import app.solstone.observer.formfactor.phone.PhoneRoute
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
+import app.solstone.observer.formfactor.phone.PhoneStatusSnapshot
 import app.solstone.observer.formfactor.phone.PhoneWidgetStartOutcome
 import app.solstone.observer.formfactor.phone.STATUS_UNAVAILABLE
 import app.solstone.observer.formfactor.phone.derivePhoneIntakeNotification
 import app.solstone.observer.formfactor.phone.encodePhoneRoute
-import app.solstone.observer.formfactor.phone.phoneStatusSnapshotOf
 import app.solstone.observer.formfactor.phone.presentAudioOffNotice
 import app.solstone.observer.formfactor.phone.renderPhoneObserverWidget
 import app.solstone.observer.harness.FileSourceWishStore
@@ -74,7 +74,7 @@ internal class PhoneIntakeController(
     private val app: PhoneApplication,
     private val applyWidgetPairing: (PhoneStatusModel) -> PhoneStatusModel,
     private val readStoredRefusal: () -> Boolean,
-    private val onStatusBacklogRead: (HarnessBacklogStatus, PhoneStatusModel, SourcesReadModel?) -> Unit,
+    private val onStatusBacklogRead: (PhoneStatusSnapshot?, PhoneStatusModel, SourcesReadModel?) -> Unit,
     private val onNotifyTiles: () -> Unit,
 ) {
     val ownerStopped = OwnerStoppedStore(app.applicationContext)
@@ -859,16 +859,20 @@ internal class PhoneIntakeController(
         val statusRead = container?.let { initialized ->
             runCatching {
                 val backlog = PhoneStatusSupplier.forContainer(initialized).invoke()
-                val snapshot = phoneStatusSnapshotOf(
+                val snapshot = buildIntakeStatusSnapshot(
                     backlog = backlog,
-                    registered = rawReadModel?.sources.orEmpty(),
+                    presentedReadModel = presentedReadModel,
+                    rawReadModel = rawReadModel,
                     awaitingMarkConfirmation = phoneAwaitingMarkConfirmation(app.applicationContext),
                     recoveryCompleted = initialized.recoveryCompleted,
                     audioAwaitingCustody = phoneAudioAwaitingCustody(app.applicationContext, initialized),
                     gaps = phoneGapStatus(app.applicationContext, now, zone),
-                    unreadableSwitches = unreadable,
                 )
-                onStatusBacklogRead(backlog, snapshot.status, rawReadModel)
+                onStatusBacklogRead(
+                    snapshot.takeIf { presentedReadModel != null },
+                    snapshot.status,
+                    rawReadModel,
+                )
                 snapshot.status
             }
         }

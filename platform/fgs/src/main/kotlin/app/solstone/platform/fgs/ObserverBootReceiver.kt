@@ -33,6 +33,7 @@ class ObserverBootReceiver : BroadcastReceiver() {
             ObserverNotification.BOOT_NOTIFICATION_ID,
             ObserverNotification.ongoing(context, needsAttention = true, contentIntent = pending),
         )
+        ObserverForegroundService.noteBootNotificationPosted()
     }
 
     private fun bootContentIntent(context: Context): PendingIntent? {
