@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - in Burmese, counts, dates, file sizes, and other numbers in the app could show Myanmar digits instead of the 0-9 digits used in the surrounding text. they now use 0-9 digits.
+- in tile names and page titles, some letters in Vietnamese names and words, like the "Đ" in "Đặng", could show in a different typeface from the rest of the word. now the whole word matches.
 
 ## [2.1.85] - 2026-12-29
 

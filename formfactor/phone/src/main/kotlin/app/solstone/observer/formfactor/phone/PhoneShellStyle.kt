@@ -28,10 +28,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
@@ -279,6 +281,18 @@ private val SOLSTONE_TYPOGRAPHY: Typography = run {
         titleSmall = brand(base.titleSmall),
         // Button labels. One that wraps stays centred in its button.
         labelLarge = base.labelLarge.copy(textAlign = TextAlign.Center),
+    )
+}
+
+/**
+ * For a name that may end in "…". Android cuts such a text at the top of its first line, and Vietnamese
+ * letters with two marks reach above the line of [ComfortaaBold]: "Ẩm" would read "Âm".
+ */
+internal fun TextStyle.withRoomForMarks(name: String): TextStyle {
+    if (name.none { it in '\u1EA0'..'\u1EF9' }) return this
+    return copy(
+        lineHeight = if (name.any { it in "ẤẦẨẪẮẰẲẴẾỀỂỄỐỒỔỖẢẺỈỎỞỦỬỶ" }) 1.53.em else lineHeight,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
     )
 }
 

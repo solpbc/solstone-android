@@ -199,7 +199,7 @@ internal fun PhoneWebTileCard(
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.withRoomForMarks(title),
             color = if (offline) shellSecondaryInk else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

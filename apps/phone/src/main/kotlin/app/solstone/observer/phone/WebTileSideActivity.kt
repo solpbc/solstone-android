@@ -159,10 +159,19 @@ class WebTileSideActivity : WebTileActivity() {
     }
 
     private fun nameTheTile() {
-        titleView.text = barText(intent.getStringExtra(EXTRA_NAME).orEmpty())
+        val name = barText(intent.getStringExtra(EXTRA_NAME).orEmpty())
+        titleView.text = name
+        titleView.setPadding(0, roomForMarks(name), 0, 0)
         val origin = intent.getStringExtra(EXTRA_ORIGIN)
         originView.text = origin?.let(::barText) ?: ""
         originView.visibility = if (origin == null) View.GONE else View.VISIBLE
+    }
+
+    /** A Vietnamese capital with two marks, like the first letter of "Ẩm thực", is taller than the typeface's own line. */
+    private fun roomForMarks(name: String): Int {
+        if (name.none { it in '\u1EA0'..'\u1EF9' }) return 0
+        val ink = Rect().also { titleView.paint.getTextBounds(name, 0, name.length, it) }
+        return (titleView.paint.fontMetricsInt.top - ink.top).coerceAtLeast(0)
     }
 
     override fun showLoading() {
