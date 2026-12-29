@@ -1335,6 +1335,32 @@ private fun JournalBrowserPane(
         }
     }
 
+    suspend fun openInvite(spaceRef: String, joinPath: String, explicit: Boolean) {
+        val gen = ++probeGeneration
+        stopActiveSession()
+        notice = null
+        state = BrowserPaneState.Loading
+        val result = withContext(Dispatchers.IO) { probeSocialStatus() }
+        if (!probeStillCurrent(gen, spaceRef)) return
+        when (result) {
+            SocialStatusProbeResult.Supported -> {
+                if (openSessionAndShow(joinPath)) finishHandoff(spaceRef, joinPath)
+                else state = BrowserPaneState.Failed(INITIAL_FAILURE)
+            }
+            is SocialStatusProbeResult.Held -> {
+                if (explicit) {
+                    state = BrowserPaneState.JoinHeld(reason = result.reason, spaceRef = spaceRef)
+                } else {
+                    // An ordinary open can use the journal while its invite waits.
+                    onOpenedJournalRoot()
+                    if (!openSessionAndShow(null)) state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                }
+            }
+            SocialStatusProbeResult.Unreachable -> state = BrowserPaneState.Failed(INITIAL_FAILURE)
+            SocialStatusProbeResult.PairingStopped -> onPairingRepair()
+        }
+    }
+
     DisposableEffect(Unit) {
         alive.set(true)
         onDispose {
@@ -1398,34 +1424,7 @@ private fun JournalBrowserPane(
                         state = BrowserPaneState.Failed(INITIAL_FAILURE)
                     }
                 } else {
-                    val gen = ++probeGeneration
-                    stopActiveSession()
-                    notice = null
-                    state = BrowserPaneState.Loading
-                    val result = withContext(Dispatchers.IO) { probeSocialStatus() }
-                    if (!probeStillCurrent(gen, heldRef)) return@LaunchedEffect
-                    when (result) {
-                        SocialStatusProbeResult.Supported -> {
-                            if (openSessionAndShow(joinPath)) {
-                                finishHandoff(heldRef, joinPath)
-                            } else {
-                                state = BrowserPaneState.Failed(INITIAL_FAILURE)
-                            }
-                        }
-                        is SocialStatusProbeResult.Held -> {
-                            // Never block normal journal use: keep the held invite on disk and open `/`.
-                            onOpenedJournalRoot()
-                            if (!openSessionAndShow(null)) {
-                                state = BrowserPaneState.Failed(INITIAL_FAILURE)
-                            }
-                        }
-                        SocialStatusProbeResult.Unreachable -> {
-                            state = BrowserPaneState.Failed(INITIAL_FAILURE)
-                        }
-                        SocialStatusProbeResult.PairingStopped -> {
-                            onPairingRepair()
-                        }
-                    }
+                    openInvite(heldRef, joinPath, explicit = false)
                 }
             }
             is JournalSheetTarget.SocialJoin -> {
@@ -1437,33 +1436,7 @@ private fun JournalBrowserPane(
                     state = BrowserPaneState.Failed(INITIAL_FAILURE)
                     return@LaunchedEffect
                 }
-                val gen = ++probeGeneration
-                stopActiveSession()
-                notice = null
-                state = BrowserPaneState.Loading
-                val result = withContext(Dispatchers.IO) { probeSocialStatus() }
-                if (!probeStillCurrent(gen, spaceRef)) return@LaunchedEffect
-                when (result) {
-                    SocialStatusProbeResult.Supported -> {
-                        if (openSessionAndShow(joinPath)) {
-                            finishHandoff(spaceRef, joinPath)
-                        } else {
-                            state = BrowserPaneState.Failed(INITIAL_FAILURE)
-                        }
-                    }
-                    is SocialStatusProbeResult.Held -> {
-                        state = BrowserPaneState.JoinHeld(
-                            reason = result.reason,
-                            spaceRef = spaceRef,
-                        )
-                    }
-                    SocialStatusProbeResult.Unreachable -> {
-                        state = BrowserPaneState.Failed(INITIAL_FAILURE)
-                    }
-                    SocialStatusProbeResult.PairingStopped -> {
-                        onPairingRepair()
-                    }
-                }
+                openInvite(spaceRef, joinPath, explicit = true)
             }
         }
     }

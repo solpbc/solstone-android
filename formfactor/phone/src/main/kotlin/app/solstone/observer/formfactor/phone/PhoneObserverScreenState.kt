@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.push.JournalNotificationRow
 import androidx.compose.runtime.Immutable
 import app.solstone.core.identity.JournalMarkPresentation
 import app.solstone.core.watch.courier.WatchCourierStrings
@@ -79,7 +80,7 @@ data class PhoneJournalShellActions(
 @Immutable
 data class PhoneSettingsShellState(
     val hapticsEnabled: Boolean = true,
-    val journalNotificationRow: PhoneJournalNotificationRow? = null,
+    val journalNotificationRow: JournalNotificationRow? = null,
     val journalPushOn: Boolean = false,
     val journalDeliveredBy: String? = null,
     val notificationTestFailed: Boolean = false,

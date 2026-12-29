@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.push.JournalNotificationRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import app.solstone.core.i18n.phoneLocale
@@ -573,14 +574,6 @@ fun PhoneEventLogPane(
     }
 }
 
-sealed interface PhoneJournalNotificationRow {
-    data object On : PhoneJournalNotificationRow
-    data object NeedsDeliveryApp : PhoneJournalNotificationRow
-    data object ChooseDeliveryApp : PhoneJournalNotificationRow
-    data object InsecureAddress : PhoneJournalNotificationRow
-    data class DeliveryAppStopped(val appName: String) : PhoneJournalNotificationRow
-}
-
 internal const val JOURNAL_NTFY_URL = "https://f-droid.org/packages/io.heckel.ntfy/"
 
 data class PhoneNoticeDoor(
@@ -623,7 +616,7 @@ fun PhoneNotificationsPane(
     onPair: () -> Unit = {},
     onConnectionDetails: () -> Unit = {},
     onGetNtfy: ((String) -> Unit)? = null,
-    journalNotificationRow: PhoneJournalNotificationRow? = null,
+    journalNotificationRow: JournalNotificationRow? = null,
     onChooseJournalDeliveryApp: () -> Unit = {},
     journalPushOn: Boolean = false,
     onJournalPushChange: (Boolean) -> Unit = {},
@@ -785,7 +778,7 @@ fun PhoneNotificationsPane(
                     )
                 }
                 when (journalNotificationRow) {
-                    PhoneJournalNotificationRow.NeedsDeliveryApp -> {
+                    JournalNotificationRow.NeedsDeliveryApp -> {
                         PaneRowDivider()
                         NoticeSentence(
                             phoneText(if (tablet) "android.phone.notice.up.missing.tablet" else "android.phone.notice.up.missing.phone"),
@@ -798,7 +791,7 @@ fun PhoneNotificationsPane(
                             modifier = Modifier.testTag("notificationsGetNtfy"),
                         )
                     }
-                    PhoneJournalNotificationRow.ChooseDeliveryApp -> {
+                    JournalNotificationRow.ChooseDeliveryApp -> {
                         PaneRowDivider()
                         PaneNavRow(
                             label = phoneText("android.phone.notice.up.choose"),
@@ -806,25 +799,25 @@ fun PhoneNotificationsPane(
                             modifier = Modifier.testTag("notificationsChooseApp"),
                         )
                     }
-                    PhoneJournalNotificationRow.InsecureAddress -> {
+                    JournalNotificationRow.InsecureAddress -> {
                         PaneRowDivider()
                         NoticeSentence(phoneText("android.phone.notice.up.insecure"), "notice-up-insecure")
                     }
-                    is PhoneJournalNotificationRow.DeliveryAppStopped -> {
+                    is JournalNotificationRow.DeliveryAppStopped -> {
                         PaneRowDivider()
                         NoticeSentence(
                             phoneText("android.phone.notice.up.stopped", "delivery_app" to journalNotificationRow.appName),
                             "notice-up-stopped",
                         )
                     }
-                    PhoneJournalNotificationRow.On, null -> Unit
+                    JournalNotificationRow.On, null -> Unit
                 }
             }
             if (noticeTestControlVisible(
                     journalPushOn = journalPushOn,
                     appNotificationsAllowed = appNotificationsAllowed,
                     journalChannelMuted = journalChannelBlocked,
-                    rowIsOn = journalNotificationRow == PhoneJournalNotificationRow.On,
+                    rowIsOn = journalNotificationRow == JournalNotificationRow.On,
                 )
             ) {
                 PaneRowDivider()

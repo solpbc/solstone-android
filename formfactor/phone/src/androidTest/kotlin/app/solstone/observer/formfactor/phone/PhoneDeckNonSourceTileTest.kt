@@ -22,6 +22,9 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
+import app.solstone.core.pl.CatalogStagedReview
+import app.solstone.core.pl.CatalogWaiting
+import app.solstone.core.pl.SourcesCatalog
 import app.solstone.observer.harness.LoadState
 import app.solstone.observer.harness.ObserverStatus
 import app.solstone.observer.harness.SourceStatus
@@ -265,7 +268,11 @@ class PhoneDeckNonSourceTileTest {
         var reviewedId: String? = null
         var sentAgainId: String? = null
         var openedRecentId: String? = null
-        var removedId: String? = null
+        val removals = mutableListOf<String>()
+        val review = CatalogStagedReview(
+            "20261122_120000", "health", "Health archive", "health.zip", 1L, 1L, "/app/import/20261122_120000",
+        )
+        val catalog = SourcesCatalog(version = 1, waiting = CatalogWaiting(stagedReviews = listOf(review)))
         val now = 1_763_838_000_000L
         val state = PhoneImportPaneState(
             rows = listOf(
@@ -302,11 +309,14 @@ class PhoneDeckNonSourceTileTest {
             onReviewInJournal = { reviewedId = it },
             onSendAgain = { sentAgainId = it },
             onOpenRecentImport = { openedRecentId = it },
-            onRemove = { removedId = it },
+            onRemove = { removals += it },
         )
         composeRule.setContent {
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
+                LocalPhoneSourcesCatalog provides PhoneSourcesCatalogBinding(
+                    state = PhoneCatalogUiState(PhoneCatalogStatus.LOADED, catalog),
+                ),
                 LocalPhoneStatusNow provides PhoneStatusNow { now },
                 LocalDensity provides Density(baseDensity.density, fontScale = 2.0f),
             ) {
@@ -317,7 +327,8 @@ class PhoneDeckNonSourceTileTest {
         }
         composeRule.waitForIdle()
 
-        // Review row has no try now button; tapping review opens the journal import ID.
+        composeRule.onNodeWithText(review.displayName).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("importItem-${review.id}-review").assertDoesNotExist()
         composeRule.onNodeWithTag("importItem-rev1-retry").assertDoesNotExist()
         composeRule.onNodeWithTag("importItem-rev1-review").performScrollTo().assertIsDisplayed().performClick()
         assertEquals("20261122_120000", reviewedId)
@@ -332,7 +343,13 @@ class PhoneDeckNonSourceTileTest {
             "this removes the copy on this device. the waiting copy in your journal stays there until you discard it or it expires.",
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("importRemove-confirm").performClick()
-        assertEquals("rev1", removedId)
+        assertEquals(listOf("rev1"), removals)
+        composeRule.onNodeWithTag("importItem-exp1-remove").performScrollTo().performClick()
+        composeRule.onNodeWithTag("importRemove-cancel").performClick()
+        assertEquals(listOf("rev1"), removals)
+        composeRule.onNodeWithTag("importItem-exp1-remove").performScrollTo().performClick()
+        composeRule.onNodeWithTag("importRemove-confirm").performClick()
+        assertEquals(listOf("rev1", "exp1"), removals)
 
         // Recent receipt with import_id is clickable; receipt without import_id renders calmly non-clickable.
         composeRule.onNodeWithTag("importRecent-rcpt1").performScrollTo().assertIsDisplayed().performClick()

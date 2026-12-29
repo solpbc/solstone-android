@@ -34,6 +34,9 @@ internal fun PhonePairingSession.blocksIncomingLink() =
     this is PhonePairingSession.Attempting || (this is PhonePairingSession.Held && !disconnected)
 
 class PhonePairingViewModel : ViewModel() {
+    // Only a configuration rebuild keeps the pairing and its open page together.
+    internal var journalToRestore: JournalToRestore? = null
+
     internal val approval = if (keyedPairingEnabled) {
         PhoneApproval(viewModelScope)
     } else null

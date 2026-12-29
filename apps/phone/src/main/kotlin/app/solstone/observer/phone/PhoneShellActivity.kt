@@ -189,6 +189,7 @@ import app.solstone.platform.work.DialDiagnostics
 import app.solstone.platform.work.forgetPushAfterCleared
 import app.solstone.platform.work.journalPushControls
 import app.solstone.platform.work.pushPairingGeneration
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.PairingProvenance
 import app.solstone.platform.fgs.ObserverForegroundService
@@ -281,7 +282,6 @@ import app.solstone.observer.harness.PhoneFreshPairPlan
 import app.solstone.observer.harness.freshPairResultIsCurrent
 import app.solstone.observer.harness.phoneDeviceChoicePending
 import app.solstone.observer.harness.planPhoneFreshPair
-import app.solstone.observer.formfactor.phone.PhoneJournalNotificationRow
 import app.solstone.observer.formfactor.phone.PhoneMigrationDeviceList
 import org.unifiedpush.android.connector.UnifiedPush
 import java.util.concurrent.ExecutorService
@@ -402,7 +402,7 @@ class PhoneShellActivity : ComponentActivity() {
     private var noticeSupportedScope by mutableStateOf<String?>(null)
     private var noticeSupportProbeScope: String? = null
     private var noticeSupportProbeJob: kotlinx.coroutines.Job? = null
-    private var journalNotificationRow by mutableStateOf<PhoneJournalNotificationRow?>(null)
+    private var journalNotificationRow by mutableStateOf<JournalNotificationRow?>(null)
     private var journalTarget by mutableStateOf<JournalSheetTarget>(JournalSheetTarget.Normal())
     private var pendingSetupRequest by mutableStateOf(false)
     private var pendingTileId by mutableStateOf<String?>(null)
@@ -417,7 +417,7 @@ class PhoneShellActivity : ComponentActivity() {
     private var journalOpenSequence by mutableStateOf(0L)
     private var journalVisitedPath: String? = null
     /** Whose page [journalVisitedPath] is. */
-    private var journalVisitedOn: Any? = null
+    private var journalVisitedOn: PairingGeneration? = null
     /** Counts the times the owner went for the journal. Resting beside Home isn't one. */
     private var journalAsked by mutableStateOf(0L)
     /** Beside Home, and whether a page is open on top of it. Null on one side. */
@@ -591,6 +591,8 @@ class PhoneShellActivity : ComponentActivity() {
 
     /** The owner went for the journal: a tap, a link or a notice. */
     private fun showJournal() {
+        journalVisitedOn = keyedViewer?.pairing ?: (displayedSnapshot() as? PairingGraphSnapshot.Committed)?.pairing
+        journalVisitedPath = null
         journalOpenSequence++
         journalOpen = true
         journalAnswerDue = true
@@ -608,12 +610,14 @@ class PhoneShellActivity : ComponentActivity() {
      * for an unlock. A page kept from before stays as it was. A new one opens where the last was only
      * when no lock stands in front of it.
      */
-    private fun restJournal(pairing: Any?) {
+    private fun restJournal(pairing: PairingGeneration?) {
         if (journalOpen) return
         val place = journalVisitedPath?.takeIf {
             pairing != null && journalVisitedOn == pairing && dashboardLock.activeView == null && dashboardLock.placeIsOpen
         }
         keyedViewer = currentKeyedViewer()
+        journalVisitedOn = pairing
+        journalVisitedPath = place
         journalTarget = if (place != null) JournalSheetTarget.Path(place) else JournalSheetTarget.Normal()
         journalOpenSequence++
         journalOpen = true
@@ -657,7 +661,6 @@ class PhoneShellActivity : ComponentActivity() {
         if (currentViewer != null && !AgeSignalGate.closed()) {
             keyedViewer = currentViewer
             journalTarget = target
-            journalVisitedPath = null
             showJournal()
             return true
         }
@@ -671,7 +674,6 @@ class PhoneShellActivity : ComponentActivity() {
         if (!confirmed) return false
         if (isPairingRefused(committed)) return false
         journalTarget = target
-        journalVisitedPath = null
         showJournal()
         return true
     }
@@ -1606,7 +1608,6 @@ class PhoneShellActivity : ComponentActivity() {
         ) ?: return
         PhoneDiagLog.appendRaw("kind=journal_open")
         journalTarget = JournalSheetTarget.Path(path)
-        journalVisitedPath = null
         showJournal()
     }
 
@@ -1616,6 +1617,25 @@ class PhoneShellActivity : ComponentActivity() {
         // A held instance keeps the newest link for the instance that replaces it.
         if (ageHeld) return
         handleIntent(intent, cold = false)
+    }
+
+    private fun restoreJournal(saved: JournalToRestore) {
+        if (AgeSignalGate.closed()) return
+        val viewer = saved.viewer
+        if (viewer != null) {
+            if (viewer.pairing != saved.pairing ||
+                currentKeyedBrowserHost()?.pairingStillCurrent(viewer.pairing, viewer.sessionEpoch) != true
+            ) return
+        } else {
+            val committed = displayedSnapshot() as? PairingGraphSnapshot.Committed ?: return
+            if (committed.pairing != saved.pairing || isPairingRefused(committed) ||
+                !confirmedFor(JournalConfirmationPolicy.consults, stores.journalConfirmationStore, committed.home.clientCertFingerprint)
+            ) return
+        }
+        journalTarget = saved.destination(heldSocialJoinStore::read) ?: return
+        journalVisitedOn = saved.pairing
+        keyedViewer = viewer
+        journalOpen = true
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -1633,11 +1653,6 @@ class PhoneShellActivity : ComponentActivity() {
             pendingAction = pendingPhotoLocationAction,
         )
         outState.putBoolean(STATE_TILE_BESIDE, dashboardLock.tileBeside)
-        // Turning, unfolding or resizing the screen keeps this activity (the manifest's
-        // configChanges), and so does a change of appearance, so an open journal and its
-        // dashboard-lock unlock stay as they were. A language change still rebuilds it, and the
-        // journal stays open on the page it was showing. Only then: a journal reopening by itself after the process was gone is
-        // not something the owner asked for.
         if (isChangingConfigurations) {
             outState.putString(STATE_PENDING_JOURNAL_LINK, pendingJournalLinkPath)
             outState.putBoolean(STATE_PENDING_SETUP, pendingSetupRequest)
@@ -1646,32 +1661,6 @@ class PhoneShellActivity : ComponentActivity() {
             outState.putBoolean(STATE_PENDING_JOURNAL_ROOT_OPEN, pendingJournalRootOpen)
             outState.putBoolean(STATE_INVALID_JOURNAL_LINK, invalidJournalLink)
             outState.putBoolean(STATE_INVITE_SAVE_FAILED, inviteSaveFailed)
-            if (journalOpen) {
-                outState.putBoolean(STATE_JOURNAL_OPEN, true)
-                when (val current = journalTarget) {
-                    is JournalSheetTarget.SocialJoin -> {
-                        outState.putString(STATE_JOURNAL_MODE, JOURNAL_MODE_SOCIAL_JOIN)
-                    }
-                    is JournalSheetTarget.Normal -> {
-                        if (current.heldSpaceRef != null && journalVisitedPath == null) {
-                            outState.putString(STATE_JOURNAL_MODE, JOURNAL_MODE_NORMAL_HELD)
-                        } else {
-                            outState.putString(STATE_JOURNAL_MODE, JOURNAL_MODE_NORMAL)
-                            outState.putString(STATE_JOURNAL_PATH, journalVisitedPath)
-                        }
-                    }
-                    is JournalSheetTarget.Path -> {
-                        outState.putString(STATE_JOURNAL_MODE, JOURNAL_MODE_PATH)
-                        outState.putString(STATE_JOURNAL_PATH, journalVisitedPath ?: current.path)
-                    }
-                    // Restores through the push-safe path rule: the record's query and fragment may drop
-                    // back to the day (accepted).
-                    is JournalSheetTarget.TileRecord -> {
-                        outState.putString(STATE_JOURNAL_MODE, JOURNAL_MODE_PATH)
-                        outState.putString(STATE_JOURNAL_PATH, journalVisitedPath ?: current.path)
-                    }
-                }
-            }
             writeNoticeUiState(
                 outState = outState,
                 changingConfigurations = true,
@@ -1755,29 +1744,9 @@ class PhoneShellActivity : ComponentActivity() {
             pendingJournalRootOpen = restored.getBoolean(STATE_PENDING_JOURNAL_ROOT_OPEN)
             invalidJournalLink = restored.getBoolean(STATE_INVALID_JOURNAL_LINK)
             inviteSaveFailed = restored.getBoolean(STATE_INVITE_SAVE_FAILED)
-            if (restored.getBoolean(STATE_JOURNAL_OPEN)) {
-                when (restored.getString(STATE_JOURNAL_MODE)) {
-                    JOURNAL_MODE_SOCIAL_JOIN -> {
-                        val held = heldSocialJoinStore.read()
-                        if (held != null) {
-                            journalTarget = JournalSheetTarget.SocialJoin(held)
-                            journalOpen = true
-                        }
-                    }
-                    JOURNAL_MODE_NORMAL_HELD -> {
-                        journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
-                        journalOpen = true
-                    }
-                    else -> {
-                        val savedPath = restored.getString(STATE_JOURNAL_PATH)
-                        journalTarget = if (savedPath != null) {
-                            JournalSheetTarget.Path(savedPath)
-                        } else {
-                            JournalSheetTarget.Normal()
-                        }
-                        journalOpen = true
-                    }
-                }
+            pairingViewModel.journalToRestore?.let { saved ->
+                pairingViewModel.journalToRestore = null
+                restoreJournal(saved)
             }
         }
 
@@ -2615,7 +2584,6 @@ class PhoneShellActivity : ComponentActivity() {
                         pendingJournalRootOpen = false
                         keyedViewer = activeKeyedViewer
                         journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
-                        journalVisitedPath = null
                         showJournal()
                         return@LaunchedEffect
                     }
@@ -2629,7 +2597,6 @@ class PhoneShellActivity : ComponentActivity() {
                     pendingJournalLinkPath = null
                     keyedViewer = activeKeyedViewer
                     journalTarget = JournalSheetTarget.Path(path)
-                    journalVisitedPath = null
                     showJournal()
                     return@LaunchedEffect
                 }
@@ -2639,7 +2606,6 @@ class PhoneShellActivity : ComponentActivity() {
                     if (spaceRef != null) {
                         keyedViewer = activeKeyedViewer
                         journalTarget = JournalSheetTarget.SocialJoin(spaceRef)
-                        journalVisitedPath = null
                         showJournal()
                     }
                 }
@@ -2761,7 +2727,6 @@ class PhoneShellActivity : ComponentActivity() {
                         noticeStateId = null
                         keyedViewer = resolvedKeyedViewer
                         journalTarget = JournalSheetTarget.Path(path)
-                        journalVisitedPath = null
                         showJournal()
                     }
                 } else {
@@ -2777,7 +2742,8 @@ class PhoneShellActivity : ComponentActivity() {
                 browserHost != null && browserHost.pairingStillCurrent(it.pairing, it.sessionEpoch)
             }
             val legacyViewer = keyedViewer == null && admittedInfo == null &&
-                pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused
+                pairingSnapshot is PairingGraphSnapshot.Committed && (!journalOpen || currentPairing == journalVisitedOn) &&
+                journalConfirmed && !journalRefused
             val connection = journalConnection(
                 keyedViewer,
                 isHere = {
@@ -2796,7 +2762,8 @@ class PhoneShellActivity : ComponentActivity() {
                 besideHome = journalResting != null,
             )
             androidx.compose.runtime.SideEffect {
-                if (journalCloses(journalOpen, journalCounts, connection, displayedSnapshot() is PairingGraphSnapshot.Committed)) {
+                val older = displayedSnapshot() as? PairingGraphSnapshot.Committed
+                if (journalCloses(journalOpen, journalCounts, connection, older != null && older.pairing == journalVisitedOn)) {
                     journalOpen = false
                     keyedViewer = null
                 }
@@ -3202,6 +3169,7 @@ class PhoneShellActivity : ComponentActivity() {
                                         ?: LiveJournalSheetSession(
                                             JournalBrowserSession(
                                                 publisher = stores.publisher,
+                                                pairing = { dashboardPairing.takeIf { pageJournal?.stillCurrent() == true } },
                                                 upstreamFactory = JournalBrowserUpstreamAdapter(stores.publisher, stores.handshakeGuard),
                                                 diag = { PhoneDiagLog.emit(it) },
                                                 originKeeper = stores.journalBrowserOrigins,
@@ -3371,14 +3339,12 @@ class PhoneShellActivity : ComponentActivity() {
                             if (liveViewer != null && !AgeSignalGate.closed()) {
                                 keyedViewer = liveViewer
                                 journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
-                                journalVisitedPath = null
                                 showJournal()
                             }
                         } else if (approval != null && (approval.waitingForMark || approval.approvalPending || confirmedKeyed != null)) {
                             approval.resume(stores)
                         } else if (pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused) {
                             journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
-                            journalVisitedPath = null
                             showJournal()
                         } else if (isAwaitingMarkConfirmation()) {
                             pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
@@ -4088,6 +4054,13 @@ class PhoneShellActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // Android can stop and save this activity before the owner changes language in Settings.
+        // Hand off the last page at the rebuild itself. Neither the page nor an unlock goes in the bundle.
+        if (isChangingConfigurations && ::pairingViewModel.isInitialized && journalOpen) {
+            pairingViewModel.journalToRestore = journalVisitedOn?.let {
+                JournalToRestore(it, keyedViewer, journalTarget, journalVisitedPath)
+            }
+        }
         if (::dashboardLock.isInitialized) dashboardLock.close()
         (application as? PhoneApplication)?.let { if (it.homeForTiles === this) it.homeForTiles = null }
         super.onDestroy()
@@ -4183,14 +4156,6 @@ class PhoneShellActivity : ComponentActivity() {
             appLabel = appLabel,
             stopped = stopped,
         )
-        val phoneRow: PhoneJournalNotificationRow? = when (coreRow) {
-            JournalNotificationRow.On -> PhoneJournalNotificationRow.On
-            JournalNotificationRow.NeedsDeliveryApp -> PhoneJournalNotificationRow.NeedsDeliveryApp
-            JournalNotificationRow.ChooseDeliveryApp -> PhoneJournalNotificationRow.ChooseDeliveryApp
-            JournalNotificationRow.InsecureAddress -> PhoneJournalNotificationRow.InsecureAddress
-            is JournalNotificationRow.DeliveryAppStopped -> PhoneJournalNotificationRow.DeliveryAppStopped(coreRow.appName)
-            null -> null
-        }
         val ownerOn = stores.journalPushOn
         // The delivery app is named only when the owner has a choice to make: two or more on this phone.
         val deliveredBy: String? = if (ownerOn && distributorPackages != null && distributorPackages.size >= 2) {
@@ -4214,7 +4179,7 @@ class PhoneShellActivity : ComponentActivity() {
         }
         mainHandler.post {
             if (!pushFactsStopped) {
-                journalNotificationRow = phoneRow
+                journalNotificationRow = coreRow
                 journalPushOn = ownerOn
                 journalDeliveredBy = deliveredBy
                 this@PhoneShellActivity.appNotificationsAllowed = notificationsAllowed
@@ -4586,9 +4551,6 @@ class PhoneShellActivity : ComponentActivity() {
         private const val EXTRA_RETURN_FROM_PAIRING = "app.solstone.return_from_pairing"
         private const val STATE_INITIAL_PAIRING_TASK = "initial_pairing_task"
         private const val STATE_AGE_HELD = "age_held"
-        private const val STATE_JOURNAL_OPEN = "journal_open"
-        private const val STATE_JOURNAL_MODE = "journal_mode"
-        private const val STATE_JOURNAL_PATH = "journal_path"
         private const val STATE_PENDING_SETUP = "pending_setup"
         private const val STATE_PENDING_TILE = "pending_tile"
         private const val STATE_PENDING_JOURNAL_LINK = "pending_journal_link"
@@ -4596,10 +4558,6 @@ class PhoneShellActivity : ComponentActivity() {
         private const val STATE_PENDING_JOURNAL_ROOT_OPEN = "pending_journal_root_open"
         private const val STATE_INVITE_SAVE_FAILED = "invite_save_failed"
         private const val STATE_INVALID_JOURNAL_LINK = "invalid_journal_link"
-        private const val JOURNAL_MODE_NORMAL = "normal"
-        private const val JOURNAL_MODE_NORMAL_HELD = "normal_held"
-        private const val JOURNAL_MODE_PATH = "path"
-        private const val JOURNAL_MODE_SOCIAL_JOIN = "social_join"
         /** The journal's import page, which the import tile's `more imports` opens. */
         const val JOURNAL_IMPORT_PATH = "/app/import/"
         internal var promptedConfirmationThisProcess = false

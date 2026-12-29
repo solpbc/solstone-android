@@ -534,16 +534,8 @@ fun PhoneImportPane(
                 expiredRows.forEach { row ->
                     if (printed > 0) PaneRowDivider()
                     printed++
-                    val triggerKey = "review:${row.id}"
-                    val requester = triggerFocusRequesters.getOrPut(triggerKey) { FocusRequester() }
-                    ImportReviewRow(
+                    ImportExpiredReviewRow(
                         row = row,
-                        journalOpenable = state.journalOpenable,
-                        focusRequester = requester,
-                        onReview = { importId ->
-                            lastJournalTrigger = triggerKey
-                            actions.onReviewInJournal(importId)
-                        },
                         onSendAgain = { actions.onSendAgain(row.id) },
                         onAskRemove = { confirmingRemove = row },
                     )
@@ -872,27 +864,11 @@ private fun ImportStagedReviewRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ImportReviewRow(
+private fun ImportExpiredReviewRow(
     row: PhoneImportRow,
-    journalOpenable: Boolean,
-    focusRequester: FocusRequester,
-    onReview: (String) -> Unit,
     onSendAgain: () -> Unit,
     onAskRemove: () -> Unit,
 ) {
-    val expired = row.kind == ImportRowKind.REVIEW_EXPIRED
-    val markerKind = if (expired) ImportMarkerKind.REVIEW_EXPIRED else ImportMarkerKind.READY_TO_REVIEW
-    val badgeText = if (expired) {
-        phoneText("android.import.review.expired.label")
-    } else {
-        phoneText("android.import.tile.ready.to.review")
-    }
-    val badgeColor = if (expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
-    val detailText = when {
-        expired -> phoneText("android.import.review.expired.detail")
-        row.reviewKind == "body_confirmation_required" -> phoneText("android.import.review.detail.hour")
-        else -> phoneText("android.import.review.detail.general")
-    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -909,17 +885,17 @@ private fun ImportReviewRow(
             overflow = TextOverflow.Ellipsis,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ImportStateMarker(kind = markerKind)
+            ImportStateMarker(kind = ImportMarkerKind.REVIEW_EXPIRED)
             Spacer(Modifier.width(8.dp))
             Text(
-                text = badgeText,
+                text = phoneText("android.import.review.expired.label"),
                 textAlign = TextAlign.Start,
                 style = MaterialTheme.typography.labelLarge,
-                color = badgeColor,
+                color = MaterialTheme.colorScheme.error,
             )
         }
         Text(
-            text = detailText,
+            text = phoneText("android.import.review.expired.detail"),
             style = MaterialTheme.typography.bodySmall,
             color = shellSecondaryInk,
         )
@@ -929,39 +905,19 @@ private fun ImportReviewRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (expired) {
-                Button(
-                    onClick = onSendAgain,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                    modifier = Modifier
-                        .testTag("importItem-${row.id}-sendAgain")
-                        .semantics {
-                            contentDescription = phoneText("android.import.send.again.review.a11y", "name" to row.name)
-                        },
-                ) {
-                    Text(phoneText("android.import.send.again.review"))
-                }
-            } else {
-                val importId = row.importId
-                Button(
-                    onClick = { if (importId != null) onReview(importId) },
-                    enabled = journalOpenable && importId != null,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                    modifier = Modifier
-                        .focusRequester(focusRequester)
-                        .testTag("importItem-${row.id}-review")
-                        .semantics {
-                            contentDescription = phoneText("android.import.review.in.journal.a11y", "name" to row.name)
-                        },
-                ) {
-                    Text(phoneText("android.import.review.in.journal"))
-                }
+            Button(
+                onClick = onSendAgain,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                modifier = Modifier
+                    .testTag("importItem-${row.id}-sendAgain")
+                    .semantics {
+                        contentDescription = phoneText("android.import.send.again.review.a11y", "name" to row.name)
+                    },
+            ) {
+                Text(phoneText("android.import.send.again.review"))
             }
             TextButton(
                 onClick = onAskRemove,

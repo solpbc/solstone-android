@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.webkit.WebView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -584,6 +585,119 @@ class KeyedJournalDropRuntimeTest {
         }
     }
 
+    @Test
+    fun changingLanguageKeepsTheKeyedPage() = changeLanguage()
+
+    @Test
+    fun changingLanguageWhileStoppedKeepsTheKeyedPage() = changeLanguage(stopped = true)
+
+    @Test
+    fun changingLanguageOfflineCanRetryTheSamePage() = changeLanguage(offline = true)
+
+    private fun changeLanguage(offline: Boolean = false, stopped: Boolean = false) {
+        assumeTrue(Build.VERSION.SDK_INT >= 33 && Build.HARDWARE == "ranchu")
+        val app = context.applicationContext as PhoneApplication
+        val manager = context.getSystemService(android.app.LocaleManager::class.java)
+        val before = manager.applicationLocales
+        val language = if (context.resources.configuration.locales[0].language == "fr") "de" else "fr"
+        fun assertPage() {
+            composeRule.waitUntil(15_000) {
+                val web = page() ?: return@waitUntil false
+                onMain { web.isShown && web.alpha > 0f && web.progress == 100 && web.url?.endsWith("/app/health") == true }
+            }
+            val web = checkNotNull(page())
+            awaitDrawn(web)
+            composeRule.onNodeWithTag("journalSheetClose").assertIsDisplayed()
+            assertFalse(onMain { checkNotNull(app.homeForTiles).dashboardLock.covered })
+            assertEquals("true", evaluate(web, "location.pathname === '/app/health' && document.body.innerText.includes('health report')"))
+        }
+        try {
+            onJournalPage { web ->
+                val original = checkNotNull(app.homeForTiles)
+                evaluate(web, "location.href = '/app/health'")
+                assertPage()
+                if (offline) {
+                    host.dropCurrent()
+                    composeRule.waitUntil(15_000) { host.collectedOffline }
+                }
+                val taskId = onMain { original.taskId }
+                if (stopped) {
+                    runShellText("input keyevent KEYCODE_HOME")
+                    waitUntil("the shell to stop") {
+                        onMain { original.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED }
+                    }
+                }
+                manager.applicationLocales = android.os.LocaleList.forLanguageTags(language)
+                if (stopped) {
+                    onMain {
+                        context.getSystemService(android.app.ActivityManager::class.java).appTasks
+                            .first { it.taskInfo.taskId == taskId }
+                            .moveToFront()
+                    }
+                }
+                composeRule.waitUntil(15_000) {
+                    onMain {
+                        app.homeForTiles?.let {
+                            it !== original && it.dashboardLock.resumed && it.resources.configuration.locales[0].language == language
+                        } == true
+                    }
+                }
+                if (offline) {
+                    composeRule.waitUntil(15_000) {
+                        composeRule.onAllNodesWithTag("journalSheetFailedRetry").fetchSemanticsNodes().isNotEmpty()
+                    }
+                    host.onReconnect = { host.connect("return") }
+                    composeRule.onNodeWithTag("journalSheetFailedRetry").performClick()
+                }
+                assertPage()
+                assertEquals("\"$language\"", evaluate(checkNotNull(page()), "document.documentElement.lang"))
+                composeRule.onNodeWithTag("journalSheetClose").performClick()
+                composeRule.waitUntil(10_000) { !onMain { checkNotNull(app.homeForTiles).isJournalOpenForTest() } }
+            }
+        } finally {
+            manager.applicationLocales = before
+            waitUntil("app language restored") { manager.applicationLocales == before }
+        }
+    }
+
+    @Test
+    fun aNewSessionCannotReopenThePreviousPage() = rebuildAfter { host.endSession() }
+
+    @Test
+    fun aRevokedPairingCannotReopenItsPage() = rebuildAfter { host.revoke() }
+
+    @Test
+    fun aReplacementCannotReceiveTheOldPage() = rebuildAfter { host.replacePairing() }
+
+    @Test
+    fun savedStateAloneCannotReopenAPage() = rebuildAfter { it.viewModelStore.clear() }
+
+    private fun rebuildAfter(change: (PhoneShellActivity) -> Unit) {
+        val app = context.applicationContext as PhoneApplication
+        onJournalPage { web ->
+            val original = checkNotNull(app.homeForTiles)
+            evaluate(web, "location.href = '/app/health'")
+            composeRule.waitUntil(15_000) { onMain { web.url?.endsWith("/app/health") == true && web.progress == 100 } }
+            awaitDrawn(web)
+            onMain {
+                original.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+                    override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                        loadedUrls.clear()
+                        change(original)
+                    }
+                })
+                original.recreate()
+            }
+            composeRule.waitUntil(15_000) {
+                onMain { app.homeForTiles?.let { it !== original && it.dashboardLock.resumed } == true }
+            }
+            composeRule.waitForIdle()
+            assertFalse(onMain { checkNotNull(app.homeForTiles).isJournalOpenForTest() })
+            assertTrue(loadedUrls.isEmpty())
+            assertNull(page())
+        }
+    }
+
     /** Opens the journal, with [serve] answering for `/attachment`, and runs [block] on its page. */
     private fun onJournalPage(serve: (BrowserResponseSink) -> Unit = {}, block: (WebView) -> Unit) {
         val session = host.connect("page") { path, sink ->
@@ -748,16 +862,32 @@ class KeyedJournalDropRuntimeTest {
         val isOffline: Boolean
             get() = currentUpstream == null && !removed
 
+        fun endSession() {
+            sessionEpoch++
+            publish()
+        }
+
+        fun revoke() {
+            removed = true
+            storedPairing = null
+            publish()
+        }
+
+        fun replacePairing() {
+            storedPairing = stored.copy(pairing = PairingGeneration("other", "sha256:other"))
+            publish()
+        }
+
         private fun buildSnapshot(): KeyedBrowserSnapshot {
             val active = currentUpstream
             val live = active != null && !removed && active.intact
             return KeyedBrowserSnapshot(
-                admittedInfo = if (live) stored else null,
+                admittedInfo = if (live) storedPairing else null,
                 removed = removed,
                 emptyOrUnavailable = !live && !removed,
                 sessionEpoch = sessionEpoch,
                 cleared = cleared,
-                liveViewer = if (live) KeyedViewer(pairing, sessionEpoch) else null,
+                liveViewer = if (live) storedPairing?.let { KeyedViewer(it.pairing, sessionEpoch) } else null,
             )
         }
 
@@ -813,7 +943,7 @@ class KeyedJournalDropRuntimeTest {
             if (sessionEpoch != startEpoch || removed) return false
             val active = currentUpstream
             return if (active != null) {
-                pairing == expected && active.guardIntact
+                storedPairing?.pairing == expected && active.guardIntact
             } else {
                 storedPairing?.pairing == expected
             }
@@ -885,6 +1015,14 @@ class KeyedJournalDropRuntimeTest {
             headers: Map<String, String>,
             body: ByteArray?,
         ): BrowserHttpResponse = when (path.substringBefore('?')) {
+            "/app/health" -> {
+                val language = headers.entries.firstOrNull { it.key.equals("X-Solstone-Locale", ignoreCase = true) }?.value
+                BrowserHttpResponse(
+                    status = 200,
+                    headers = listOf("Content-Type" to "text/html; charset=utf-8"),
+                    body = """<!DOCTYPE html><html lang="$language"><body>health report</body></html>""".encodeToByteArray(),
+                )
+            }
             "/probe" -> {
                 probeRequests.incrementAndGet()
                 BrowserHttpResponse(

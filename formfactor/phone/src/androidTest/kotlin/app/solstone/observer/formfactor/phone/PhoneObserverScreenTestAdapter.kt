@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.push.JournalNotificationRow
 import androidx.compose.material3.adaptive.Posture
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -37,7 +38,7 @@ internal fun PhoneObserverScreen(
     onDismissPairing: () -> Unit = {},
     journalFacts: PhoneJournalFacts = PhoneJournalFacts(),
     hapticsEnabled: Boolean = true,
-    journalNotificationRow: PhoneJournalNotificationRow? = null,
+    journalNotificationRow: JournalNotificationRow? = null,
     onChooseJournalDeliveryApp: () -> Unit = {},
     journalPushOn: Boolean = false,
     onJournalPushChange: (Boolean) -> Unit = {},

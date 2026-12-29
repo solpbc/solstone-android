@@ -19,6 +19,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- changing the app's language could close your journal. the page you were reading now stays open.
 - if your phone lost its connection to your journal, you sometimes had to close a tile and open it again. you can now try again with the tile still open.
 - the glow guide showed the wrong half to tap for the rear camera. when you start with the front camera and split the view, the guide now shows a tap on the bottom half.
 - in Thai, the words for "your journal" now appear in the right order before you pair your phone.

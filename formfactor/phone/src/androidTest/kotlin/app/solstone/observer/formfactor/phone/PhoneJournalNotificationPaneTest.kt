@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.push.JournalNotificationRow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -101,7 +102,7 @@ class PhoneJournalNotificationPaneTest {
         testSent: Boolean = false,
         testFailed: Boolean = false,
         journalPushOn: Boolean = false,
-        journalNotificationRow: PhoneJournalNotificationRow? = null,
+        journalNotificationRow: JournalNotificationRow? = null,
         journalDeliveredBy: String? = null,
         onOpenSettings: () -> Unit = {},
         onSendTest: () -> Unit = {},
@@ -251,7 +252,7 @@ class PhoneJournalNotificationPaneTest {
             door = PhoneNoticeDoor(historySupported = true),
             tablet = false,
             journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.On,
+            journalNotificationRow = JournalNotificationRow.On,
             testSent = true,
         )
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on.phone")).assertIsDisplayed()
@@ -264,7 +265,7 @@ class PhoneJournalNotificationPaneTest {
             door = PhoneNoticeDoor(historySupported = false),
             tablet = false,
             journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.On,
+            journalNotificationRow = JournalNotificationRow.On,
         )
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on.phone")).assertDoesNotExist()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
@@ -275,7 +276,7 @@ class PhoneJournalNotificationPaneTest {
         show(
             door = PhoneNoticeDoor(historySupported = true),
             journalPushOn = false,
-            journalNotificationRow = PhoneJournalNotificationRow.NeedsDeliveryApp,
+            journalNotificationRow = JournalNotificationRow.NeedsDeliveryApp,
             journalDeliveredBy = "ntfy",
         )
         composeTestRule.onNodeWithTag("notificationsJournalSwitch").assertIsOff()
@@ -305,7 +306,7 @@ class PhoneJournalNotificationPaneTest {
         var chose = 0
         show(
             journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.On,
+            journalNotificationRow = JournalNotificationRow.On,
             journalDeliveredBy = "ntfy",
             onChooseJournalDeliveryApp = { chose++ },
         )
@@ -321,7 +322,7 @@ class PhoneJournalNotificationPaneTest {
         show(
             tablet = true,
             journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.NeedsDeliveryApp,
+            journalNotificationRow = JournalNotificationRow.NeedsDeliveryApp,
             onGetNtfy = { url = it },
         )
         composeTestRule.onNodeWithTag("notificationsSendTest").assertDoesNotExist()
@@ -330,11 +331,38 @@ class PhoneJournalNotificationPaneTest {
     }
 
     @Test
+    fun choosingDeliveryOpensTheChooserInsteadOfOfferingATest() {
+        var chose = 0
+        show(
+            journalPushOn = true,
+            journalNotificationRow = JournalNotificationRow.ChooseDeliveryApp,
+            onChooseJournalDeliveryApp = { chose++ },
+        )
+        composeTestRule.onNodeWithTag("notificationsChooseApp").performClick()
+        assertEquals(1, chose)
+        composeTestRule.onNodeWithTag("notificationsSendTest").assertDoesNotExist()
+    }
+
+    @Test
+    fun insecureDeliveryDoesNotOfferATest() {
+        show(journalPushOn = true, journalNotificationRow = JournalNotificationRow.InsecureAddress)
+        composeTestRule.onNodeWithTag("notice-up-insecure").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notificationsSendTest").assertDoesNotExist()
+    }
+
+    @Test
+    fun stoppedDeliveryNamesTheAppInsteadOfOfferingATest() {
+        show(journalPushOn = true, journalNotificationRow = JournalNotificationRow.DeliveryAppStopped("Test Courier"))
+        composeTestRule.onNodeWithText("Test Courier", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notificationsSendTest").assertDoesNotExist()
+    }
+
+    @Test
     fun failureNoteWinsOverSentNoteAndSwitchReportsChange() {
         val changes = mutableListOf<Boolean>()
         show(
             journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.On,
+            journalNotificationRow = JournalNotificationRow.On,
             testSent = true,
             testFailed = true,
             onJournalPushChange = { changes += it },

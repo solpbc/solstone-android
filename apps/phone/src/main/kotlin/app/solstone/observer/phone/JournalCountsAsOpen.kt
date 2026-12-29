@@ -3,6 +3,29 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.pl.visitedInAppJournalPathFromUrl
+
+/** Kept in memory across a language change, never in saved state or with an unlock. */
+internal class JournalToRestore(
+    val pairing: PairingGeneration,
+    val viewer: KeyedViewer?,
+    private val target: JournalSheetTarget,
+    private val visited: String?,
+) {
+    fun destination(heldInvite: () -> String?): JournalSheetTarget? = when (target) {
+        is JournalSheetTarget.SocialJoin -> heldInvite()?.let { JournalSheetTarget.SocialJoin(it) }
+        is JournalSheetTarget.Normal -> when {
+            visited != null -> JournalSheetTarget.Path(visited)
+            target.heldSpaceRef != null -> JournalSheetTarget.Normal(heldInvite())
+            else -> JournalSheetTarget.Normal()
+        }
+        is JournalSheetTarget.Path -> JournalSheetTarget.Path(visited ?: target.path)
+        is JournalSheetTarget.TileRecord ->
+            (visited ?: visitedInAppJournalPathFromUrl(target.path))?.let { JournalSheetTarget.Path(it) }
+    }
+}
+
 /** The connection a journal was opened on, as it is now. */
 internal enum class JournalConnection {
     /** None: the older pairing doesn't have one of its own, and the newer one can be opened while offline. */
