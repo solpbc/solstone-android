@@ -639,13 +639,9 @@ android.journalmark.disconnecting.phone = ఈ పరికరాన్ని డ
 
 android.journalmark.does.match.journal = ఇది మీ జర్నల్‌తో సరిపోతుందా?
 
-android.journalmark.fallbackjournal = జర్నల్
-
 android.journalmark.fallbackmark = మార్క్
 
 android.journalmark.fallbackunavailable = అందుబాటులో లేదు
-
-android.journalmark.fallbackyour = మీ
 
 android.journalmark.journal.not.set.up.yet = మీ జర్నల్, ఇంకా సెటప్ కాలేదు
 
@@ -674,6 +670,8 @@ android.journalmark.that.doesn.t.match = ఇది సరిపోలలేద�
 android.journalmark.notpresented = మార్క్ · చూపలేదు
 
 android.journalmark.yes.my.journal = అవును, ఇది నా జర్నల్
+
+android.journalmark.yourjournal = మీ · జర్నల్
 
 android.licences.agpl30only = AGPL-3.0-only
 

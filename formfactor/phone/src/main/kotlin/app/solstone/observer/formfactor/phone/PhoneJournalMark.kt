@@ -459,8 +459,7 @@ fun JournalMarkCard(
     val mark = (presentation as? JournalMarkPresentation.Identified)?.mark
     val isUnavailable = presentation is JournalMarkPresentation.Unavailable
 
-    val word1 = mark?.words?.getOrNull(0) ?: if (isUnavailable) phoneText("android.journalmark.fallbackmark") else phoneText("android.journalmark.fallbackyour")
-    val word2 = mark?.words?.getOrNull(1) ?: if (isUnavailable) phoneText("android.journalmark.fallbackunavailable") else phoneText("android.journalmark.fallbackjournal")
+    val (word1, word2) = journalMarkDisplayWords(presentation)
 
     JournalMarkCardFrame(journalMarkSpokenForm(presentation), size, modifier) {
         JournalMarkChips(side = size.chipSide, mark = mark, unavailable = isUnavailable)
@@ -468,6 +467,21 @@ fun JournalMarkCard(
         JournalMarkCardWords(word1, word2, size)
     }
 }
+
+internal fun journalMarkDisplayWords(presentation: JournalMarkPresentation): Pair<String, String> =
+    when (presentation) {
+        is JournalMarkPresentation.Identified -> {
+            val words = presentation.mark.words
+            check(words.size >= 2) { "an identified journal mark displays two words" }
+            words[0] to words[1]
+        }
+        JournalMarkPresentation.Unavailable ->
+            phoneText("android.journalmark.fallbackmark") to phoneText("android.journalmark.fallbackunavailable")
+        JournalMarkPresentation.Generic, JournalMarkPresentation.Loading, JournalMarkPresentation.Unconfirmed -> {
+            val parts = journalMarkWordPair(phoneText("android.journalmark.yourjournal"))
+            parts.first() to parts.getOrElse(1) { "" }
+        }
+    }
 
 /** The two parts of one translated phrase, so each language puts them in its own order. */
 internal fun journalMarkWordPair(phrase: String): List<String> =

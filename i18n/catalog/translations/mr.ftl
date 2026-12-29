@@ -1332,13 +1332,9 @@ android.journalmark.disconnecting.phone = हे डिव्हाइस डि
 
 android.journalmark.does.match.journal = हे तुमच्या जर्नलशी जुळते का?
 
-android.journalmark.fallbackjournal = जर्नल
-
 android.journalmark.fallbackmark = खूण
 
 android.journalmark.fallbackunavailable = उपलब्ध नाही
-
-android.journalmark.fallbackyour = तुमचे
 
 android.journalmark.journal.not.set.up.yet = तुमचे जर्नल, अजून सेट अप केलेले नाही
 
@@ -1367,6 +1363,8 @@ android.journalmark.that.doesn.t.match = जुळत नाही
 android.journalmark.notpresented = न · दाखवलेली
 
 android.journalmark.yes.my.journal = होय, हे माझे जर्नल आहे
+
+android.journalmark.yourjournal = तुमचे · जर्नल
 
 android.legal.english.notice.support = गोपनीयता धोरण इंग्रजीमध्ये आहे. काही प्रश्न असल्यास, { $url } वर विचारा.
 

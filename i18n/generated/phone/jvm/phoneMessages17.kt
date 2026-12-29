@@ -2,7 +2,6 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
-    "android.source.source.needs.intake.restart" to PhoneMessage("m616e64726f69642e736f757263652e736f757263652e6e656564732e696e74616b652e72657374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this source needs intake to restart"))),
     "android.source.start.intake.again" to PhoneMessage("m616e64726f69642e736f757263652e73746172742e696e74616b652e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start intake again"))),
     "android.source.state.label" to PhoneMessage("m616e64726f69642e736f757263652e73746174652e6c6162656c", listOf(PhoneArgument("label", "string", ""), PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s: %2\$s"))),
     "android.source.statecopysubline" to PhoneMessage("m616e64726f69642e736f757263652e7374617465636f70797375626c696e65", listOf(PhoneArgument("statecopy", "string", ""), PhoneArgument("subline", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s. %2\$s"))),
@@ -62,4 +61,5 @@ internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
     "android.switches.unreadable.reset" to PhoneMessage("m616e64726f69642e73776974636865732e756e7265616461626c652e7265736574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start with switches off"))),
     "android.switches.unreadable.reset.title" to PhoneMessage("m616e64726f69642e73776974636865732e756e7265616461626c652e72657365742e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start with switches off?"))),
     "android.switches.unreadable.trying" to PhoneMessage("m616e64726f69642e73776974636865732e756e7265616461626c652e747279696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "trying…"))),
+    "android.technical.held.delete.body" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this deletes the copy on this device, so it won't reach your journal."))),
 )

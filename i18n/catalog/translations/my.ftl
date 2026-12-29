@@ -648,13 +648,9 @@ android.journalmark.disconnecting.phone = ဤစက်ကို ချိတ်�
 
 android.journalmark.does.match.journal = သင့်ဂျာနယ်နှင့် ကိုက်ညီပါသလား။
 
-android.journalmark.fallbackjournal = ဂျာနယ်
-
 android.journalmark.fallbackmark = အမှတ်အသား
 
 android.journalmark.fallbackunavailable = မရနိုင်ပါ
-
-android.journalmark.fallbackyour = သင့်
 
 android.journalmark.journal.not.set.up.yet = သင့်ဂျာနယ်၊ ကနဦး စီစဉ်မသတ်မှတ်ရသေးပါ
 
@@ -683,6 +679,8 @@ android.journalmark.that.doesn.t.match = မကိုက်ညီပါ။
 android.journalmark.notpresented = အထောက်အထား · မပြထားပါ
 
 android.journalmark.yes.my.journal = ဟုတ်ပါသည်၊ ဤသည်မှာ မိမိ၏ဂျာနယ် ဖြစ်သည်
+
+android.journalmark.yourjournal = သင့် · ဂျာနယ်
 
 android.licences.agpl30only = AGPL-3.0-only
 

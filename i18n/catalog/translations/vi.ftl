@@ -1278,13 +1278,9 @@ android.journalmark.disconnecting.phone = đang ngắt kết nối thiết bị 
 
 android.journalmark.does.match.journal = có khớp với nhật ký của bạn không?
 
-android.journalmark.fallbackjournal = của bạn
-
 android.journalmark.fallbackmark = dấu nhận biết
 
 android.journalmark.fallbackunavailable = không có sẵn
-
-android.journalmark.fallbackyour = nhật ký
 
 android.journalmark.journal.not.set.up.yet = nhật ký của bạn, chưa thiết lập
 
@@ -1313,6 +1309,8 @@ android.journalmark.scan.again = quét lại
 android.journalmark.that.doesn.t.match = không khớp
 
 android.journalmark.yes.my.journal = đúng, đây là nhật ký của tôi
+
+android.journalmark.yourjournal = nhật ký · của bạn
 
 android.legal.english.notice.support = chính sách quyền riêng tư hiển thị bằng tiếng Anh. nếu bạn có thắc mắc, hãy hỏi tại { $url }.
 

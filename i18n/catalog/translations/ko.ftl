@@ -1265,13 +1265,9 @@ android.journalmark.disconnecting.phone = 이 기기의 연결을 끊는 중…
 
 android.journalmark.does.match.journal = 내 저널의 표식과 일치합니까?
 
-android.journalmark.fallbackjournal = 저널
-
 android.journalmark.fallbackmark = 표식
 
 android.journalmark.fallbackunavailable = 없음
-
-android.journalmark.fallbackyour = 내
 
 android.journalmark.journal.not.set.up.yet = 내 저널, 아직 설정되지 않음
 
@@ -1300,6 +1296,8 @@ android.journalmark.that.doesn.t.match = 일치하지 않습니다
 android.journalmark.notpresented = 제시되지 · 않음
 
 android.journalmark.yes.my.journal = 예, 내 저널입니다
+
+android.journalmark.yourjournal = 내 · 저널
 
 android.legal.english.notice.support = 개인정보 처리방침은 영어로 되어 있습니다. 궁금한 점이 있으면 { $url }에서 문의하세요.
 

@@ -2,7 +2,6 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages18(): Map<String, PhoneMessage> = mapOf(
-    "android.technical.held.delete.body" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this deletes the copy on this device, so it won't reach your journal."))),
     "android.technical.held.delete" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e64656c657465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "delete"))),
     "android.technical.held.remove.failed" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't delete this copy right now."))),
     "android.technical.held.remove.title" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "delete from this device?"))),

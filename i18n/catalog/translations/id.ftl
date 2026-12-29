@@ -1258,13 +1258,9 @@ android.journalmark.disconnecting.phone = memutuskan koneksi perangkat ini…
 
 android.journalmark.does.match.journal = cocok dengan jurnal Anda?
 
-android.journalmark.fallbackjournal = Anda
-
 android.journalmark.fallbackmark = tanda
 
 android.journalmark.fallbackunavailable = tidak tersedia
-
-android.journalmark.fallbackyour = jurnal
 
 android.journalmark.journal.not.set.up.yet = jurnal Anda, belum disiapkan
 
@@ -1293,6 +1289,8 @@ android.journalmark.that.doesn.t.match = itu tidak cocok
 android.journalmark.notpresented = tidak · diberikan
 
 android.journalmark.yes.my.journal = ya, ini jurnal saya
+
+android.journalmark.yourjournal = jurnal · Anda
 
 android.legal.english.notice.support = kebijakan privasi tersedia dalam bahasa Inggris. jika Anda memiliki pertanyaan, tanyakan di { $url }.
 

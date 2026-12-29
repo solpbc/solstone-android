@@ -491,13 +491,9 @@ android.journalmark.disconnecting.phone = disconnessione di questo dispositivo i
 
 android.journalmark.does.match.journal = corrisponde al tuo diario?
 
-android.journalmark.fallbackjournal = diario
-
 android.journalmark.fallbackmark = marca
 
 android.journalmark.fallbackunavailable = non disponibile
-
-android.journalmark.fallbackyour = tuo
 
 android.journalmark.journal.not.set.up.yet = il tuo diario, non ancora configurato
 
@@ -526,6 +522,8 @@ android.journalmark.that.doesn.t.match = non corrisponde
 android.journalmark.notpresented = non · presentata
 
 android.journalmark.yes.my.journal = sì, questo è il mio diario
+
+android.journalmark.yourjournal = tuo · diario
 
 android.licences.agpl30only = AGPL-3.0-only
 

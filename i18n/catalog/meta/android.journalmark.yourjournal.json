@@ -1,0 +1,16 @@
+{
+  "description": "your · journal",
+  "context": "Generic placeholder on the journal mark card and pill. Translate “your journal” as one phrase in natural local order. Separate the two parts with one spaced middot ( · ). On narrow cards each part may appear on its own line. Each part can contain several words. This does not change the words of an actual journal mark.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "25b2673bdb53e00718ccd322fb3a70a06d5595d984eeda039aa8227c4bb47421",
+  "risk": "account",
+  "auto_merge": true
+}

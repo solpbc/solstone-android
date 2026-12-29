@@ -537,8 +537,13 @@ class PhoneJournalMarkTest {
     }
 
     @Test
-    fun notPresentedPhraseSplitsIntoTwoPartsInEveryPackagedLocale() {
-        val resourceName = "m" + "android.journalmark.notpresented".toByteArray(Charsets.UTF_8)
+    fun markPhrasesSplitIntoTwoPartsInEveryPackagedLocale() {
+        assertMarkPhrase("android.journalmark.notpresented")
+        assertMarkPhrase("android.journalmark.yourjournal")
+    }
+
+    private fun assertMarkPhrase(id: String) {
+        val resourceName = "m" + id.toByteArray(Charsets.UTF_8)
             .joinToString("") { "%02x".format(it) }
         var root = java.io.File(System.getProperty("user.dir") ?: ".").canonicalFile
         while (!java.io.File(root, "i18n/generated/android/android-phone").isDirectory) {
@@ -558,7 +563,7 @@ class PhoneJournalMarkTest {
             val parts = journalMarkWordPair(phrase)
             assertEquals(2, parts.size, "${dir.name}: $phrase")
             assertTrue(parts.all { it.isNotEmpty() }, "${dir.name}: $phrase")
-            if (dir.name == "values" || dir.name == "values-en-rUS") {
+            if (id == "android.journalmark.notpresented" && (dir.name == "values" || dir.name == "values-en-rUS")) {
                 assertEquals(listOf("not", "presented"), parts, dir.name)
             }
         }
