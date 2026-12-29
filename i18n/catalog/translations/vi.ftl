@@ -55,7 +55,7 @@ android.about.line.osversion.exact = { $space }· { $os } { $version }
 
 android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
 
-android.about.may.share.change.under.terms = bạn được chia sẻ và thay đổi theo các điều khoản của GNU Affero General Public License, phiên bản 3. toàn văn ở bên dưới.
+android.about.may.share.change.under.terms = bạn được phép chia sẻ và thay đổi phần mềm này theo các điều khoản của GNU Affero General Public License, phiên bản 3. toàn văn ở bên dưới.
 
 android.about.open.source = mã nguồn mở
 
@@ -83,7 +83,7 @@ android.addmore.fallback.import = nhập trong nhật ký của bạn
 
 android.addmore.fallback.sources = nguồn trong nhật ký của bạn
 
-android.addmore.import.from.phone = tệp, ảnh hoặc thư mục xuất
+android.addmore.import.from.phone = tệp, ảnh hoặc thư mục bản xuất
 
 android.addmore.import.from.phone.sub = chọn từ điện thoại này
 
@@ -91,7 +91,7 @@ android.addmore.import.from.tablet.sub = chọn từ máy tính bảng này
 
 android.addmore.loading = đang kiểm tra nhật ký của bạn…
 
-android.addmore.needsjournal = cần một nhật ký
+android.addmore.needsjournal = cần có nhật ký
 
 android.addmore.offline.note = hiện không kết nối được tới nhật ký của bạn. nguồn trên thiết bị này vẫn chạy, và bạn có thể mở nhật ký khi kết nối lại.
 
@@ -115,7 +115,7 @@ android.addmore.stale.note = đang hiện danh sách đã lưu lần cuối khi 
 
 android.addmore.unpaired.note = kết nối nhật ký để xem email, đồng bộ ứng dụng và bản nhập từ ứng dụng khác.
 
-android.addmore.unsupported.note = cập nhật nhật ký của bạn để xem đồng bộ và trình nhập tại đây. bạn vẫn có thể mở trong nhật ký của bạn.
+android.addmore.unsupported.note = cập nhật nhật ký của bạn để xem các nguồn đồng bộ và trình nhập tại đây. bạn vẫn có thể mở các mục đó trong nhật ký của bạn.
 
 android.addmore.used.on = đang dùng trên { $devices }
 
@@ -129,7 +129,7 @@ android.agesignal.under13 = solstone dành cho người từ 13 tuổi trở lê
 
 android.calendar.add.these.journal = thêm vào nhật ký của bạn
 
-android.calendar.all.only.history.phone.s = tất cả chỉ là lịch sử lịch đã lưu trên thiết bị này, không phải mọi thứ trong tài khoản.
+android.calendar.all.only.history.phone.s = "tất cả" chỉ gồm lịch sử mà lịch trên thiết bị này đã lưu, không phải mọi thứ trong tài khoản.
 
 android.calendar.all.phone = tất cả trên thiết bị này
 
@@ -139,7 +139,7 @@ android.calendar.allow.calendar.access.preview.events = cho phép truy cập l�
 
 android.calendar.bringing.state.importcompleted.state.importtotal =
     { $done ->
-       *[other] đang đưa vào { $done } trên tổng { $total }
+       *[other] đang đưa vào { $done } trên { $total }
     }
 
 android.calendar.calendar.brings.events.phone.can = lịch đưa vào các sự kiện mà thiết bị này đọc được, gồm ghi chú, địa điểm, người được mời, ngày lễ và sinh nhật. tất cả đi vào nhật ký của bạn.
@@ -158,7 +158,7 @@ android.calendar.journal.needs.update.before.these = nhật ký của bạn cầ
 
 android.calendar.last.check.checkedat = lần kiểm tra gần nhất { $checkedat }
 
-android.calendar.last.check.couldn.t.finish = lần kiểm tra gần nhất chưa hoàn tất. kiểm tra quyền truy cập lịch và dung lượng trống, rồi thử lại.
+android.calendar.last.check.couldn.t.finish = lần kiểm tra gần nhất không hoàn tất được. kiểm tra quyền truy cập lịch và dung lượng trống, rồi thử lại.
 
 android.calendar.last.n30.days = 30 ngày qua
 
@@ -178,7 +178,7 @@ android.calendar.pause.calendar = tạm dừng lịch
 
 android.calendar.phone.has.no.calendars.solstone = thiết bị này không có lịch nào mà ứng dụng solstone đọc được.
 
-android.calendar.preview.couldn.t.finish.check = bản xem trước chưa hoàn tất. kiểm tra quyền truy cập lịch và dung lượng trống, rồi thử lại.
+android.calendar.preview.couldn.t.finish.check = không hoàn tất được bản xem trước. kiểm tra quyền truy cập lịch và dung lượng trống, rồi thử lại.
 
 android.calendar.resume.calendar = tiếp tục lịch
 
@@ -196,7 +196,7 @@ android.dashboard.confirm = xác nhận đúng là bạn
 
 android.dashboard.credential = dùng khóa màn hình
 
-android.dashboard.locked = trang tổng quan của nhật ký đang bị khóa
+android.dashboard.locked = trang tổng quan của nhật ký đã khóa
 
 android.dashboard.paused = khóa trang tổng quan đang bật, nhưng thiết bị này chưa có khóa màn hình, nên ứng dụng không khóa được trang tổng quan. mã PIN của nhật ký vẫn khóa nếu bạn đã đặt. thiết lập khóa màn hình trong cài đặt, hoặc tắt khóa trang tổng quan tại đây.
 
@@ -235,7 +235,7 @@ android.deck.tile.offline = mở khi có kết nối
 
 android.deck.tile.origin.agent = do { $agent } tạo
 
-android.deck.tile.origin.file = thêm từ tệp
+android.deck.tile.origin.file = đã thêm từ tệp
 
 android.deck.tile.origin.record = từ @{ $handle }
 
@@ -263,7 +263,7 @@ android.folders.already.added = đã thêm { $folder } rồi.
 
 android.folders.android.bg.default = ứng dụng solstone tìm thay đổi khi bạn mở ứng dụng, nên thay đổi có thể mất một lúc mới đến nhật ký của bạn.
 
-android.folders.android.bg.proven = ứng dụng solstone tìm thay đổi khi bạn mở ứng dụng và thỉnh thoảng chạy trong nền, nên thay đổi có thể mất một lúc mới đến nhật ký của bạn. sau khi buộc dừng ứng dụng, mở lại để tiếp tục kiểm tra.
+android.folders.android.bg.proven = ứng dụng solstone tìm thay đổi khi bạn mở ứng dụng và thỉnh thoảng cả trong nền, nên thay đổi có thể mất một lúc mới đến nhật ký của bạn. sau khi buộc dừng ứng dụng, mở lại để tiếp tục kiểm tra.
 
 android.folders.android.cant.read.page = ứng dụng solstone không còn đọc được { $folder } nữa. thư mục có thể đã chuyển đi. chọn lại để tiếp tục nhận thay đổi.
 
@@ -406,13 +406,13 @@ android.folders.pausedcount =
 
 android.folders.photos.attention.access = hiện ứng dụng solstone không đọc được ảnh trong { $folder }. chọn lại thư mục để tiếp tục.
 
-android.folders.photos.attention.check = chưa kiểm tra xong ảnh trong { $folder }. nhấn "kiểm tra ngay" để thử lại.
+android.folders.photos.attention.check = không kiểm tra xong được ảnh trong { $folder }. nhấn "kiểm tra ngay" để thử lại.
 
 android.folders.photos.choose.in.journal = chọn ảnh đưa vào
 
-android.folders.photos.export.generic = đây trông giống bản xuất ảnh. mở nhật ký của bạn để xem chi tiết.
+android.folders.photos.export.generic = thư mục này trông giống bản xuất ảnh. mở nhật ký của bạn để xem chi tiết.
 
-android.folders.photos.export.takeout = đây trông giống bản xuất Google Takeout. mở nhật ký của bạn để xem chi tiết.
+android.folders.photos.export.takeout = thư mục này trông giống bản xuất Google Takeout. mở nhật ký của bạn để xem chi tiết.
 
 android.folders.photos.future.only.held.out.note = áp dụng cho ảnh mới thêm từ giờ trở đi. ảnh cũ hơn vẫn giữ nguyên trừ khi bạn quét để chọn ảnh nào đưa vào.
 
@@ -436,15 +436,15 @@ android.folders.photos.include.older.heading = lùi lại bao xa để tìm ản
 
 android.folders.photos.include.older.none = không có ảnh đã chọn trong khoảng này.
 
-android.folders.photos.interpretation = loại thư mục này
+android.folders.photos.interpretation = đây là loại thư mục nào
 
 android.folders.photos.interpretation.note = bộ sưu tập ảnh cá nhân cho phép nhật ký của bạn chọn từ các ảnh có ngày chụp trong thư mục này. thư mục hỗn hợp bỏ qua ảnh trừ khi ảnh có ngày chụp và nằm trong thư mục camera, hoặc có ngày chụp kèm đánh giá tích cực, chú thích hoặc từ khóa. trong nhật ký của bạn, bạn có thể xem lại ảnh đã bỏ qua và đưa vào những ảnh phù hợp. ảnh chụp màn hình không nằm trong mục chọn ảnh.
 
-android.folders.photos.keep.originals = giữ tệp ảnh đầy đủ kích thước
+android.folders.photos.keep.originals = giữ tệp ảnh kích thước đầy đủ
 
-android.folders.photos.keep.originals.desc = mặc định, bản xem trước nhỏ của ảnh đã chọn được đưa vào. bật mục này để giữ tệp đầy đủ kích thước mà android cung cấp (tối đa 64 MB ở các định dạng hỗ trợ) cho ảnh mới chọn từ giờ trở đi. android có thể gỡ thông tin vị trí, và ứng dụng solstone không xác minh được các tệp đó có khớp bản gốc hay không. ảnh đã có trong nhật ký của bạn vẫn giữ nguyên.
+android.folders.photos.keep.originals.desc = mặc định, bản xem trước nhỏ của ảnh đã chọn được đưa vào. bật mục này để giữ tệp kích thước đầy đủ mà android cung cấp (tối đa 64 MB ở các định dạng hỗ trợ) cho ảnh mới chọn từ giờ trở đi. android có thể gỡ thông tin vị trí, và ứng dụng solstone không xác minh được các tệp đó có khớp bản gốc hay không. ảnh đã có trong nhật ký của bạn vẫn giữ nguyên.
 
-android.folders.photos.keep.originals.desc.with.location = mặc định, bản xem trước nhỏ của ảnh đã chọn được đưa vào. bật mục này để giữ tệp gốc đầy đủ kích thước (tối đa 64 MB ở các định dạng hỗ trợ) cho ảnh mới chọn từ giờ trở đi. ảnh đã có trong nhật ký của bạn vẫn giữ nguyên.
+android.folders.photos.keep.originals.desc.with.location = mặc định, bản xem trước nhỏ của ảnh đã chọn được đưa vào. bật mục này để giữ tệp gốc kích thước đầy đủ (tối đa 64 MB ở các định dạng hỗ trợ) cho ảnh mới chọn từ giờ trở đi. ảnh đã có trong nhật ký của bạn vẫn giữ nguyên.
 
 android.folders.photos.locations.continue = tiếp tục
 
@@ -509,23 +509,23 @@ android.folders.photos.status.in.journal =
        *[other] { $count } ảnh trong nhật ký của bạn
     }
 
-android.folders.photos.status.none = chưa có ảnh đã chọn nào.
+android.folders.photos.status.none = chưa chọn ảnh nào.
 
 android.folders.photos.status.originals =
     { $count ->
-       *[other] { $count } tệp đầy đủ kích thước đã chọn
+       *[other] { $count } tệp kích thước đầy đủ đã chọn
     }
 
 android.folders.photos.status.paused = đã tạm dừng chọn ảnh. không có ảnh nào đang đi vào.
 
 android.folders.photos.status.pending.journal =
     { $count ->
-       *[other] { $count } đã nhận, đang chờ xử lý trong nhật ký của bạn
+       *[other] { $count } ảnh đã nhận, đang chờ xử lý trong nhật ký của bạn
     }
 
 android.folders.photos.status.receiving =
     { $selected ->
-       *[other] { $received } trên { $selected } ảnh đã chọn đã nhận
+       *[other] đã nhận { $received } trên { $selected } ảnh đã chọn
     }
 
 android.folders.photos.status.scan.paused = đã tạm dừng quét ảnh. giữ ứng dụng solstone mở để hoàn tất quét chi tiết.
@@ -601,7 +601,7 @@ android.folders.preview.meta.only =
 
 android.folders.preview.offline = ước tính từ nhật ký không có sẵn khi nhật ký đang ngoại tuyến. bạn vẫn có thể xác nhận và tệp sẽ chờ trên thiết bị này.
 
-android.folders.preview.scope = gồm cả thư mục con. tệp tải xuống chưa xong chờ đến khi xong; tệp ẩn được bỏ qua.
+android.folders.preview.scope = gồm cả thư mục con. tệp đang tải xuống dở sẽ chờ cho đến khi xong; tệp ẩn được bỏ qua.
 
 android.folders.preview.segments =
     { $count ->
@@ -619,7 +619,7 @@ android.folders.preview.work.label = phần việc ước tính trong nhật ký
 
 android.folders.remove = gỡ thư mục
 
-android.folders.remove.body = không còn gì từ thư mục này đi vào nhật ký của bạn nữa. những gì đã có trong nhật ký của bạn vẫn ở nguyên đó, và không có gì trong { $folder } thay đổi.
+android.folders.remove.body = sẽ không còn gì từ thư mục này đi vào nhật ký của bạn nữa. những gì đã có trong nhật ký của bạn vẫn ở nguyên đó, và không có gì trong { $folder } thay đổi.
 
 android.folders.remove.title = gỡ { $folder } khỏi ứng dụng solstone?
 
@@ -749,7 +749,7 @@ android.glow.guide.tile.camera.resize.title = đổi cỡ hoặc tắt
 
 android.glow.guide.tile.camera.switch.caption.dual = nhấn một khung để chia đôi · nhấn một nửa để chọn
 
-android.glow.guide.tile.camera.switch.caption.single = nhấn để chuyển trước hoặc sau
+android.glow.guide.tile.camera.switch.caption.single = nhấn để đổi camera trước hoặc sau
 
 android.glow.guide.tile.camera.switch.title = đổi camera
 
@@ -773,9 +773,9 @@ android.glow.mode.type.a11y = chuyển sang gõ
 
 android.glow.mode.voice.a11y = chuyển sang giọng nói
 
-android.glow.remove.body = thao tác này xóa glow khỏi thiết bị này, nên sẽ không đi tới nhật ký của bạn. không thể hoàn tác.
+android.glow.remove.body = thao tác này xóa glow khỏi thiết bị này, nên glow sẽ không đi tới nhật ký của bạn. không thể hoàn tác.
 
-android.glow.remove.body.many = thao tác này xóa các mục này khỏi thiết bị này, nên sẽ không đi tới nhật ký của bạn. không thể hoàn tác.
+android.glow.remove.body.many = thao tác này xóa các mục này khỏi thiết bị này, nên các mục đó sẽ không đi tới nhật ký của bạn. không thể hoàn tác.
 
 android.glow.remove.failed = không xác nhận được đã xóa hết mọi mục bạn chọn.
 
@@ -838,7 +838,7 @@ android.glow.state.both.denied = micrô và camera đang tắt · chỉ gõ phí
 
 android.glow.state.camera.busy = camera không có sẵn · ứng dụng khác đang dùng
 
-android.glow.state.camera.denied.sheet = quyền truy cập camera đang tắt với solstone. bật trong cài đặt để dùng camera trong glow.
+android.glow.state.camera.denied.sheet = quyền truy cập camera đang tắt đối với solstone. bật trong cài đặt để dùng camera trong glow.
 
 android.glow.state.camera.unavailable = camera không có sẵn
 
@@ -856,7 +856,7 @@ android.glow.state.mic.unavailable.alone = micrô không có sẵn · chỉ gõ 
 
 android.glow.state.mic.unavailable.mobile = micrô không có sẵn · chế độ gõ phím
 
-android.glow.state.not.ready = glow chưa sẵn sàng trên thiết bị này. cần thiết lập xong từ nhật ký của bạn.
+android.glow.state.not.ready = glow chưa sẵn sàng trên thiết bị này. glow vẫn cần hoàn tất thiết lập từ nhật ký của bạn.
 
 android.glow.state.not.ready.retry = thử lại
 
@@ -887,9 +887,9 @@ android.import.cancel.row.name = hủy { $name }
 
 android.import.checking.journal = đang kiểm tra nhật ký của bạn.
 
-android.import.copy.already.gone.so.only = bản sao đã không còn, nên thao tác này chỉ gỡ khỏi đây.
+android.import.copy.already.gone.so.only = bản sao đã không còn, nên thao tác này chỉ gỡ mục này khỏi đây.
 
-android.import.copy.device.missing = bản sao trên thiết bị này không có
+android.import.copy.device.missing = bản sao trên thiết bị này không còn
 
 android.import.couldn.t.be.read = không đọc được mục này
 
@@ -905,13 +905,13 @@ android.import.done = xong
 
 android.import.error.expired = bản nhập chưa xong này đã hết hạn sau khi chờ quá lâu. thử lại để bắt đầu lại.
 
-android.import.error.integrity = tệp đến không còn nguyên vẹn. thử gửi lại.
+android.import.error.integrity = tệp không đến nơi nguyên vẹn. thử gửi lại.
 
 android.import.error.journal.full = không đủ dung lượng nơi lưu nhật ký của bạn cho tệp { $total } này. giải phóng dung lượng ở đó rồi thử lại.
 
 android.import.error.unreadable = không còn đọc được tệp này trên thiết bị này. gỡ tệp rồi chọn lại.
 
-android.import.export.folder = nhập thư mục xuất
+android.import.export.folder = nhập thư mục bản xuất
 
 android.import.files = tệp
 
@@ -933,17 +933,17 @@ android.import.keeps.saving.if.close = vẫn tiếp tục lưu nếu bạn đón
 
 android.import.line.label.refusaltext.line.reason = { $label }: { $reason }
 
-android.import.moreimports = thêm mục nhập
+android.import.moreimports = thêm bản nhập
 
 android.import.moreimports.subline = hướng dẫn, tùy chọn và lịch sử nhập trong nhật ký của bạn
 
-android.import.note.incomplete = ghi chú này thiếu hoặc có tệp đính kèm không đọc được. gồm đầy đủ tệp đính kèm rồi thử lại.
+android.import.note.incomplete = ghi chú này có tệp đính kèm bị thiếu hoặc không đọc được. kèm đầy đủ tệp đính kèm rồi thử lại.
 
 android.import.note.update = ghi chú này được lưu trên thiết bị này. cập nhật nhật ký của bạn để nhập cùng tệp đính kèm.
 
 android.import.notgoingjournalright = chưa đi vào nhật ký của bạn lúc này. mỗi mục đều nêu lý do.
 
-android.import.nothing.changed.may.have.moved = chưa có gì thay đổi. mục này có thể đã chuyển bước tiếp; kiểm tra danh sách.
+android.import.nothing.changed.may.have.moved = chưa có gì thay đổi. mục này có thể đã chuyển sang bước khác; kiểm tra danh sách.
 
 android.import.nothing.yet = chưa có gì.
 
@@ -993,11 +993,11 @@ android.import.remove.row.name = gỡ { $name }?
 
 android.import.remove.row.name.n2 = gỡ { $name }
 
-android.import.removes.copy.device.journal.may = thao tác này gỡ bản sao trên thiết bị này. bản đang chờ trong nhật ký của bạn vẫn ở đó cho đến khi bạn bỏ hoặc hết hạn.
+android.import.removes.copy.device.journal.may = thao tác này gỡ bản sao trên thiết bị này. bản đang chờ trong nhật ký của bạn vẫn ở đó cho đến khi bạn bỏ bản đó hoặc bản đó hết hạn.
 
 android.import.removes.copy.device.so.won = thao tác này gỡ bản sao trên thiết bị này, nên tệp sẽ không đến nhật ký của bạn.
 
-android.import.rendition.unavailable = nhật ký của bạn không đọc được định dạng này. mở tài liệu trong ứng dụng gốc rồi xuất bản sao dưới dạng PDF hoặc tệp được hỗ trợ khác.
+android.import.rendition.unavailable = nhật ký của bạn không đọc được định dạng này. mở tài liệu trong ứng dụng gốc rồi xuất ra một bản sao dưới dạng PDF hoặc tệp được hỗ trợ khác.
 
 android.import.review.days =
     { $count ->
@@ -1041,7 +1041,7 @@ android.import.s.already.gone.from.device = mục này đã không còn trên th
 
 android.import.s.already.journal = mục này đã có trong nhật ký của bạn.
 
-android.import.s.larger.than.journal.takes = mục này lớn hơn giới hạn nhật ký của bạn nhận.
+android.import.s.larger.than.journal.takes = mục này lớn hơn giới hạn nhật ký của bạn nhận
 
 android.import.s.sending.now.so.nothing = mục này đang gửi, nên chưa có gì thay đổi.
 
@@ -1222,7 +1222,7 @@ android.journal.couldn.t.save.that.try = không lưu được. thử lại.
 
 android.journal.dismiss = bỏ qua
 
-android.journal.file.selection.isn.t.available = để thêm tệp ở đây, dùng ô nhập, hoặc chia sẻ tới nhật ký của bạn.
+android.journal.file.selection.isn.t.available = để thêm tệp ở đây, dùng ô "nhập", hoặc chia sẻ tệp đó tới nhật ký của bạn.
 
 android.journal.join.held.checking = đang kiểm tra…
 
@@ -1278,27 +1278,27 @@ android.journalmark.disconnecting.phone = đang ngắt kết nối thiết bị 
 
 android.journalmark.does.match.journal = có khớp với nhật ký của bạn không?
 
-android.journalmark.fallbackjournal = nhật ký
+android.journalmark.fallbackjournal = của bạn
 
 android.journalmark.fallbackmark = dấu nhận biết
 
 android.journalmark.fallbackunavailable = không có sẵn
 
-android.journalmark.fallbackyour = của bạn
+android.journalmark.fallbackyour = nhật ký
 
 android.journalmark.journal.not.set.up.yet = nhật ký của bạn, chưa thiết lập
 
 android.journalmark.journal.s.mark.unavailable.right = dấu nhận biết của nhật ký, hiện không có sẵn
 
-android.journalmark.journal.shows.same.mark.its = nhật ký của bạn hiển thị đúng dấu nhận biết này trong màn hình mạng. hai dấu cần khớp hoàn toàn.
+android.journalmark.journal.shows.same.mark.its = nhật ký của bạn hiển thị đúng dấu nhận biết này trong trang kết nối mạng. hai dấu cần khớp hoàn toàn.
 
-android.journalmark.noidentity = chưa hiển thị danh tính
+android.journalmark.noidentity = không hiển thị danh tính
 
 android.journalmark.notchanged = không thay đổi
 
 android.journalmark.notconfirmed = nhật ký của bạn, chưa xác nhận dấu nhận biết
 
-android.journalmark.notpresented = chưa · hiển thị
+android.journalmark.notpresented = không · hiển thị
 
 android.journalmark.notreadyet = nhật ký của bạn, chưa đọc dấu nhận biết
 
@@ -1314,7 +1314,7 @@ android.journalmark.that.doesn.t.match = không khớp
 
 android.journalmark.yes.my.journal = đúng, đây là nhật ký của tôi
 
-android.legal.english.notice.support = chính sách quyền riêng tư hiện có bằng tiếng Anh. nếu có câu hỏi, bạn có thể hỏi tại { $url }.
+android.legal.english.notice.support = chính sách quyền riêng tư hiển thị bằng tiếng Anh. nếu bạn có thắc mắc, hãy hỏi tại { $url }.
 
 android.licences.agpl30only = AGPL-3.0-only
 
@@ -1501,7 +1501,7 @@ android.obsidian.vaultsnamecan = không dùng được tên vault này. chọn v
 
 android.obsidian.waitingjournalupdate = đang chờ bản cập nhật nhật ký
 
-android.obsidian.warningvault = một vault tên "{ $warningvault }" đã vào nhật ký của bạn lần cuối từ { $warningdevice } vào { $date }. tiếp tục từ thiết bị này luôn?
+android.obsidian.warningvault = một vault tên "{ $warningvault }" đã vào nhật ký của bạn lần cuối từ { $warningdevice } vào { $date }. tiếp tục từ cả thiết bị này?
 
 android.ownerfacts.line = —
 
@@ -1517,7 +1517,7 @@ android.pairing.approval.again = ghép nối lại
 
 android.pairing.approval.checking = đang kiểm tra kết nối…
 
-android.pairing.approval.compare = so sánh cả hai hình, màu sắc và góc nghiêng của hình, cùng hai từ với dấu nhận biết trong màn hình mạng của nhật ký.
+android.pairing.approval.compare = so sánh cả hai hình, màu sắc và góc nghiêng của hình, cùng hai từ với dấu nhận biết trong trang kết nối mạng của nhật ký.
 
 android.pairing.approval.confirm = xác nhận dấu nhận biết
 
@@ -1553,7 +1553,7 @@ android.pairing.approval.mismatch = dấu nhận biết không khớp. lấy li�
 
 android.pairing.approval.no = không khớp
 
-android.pairing.approval.pending = tiến trình đang ở trên thiết bị này. thử lại để ghép nối xong.
+android.pairing.approval.pending = tiến độ của bạn đang ở trên thiết bị này. thử lại để ghép nối xong.
 
 android.pairing.approval.queue = mọi thứ đang chờ sẽ đi tới nhật ký bạn ghép nối tiếp theo.
 
@@ -1575,7 +1575,7 @@ android.pairing.approval.yes = đúng, đây là nhật ký của tôi
 
 android.pairing.camera.couldn.t.start.try = không khởi động được camera. thử lại, và nếu ứng dụng khác đang dùng camera thì đóng ứng dụng đó trước.
 
-android.pairing.camera.off.solstone.app.so = camera đang tắt với ứng dụng solstone, nên ứng dụng không quét được mã ghép nối. bật camera trong cài đặt android, hoặc mở liên kết ghép nối của nhật ký trên thiết bị này.
+android.pairing.camera.off.solstone.app.so = camera đang tắt đối với ứng dụng solstone, nên ứng dụng không quét được mã ghép nối. bật camera trong cài đặt android, hoặc mở liên kết ghép nối của nhật ký trên thiết bị này.
 
 android.pairing.connect = kết nối
 
@@ -1613,11 +1613,11 @@ android.pairing.phone.already.connected.working.journal = thiết bị này đã
 
 android.pairing.scan.code = quét mã
 
-android.pairing.scan.guidance = mở trang tổng quan của nhật ký trên máy tính đang chạy nhật ký hoặc trên thiết bị đã ghép nối. trong màn hình mạng, cuộn đến mục thiết bị rồi chọn "ghép nối thiết bị", sau đó quét mã hiện ra.
+android.pairing.scan.guidance = mở trang tổng quan của nhật ký trên máy tính đang chạy nhật ký hoặc trên thiết bị đã ghép nối. trong trang kết nối mạng, cuộn đến mục thiết bị rồi chọn "ghép nối thiết bị", sau đó quét mã hiện ra.
 
 android.pairing.solstone.app.using.camera.right = ứng dụng solstone đang dùng camera. thử lại, hoặc tắt nguồn camera để quét.
 
-android.pairing.something.answered.at.value.but = có thiết bị khác phản hồi tại { $endpointport } nhưng không chứng minh được đó là nhật ký của bạn. đảm bảo bạn đang ở trong mạng của nhật ký, trực tiếp hoặc qua VPN, rồi thử lại.
+android.pairing.something.answered.at.value.but = có nơi khác phản hồi tại { $endpointport } nhưng không chứng minh được đó là nhật ký của bạn. đảm bảo bạn đang ở trong mạng của nhật ký, trực tiếp hoặc qua VPN, rồi thử lại.
 
 android.pairing.that.pairing.link.isn.t = liên kết ghép nối đó không đọc được bằng ứng dụng solstone. hiện mã ghép nối mới trên nhật ký của bạn rồi thử lại.
 
@@ -1666,7 +1666,7 @@ android.phone.notice.history.failed = không mở được lịch sử thông b�
 
 android.phone.notice.history.item = không mở được thông báo đó.
 
-android.phone.notice.history.locked = nhật ký của bạn đang bị khóa. mở để mở khóa và đọc.
+android.phone.notice.history.locked = nhật ký của bạn đã khóa. mở để mở khóa và đọc.
 
 android.phone.notice.history.offline = hiện không kết nối được tới nhật ký của bạn.
 
@@ -1694,7 +1694,7 @@ android.phone.notice.local.toggle = cảnh báo từ nhật ký của bạn
 
 android.phone.notice.perm.cta = mở cài đặt android
 
-android.phone.notice.perm.denied = thông báo android đang tắt với solstone.
+android.phone.notice.perm.denied = thông báo android đang tắt đối với solstone.
 
 android.phone.notice.test.failed = không gửi được thông báo thử.
 
@@ -1858,7 +1858,7 @@ android.screenshots.settings.unread = hiện không đọc được cài đặt 
 
 android.screenshots.solstoneapplooksnew = ứng dụng solstone tìm ảnh chụp màn hình mới khi bạn mở ứng dụng, nên có thể mất một lúc mới đến nhật ký của bạn.
 
-android.screenshots.solstoneapplooksnew2 = ứng dụng solstone tìm ảnh chụp màn hình mới khi bạn mở ứng dụng và thỉnh thoảng chạy trong nền, nên có thể mất một lúc mới đến nhật ký của bạn.
+android.screenshots.solstoneapplooksnew2 = ứng dụng solstone tìm ảnh chụp màn hình mới khi bạn mở ứng dụng và thỉnh thoảng cả trong nền, nên có thể mất một lúc mới đến nhật ký của bạn.
 
 android.screenshots.solstoneappreadsonly = ứng dụng solstone chỉ đọc thư mục bạn chọn.
 
@@ -1923,7 +1923,7 @@ android.setup.local.demopair = ghép nối thiết bị
 
 android.setup.local.device = trên thiết bị này
 
-android.setup.local.devices = trong màn hình mạng, cuộn đến mục thiết bị rồi chọn "ghép nối thiết bị".
+android.setup.local.devices = trong trang kết nối mạng, cuộn đến mục thiết bị rồi chọn "ghép nối thiết bị".
 
 android.setup.local.have = tôi đã có nhật ký
 
@@ -2037,7 +2037,7 @@ android.shelf.nothing.yet.fills.as.app = chưa có gì. mục này sẽ đầy l
 
 android.shelf.notifications.from.journal.need.separate = thông báo từ nhật ký của bạn cần một ứng dụng riêng để đến điện thoại này, nhưng chưa có ứng dụng nào được cài. cài ntfy, mở một lần, rồi quay lại đây.
 
-android.shelf.off.until.turn.journal.encrypts = đang tắt cho đến khi bạn bật. nhật ký của bạn mã hóa từng thông báo cho khóa riêng của điện thoại này.
+android.shelf.off.until.turn.journal.encrypts = đang tắt cho đến khi bạn bật. nhật ký của bạn mã hóa từng thông báo theo khóa riêng của điện thoại này.
 
 android.shelf.open.notification.settings = mở cài đặt thông báo
 
@@ -2351,7 +2351,7 @@ android.status.n0.syncing =
        *[other] { $count } mục đang đồng bộ
     }
 
-android.status.nothing.waiting.goes.into.journal = chưa có mục nào đang chờ đi vào nhật ký của bạn cho đến khi bạn xác nhận.
+android.status.nothing.waiting.goes.into.journal = những gì đang chờ sẽ không đi vào nhật ký của bạn cho đến khi bạn xác nhận.
 
 android.status.nothing.waiting.sync = chưa có gì chờ đồng bộ
 
@@ -2386,7 +2386,7 @@ android.status.ready.to.review.lead =
 
 android.status.ready.to.review.pill =
     { $count ->
-       *[other] { $count } sẵn sàng để xem lại
+       *[other] { $count } bản nhập sẵn sàng để xem lại
     }
 
 android.status.switches.unreadable.pill = không đọc được công tắc
@@ -2407,7 +2407,7 @@ android.switches.unreadable.no.detail = không có chi tiết lỗi.
 
 android.switches.unreadable.reset = bắt đầu với công tắc tắt
 
-android.switches.unreadable.reset.body = thao tác này thay thế tệp công tắc đã lưu bị hỏng và bắt đầu các nguồn trên thiết bị này ở trạng thái tắt. những gì đã có trong nhật ký của bạn vẫn ở nguyên đó, và tệp trên thiết bị này không bị xóa. thay đổi thư mục chưa gửi sẽ bị xóa, và bạn có thể bật lại các nguồn sau.
+android.switches.unreadable.reset.body = thao tác này thay thế tệp công tắc đã lưu không đọc được và bắt đầu các nguồn trên thiết bị này ở trạng thái tắt. những gì đã có trong nhật ký của bạn vẫn ở nguyên đó, và tệp trên thiết bị này không bị xóa. thay đổi thư mục chưa gửi sẽ bị xóa, và bạn có thể bật lại các nguồn sau.
 
 android.switches.unreadable.reset.failed = hiện không bắt đầu được với công tắc tắt.
 
@@ -2417,7 +2417,7 @@ android.switches.unreadable.trying = đang thử…
 
 android.technical.held.delete = xóa
 
-android.technical.held.delete.body = thao tác này xóa bản sao trên thiết bị này, nên sẽ không đi tới nhật ký của bạn.
+android.technical.held.delete.body = thao tác này xóa bản sao trên thiết bị này, nên bản sao sẽ không đi tới nhật ký của bạn.
 
 android.technical.held.remove.failed = hiện không xóa được bản sao này.
 
@@ -2425,7 +2425,7 @@ android.technical.held.remove.title = xóa khỏi thiết bị này?
 
 android.technical.held.section.note = bản sao vẫn đang giữ trên thiết bị này. mục có nút xóa thì có thể xóa.
 
-android.technical.held.unproven.note = không còn cần gửi tới nhật ký của bạn nữa; không xác minh được việc xóa bản sao này.
+android.technical.held.unproven.note = không còn cần đi tới nhật ký của bạn nữa; không xác minh được bản sao này để xóa.
 
 android.technical.switches.label = công tắc đã lưu
 
@@ -2433,21 +2433,21 @@ android.tile.audio.label = âm thanh
 
 android.tile.glow.label = glow
 
-android.unknownjournal.body.direct = có thiết bị phản hồi thiết bị này tại { $address }, nhưng không phải nhật ký mà thiết bị này đã ghép nối. có thể là thiết bị khác đang dùng địa chỉ đó, hoặc nhật ký của bạn nếu danh tính đã được đặt lại. nếu dấu nhận biết dưới "{ $heading }" khớp với dấu nhận biết nhật ký của bạn đang hiện, hãy ghép nối lại thiết bị này.
+android.unknownjournal.body.direct = có nơi khác phản hồi thiết bị này tại { $address }, và đó không phải nhật ký mà thiết bị này đã ghép nối. có thể là thiết bị khác đang dùng địa chỉ đó, hoặc nhật ký của bạn nếu danh tính đã được đặt lại. nếu dấu nhận biết dưới "{ $heading }" khớp với dấu nhận biết nhật ký của bạn đang hiện, hãy ghép nối lại thiết bị này.
 
-android.unknownjournal.bodyrelay = có thiết bị phản hồi thiết bị này qua máy chủ chuyển tiếp, nhưng không phải nhật ký mà thiết bị này đã ghép nối. thông tin này ít chắc chắn hơn so với kết nối trực tiếp.
+android.unknownjournal.bodyrelay = có nơi khác phản hồi thiết bị này qua máy chủ chuyển tiếp, và đó không phải nhật ký mà thiết bị này đã ghép nối. thông tin này ít chắc chắn hơn so với kết nối trực tiếp.
 
 android.unknownjournal.claimednotverified = tự khai, chưa xác minh
 
 android.unknownjournal.seenat = thấy nhật ký không rõ tại { $it }
 
-android.unknownjournal.somethingansweredinsteadjournal = có thiết bị khác phản hồi thay vì nhật ký của bạn
+android.unknownjournal.somethingansweredinsteadjournal = một nơi khác đã phản hồi thay cho nhật ký của bạn
 
 android.unknownjournal.unknownjournalseenthrough = thấy nhật ký không rõ qua máy chủ chuyển tiếp
 
 android.unknownjournal.viewdetails = xem chi tiết
 
-android.unknownjournal.whatanswered = thiết bị đã phản hồi
+android.unknownjournal.whatanswered = nơi đã phản hồi
 
 android.wear.allow.microphone.access.in.settings.then.start.again = cho phép quyền truy cập micrô trong cài đặt, rồi bắt đầu lại.
 
@@ -2619,7 +2619,7 @@ android.wear.glow.note.going.to.bed = đi ngủ
 
 android.wear.glow.note.gone = đã cạn
 
-android.wear.glow.note.good = tốt …
+android.wear.glow.note.good = chuyện vui …
 
 android.wear.glow.note.good.news = tin vui
 
@@ -2629,7 +2629,7 @@ android.wear.glow.note.had.a.nap = ngủ trưa một giấc
 
 android.wear.glow.note.happy = vui
 
-android.wear.glow.note.hard = khó …
+android.wear.glow.note.hard = chuyện khó …
 
 android.wear.glow.note.headache = đau đầu
 
@@ -2917,7 +2917,7 @@ android.wear.glow.note.made.progress = có tiến triển
 
 android.wear.glow.note.mind = tâm trí
 
-android.wear.glow.note.moment = cần một chút
+android.wear.glow.note.moment = khoảnh khắc
 
 android.wear.glow.note.money = tiền bạc
 
@@ -3017,7 +3017,7 @@ android.wear.glow.note.someone.just.helped.me = ai đó vừa giúp tôi
 
 android.wear.glow.note.someone.just.hurt.me = ai đó vừa làm tôi tổn thương
 
-android.wear.glow.note.something.healthy = ăn nhẹ
+android.wear.glow.note.something.healthy = món nhẹ
 
 android.wear.glow.note.something.heavy = đồ nặng bụng
 
@@ -3247,7 +3247,7 @@ android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = cập nh�
 
 android.wear.watch.storage.is.full = bộ nhớ đồng hồ đã đầy
 
-android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = phần đã lưu vẫn ở đây cho đến khi điện thoại nhận. để điện thoại có solstone ở gần.
+android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = phần đã lưu vẫn ở đây cho đến khi điện thoại nhận. giữ điện thoại đã cài solstone ở gần.
 
 android.webtile.bar.back = quay lại
 
