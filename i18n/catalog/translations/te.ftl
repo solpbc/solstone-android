@@ -671,9 +671,7 @@ android.journalmark.scan.again = మళ్ళీ స్కాన్ చేయం
 
 android.journalmark.that.doesn.t.match = ఇది సరిపోలలేదు
 
-android.journalmark.wordnot = మార్క్
-
-android.journalmark.wordpresented = చూపలేదు
+android.journalmark.notpresented = మార్క్ · చూపలేదు
 
 android.journalmark.yes.my.journal = అవును, ఇది నా జర్నల్
 

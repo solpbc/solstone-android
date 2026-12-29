@@ -1313,9 +1313,7 @@ android.journalmark.scan.again = escanear de novo
 
 android.journalmark.that.doesn.t.match = não corresponde
 
-android.journalmark.wordnot = não
-
-android.journalmark.wordpresented = apresentada
+android.journalmark.notpresented = não · apresentada
 
 android.journalmark.yes.my.journal = sim, este é o meu diário
 

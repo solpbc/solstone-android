@@ -2,7 +2,6 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
-    "android.pairing.approval.compare" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6d70617265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "compare both pictures, their colors and angles, and both words with the mark in your journal's network view."))),
     "android.pairing.approval.confirm" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6669726d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm the mark"))),
     "android.pairing.approval.connected" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6e6563746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connected to your journal"))),
     "android.pairing.approval.details" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "full mark"))),
@@ -62,4 +61,5 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.phone.event.log.couldn.t.be" to PhoneMessage("m616e64726f69642e70686f6e652e6576656e742e6c6f672e636f756c646e2e742e6265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the event log couldn't be read."))),
     "android.phone.file" to PhoneMessage("m616e64726f69642e70686f6e652e66696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "file"))),
     "android.phone.from.journal" to PhoneMessage("m616e64726f69642e70686f6e652e66726f6d2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "from your journal"))),
+    "android.phone.google.play.services" to PhoneMessage("m616e64726f69642e70686f6e652e676f6f676c652e706c61792e7365727669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Google Play services"))),
 )

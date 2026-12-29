@@ -469,16 +469,21 @@ fun JournalMarkCard(
     }
 }
 
+/** The two parts of one translated phrase, so each language puts them in its own order. */
+internal fun journalMarkWordPair(phrase: String): List<String> =
+    phrase.split('\u00B7').map { it.trim() }
+
 /** The slot for a peer that presented no identity. Same geometry as every mark, in neutral ink. */
 @Composable
 internal fun JournalMarkNotPresentedCard(
     modifier: Modifier = Modifier,
     size: JournalMarkCardSize = JournalMarkCardSize.Full,
 ) {
+    val words = journalMarkWordPair(phoneText("android.journalmark.notpresented"))
     JournalMarkCardFrame(JournalMarkTokens.NOT_PRESENTED_ACCESSIBLE_NAME, size, modifier) {
         JournalMarkChips(side = size.chipSide, neutral = true)
         Spacer(Modifier.height(size.gap))
-        JournalMarkCardWords(phoneText("android.journalmark.wordnot"), phoneText("android.journalmark.wordpresented"), size)
+        JournalMarkCardWords(words.getOrElse(0) { "" }, words.getOrElse(1) { "" }, size)
     }
 }
 

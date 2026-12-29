@@ -1364,9 +1364,7 @@ android.journalmark.scan.again = पुन्हा स्कॅन करा
 
 android.journalmark.that.doesn.t.match = जुळत नाही
 
-android.journalmark.wordnot = न
-
-android.journalmark.wordpresented = दाखवलेली
+android.journalmark.notpresented = न · दाखवलेली
 
 android.journalmark.yes.my.journal = होय, हे माझे जर्नल आहे
 

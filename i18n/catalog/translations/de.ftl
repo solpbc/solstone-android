@@ -899,9 +899,7 @@ android.journalmark.scan.again = erneut scannen
 
 android.journalmark.that.doesn.t.match = das stimmt nicht überein
 
-android.journalmark.wordnot = nicht
-
-android.journalmark.wordpresented = vorgelegt
+android.journalmark.notpresented = nicht · vorgelegt
 
 android.journalmark.yes.my.journal = ja, das ist mein Journal
 

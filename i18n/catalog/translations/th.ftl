@@ -856,9 +856,7 @@ android.journalmark.scan.again = สแกนอีกครั้ง
 
 android.journalmark.that.doesn.t.match = ไม่ตรงกัน
 
-android.journalmark.wordnot = ไม่ได้
-
-android.journalmark.wordpresented = แสดง
+android.journalmark.notpresented = ไม่ได้ · แสดง
 
 android.journalmark.yes.my.journal = ใช่ นี่คือ journal ของฉัน
 

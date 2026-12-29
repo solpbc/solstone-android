@@ -535,4 +535,32 @@ class PhoneJournalMarkTest {
         // decision true, ticket present -> Ticket
         assertEquals(PairingPromptWait.Ticket(42L), pairingPromptWaitAfterRequest(requestsMark = true, ticket = 42L))
     }
+
+    @Test
+    fun notPresentedPhraseSplitsIntoTwoPartsInEveryPackagedLocale() {
+        val resourceName = "m" + "android.journalmark.notpresented".toByteArray(Charsets.UTF_8)
+            .joinToString("") { "%02x".format(it) }
+        var root = java.io.File(System.getProperty("user.dir") ?: ".").canonicalFile
+        while (!java.io.File(root, "i18n/generated/android/android-phone").isDirectory) {
+            root = root.parentFile ?: error("could not locate i18n/generated/android/android-phone")
+        }
+        val phoneRes = java.io.File(root, "i18n/generated/android/android-phone")
+        val dirs = phoneRes.listFiles { f -> f.isDirectory && f.name.startsWith("values") }
+            ?.sortedBy { it.name }
+            .orEmpty()
+        assertTrue(dirs.size > 1, "expected multiple packaged locale dirs under $phoneRes")
+        val pattern = Regex("""<string name="$resourceName">(.*?)</string>""")
+        for (dir in dirs) {
+            val xml = java.io.File(dir, "strings.xml").readText(Charsets.UTF_8)
+            val raw = pattern.find(xml)?.groupValues?.get(1)
+                ?: error("missing $resourceName in ${dir.name}/strings.xml")
+            val phrase = raw.removeSurrounding("\"")
+            val parts = journalMarkWordPair(phrase)
+            assertEquals(2, parts.size, "${dir.name}: $phrase")
+            assertTrue(parts.all { it.isNotEmpty() }, "${dir.name}: $phrase")
+            if (dir.name == "values" || dir.name == "values-en-rUS") {
+                assertEquals(listOf("not", "presented"), parts, dir.name)
+            }
+        }
+    }
 }

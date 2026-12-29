@@ -677,9 +677,7 @@ android.journalmark.scan.again = फिर स्कैन करें
 
 android.journalmark.that.doesn.t.match = यह मेल नहीं खाता
 
-android.journalmark.wordnot = नहीं
-
-android.journalmark.wordpresented = दिखाया गया
+android.journalmark.notpresented = दिखाया · नहीं गया
 
 android.journalmark.yes.my.journal = हाँ, यह मेरा जर्नल है
 

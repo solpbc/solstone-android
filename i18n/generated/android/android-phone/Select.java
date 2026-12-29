@@ -594,14 +594,13 @@ public final class Select {
             case "android.journalmark.noidentity": return "m616e64726f69642e6a6f75726e616c6d61726b2e6e6f6964656e74697479";
             case "android.journalmark.notchanged": return "m616e64726f69642e6a6f75726e616c6d61726b2e6e6f746368616e676564";
             case "android.journalmark.notconfirmed": return "m616e64726f69642e6a6f75726e616c6d61726b2e6e6f74636f6e6669726d6564";
+            case "android.journalmark.notpresented": return "m616e64726f69642e6a6f75726e616c6d61726b2e6e6f7470726573656e746564";
             case "android.journalmark.notreadyet": return "m616e64726f69642e6a6f75726e616c6d61726b2e6e6f7472656164796574";
             case "android.journalmark.pairingstaysnothingwaiting": return "m616e64726f69642e6a6f75726e616c6d61726b2e70616972696e6773746179736e6f7468696e6777616974696e67";
             case "android.journalmark.phone.connected.journal": return "m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e636f6e6e65637465642e6a6f75726e616c";
             case "android.journalmark.phone.no.longer.connected.that": return "m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e6e6f2e6c6f6e6765722e636f6e6e65637465642e74686174";
             case "android.journalmark.scan.again": return "m616e64726f69642e6a6f75726e616c6d61726b2e7363616e2e616761696e";
             case "android.journalmark.that.doesn.t.match": return "m616e64726f69642e6a6f75726e616c6d61726b2e746861742e646f65736e2e742e6d61746368";
-            case "android.journalmark.wordnot": return "m616e64726f69642e6a6f75726e616c6d61726b2e776f72646e6f74";
-            case "android.journalmark.wordpresented": return "m616e64726f69642e6a6f75726e616c6d61726b2e776f726470726573656e746564";
             case "android.journalmark.yes.my.journal": return "m616e64726f69642e6a6f75726e616c6d61726b2e7965732e6d792e6a6f75726e616c";
             case "android.legal.english.notice.support": return "m616e64726f69642e6c6567616c2e656e676c6973682e6e6f746963652e737570706f7274";
             case "android.legal.license.agpl.exact": return "m616e64726f69642e6c6567616c2e6c6963656e73652e6167706c2e6578616374";

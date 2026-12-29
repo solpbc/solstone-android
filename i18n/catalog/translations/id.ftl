@@ -1290,9 +1290,7 @@ android.journalmark.scan.again = pindai lagi
 
 android.journalmark.that.doesn.t.match = itu tidak cocok
 
-android.journalmark.wordnot = tidak
-
-android.journalmark.wordpresented = diberikan
+android.journalmark.notpresented = tidak · diberikan
 
 android.journalmark.yes.my.journal = ya, ini jurnal saya
 

@@ -676,9 +676,7 @@ android.journalmark.scan.again = 再次扫描
 
 android.journalmark.that.doesn.t.match = 不一致
 
-android.journalmark.wordnot = 未
-
-android.journalmark.wordpresented = 出示
+android.journalmark.notpresented = 未 · 出示
 
 android.journalmark.yes.my.journal = 是的，这是我的 journal
 

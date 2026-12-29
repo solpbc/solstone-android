@@ -680,9 +680,7 @@ android.journalmark.scan.again = ထပ်စကင်ဖတ်
 
 android.journalmark.that.doesn.t.match = မကိုက်ညီပါ။
 
-android.journalmark.wordnot = မ
-
-android.journalmark.wordpresented = ပြထား
+android.journalmark.notpresented = အထောက်အထား · မပြထားပါ
 
 android.journalmark.yes.my.journal = ဟုတ်ပါသည်၊ ဤသည်မှာ မိမိ၏ဂျာနယ် ဖြစ်သည်
 

@@ -1297,9 +1297,7 @@ android.journalmark.scan.again = 다시 스캔
 
 android.journalmark.that.doesn.t.match = 일치하지 않습니다
 
-android.journalmark.wordnot = 제시되지
-
-android.journalmark.wordpresented = 않음
+android.journalmark.notpresented = 제시되지 · 않음
 
 android.journalmark.yes.my.journal = 예, 내 저널입니다
 

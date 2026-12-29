@@ -1242,9 +1242,7 @@ android.journalmark.scan.again = もう一度読み取る
 
 android.journalmark.that.doesn.t.match = 一致しません
 
-android.journalmark.wordnot = 未
-
-android.journalmark.wordpresented = 提示
+android.journalmark.notpresented = 未 · 提示
 
 android.journalmark.yes.my.journal = はい、自分のジャーナルです
 
