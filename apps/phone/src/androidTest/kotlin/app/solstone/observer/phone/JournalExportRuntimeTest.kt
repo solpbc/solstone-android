@@ -144,7 +144,9 @@ class JournalExportRuntimeTest {
                 ),
             )
             val cut = if (attempt == 1 && interruptFirstAttemptAt != null) interruptFirstAttemptAt else payload.size
-            responseSink.onBodyChunk(payload, 0, cut)
+            val first = minOf(cut, 65)
+            responseSink.onBodyChunk(payload, 0, first)
+            if (first < cut) responseSink.onBodyChunk(payload, first, cut - first)
             if (cut < payload.size) {
                 throw java.io.IOException("simulated disconnect at $cut")
             } else {
@@ -402,6 +404,10 @@ class JournalExportRuntimeTest {
             null
         }
         try {
+            val prefixRead = AtomicInteger()
+            manager.addStatusListener {
+                if (it.phase == "transferring" && it.bytesWritten == 65L) prefixRead.incrementAndGet()
+            }
             val req = JournalExportStartRequest(
                 exportId = "exp_rt_writeonly",
                 downloadPath = "/app/export/api/ready/exp_rt_writeonly/download",
@@ -418,6 +424,7 @@ class JournalExportRuntimeTest {
             )
 
             val handed = waitForPhase(manager, "handed_off", timeoutMs = 30_000L)
+            assertTrue(prefixRead.get() > 0)
             assertFalse("write-only provider must never report verified=true", handed.verified)
             assertEquals(payload.size.toLong(), handed.bytesWritten)
             assertEquals("solstone-journal-writeonly.zip", handed.destinationDisplay)

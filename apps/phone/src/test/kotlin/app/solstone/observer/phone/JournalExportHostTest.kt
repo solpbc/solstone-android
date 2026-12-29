@@ -141,15 +141,20 @@ class JournalExportHostTest {
     }
 
     @Test
-    fun resumableSha256MatchesJvmMessageDigestAcrossSplitUpdates() {
+    fun readingTheWrittenPrefixLeavesTheDigestReadyForMoreBytes() {
         val sample = ByteArray(100_037) { ((it * 31) and 0xff).toByte() }
-        val expected = sha256Hex(sample)
-        val first = ResumableSha256()
-        first.update(sample, 0, 33_333)
-        val mid = first.snapshotMidstate()
-        val resumed = ResumableSha256(mid.h, mid.totalBytes, mid.pending)
-        resumed.update(sample, 33_333, sample.size - 33_333)
-        assertEquals(expected, resumed.digestHex())
+        val hash = JournalExportTransferManager.RunningHash()
+        hash.update(sample, 0, 33_333)
+        val prefix = WrittenPrefix(33_333L, sha256Hex(sample.copyOf(33_333)))
+        assertEquals(prefix, hash.written())
+        assertEquals(prefix, hash.written())
+        hash.update(sample, 33_333, sample.size - 33_333)
+        assertEquals(WrittenPrefix(sample.size.toLong(), sha256Hex(sample)), hash.written())
+
+        hash.reset()
+        assertEquals(WrittenPrefix.NONE, hash.written())
+        hash.update(sample, 7, 65)
+        assertEquals(WrittenPrefix(65L, sha256Hex(sample.copyOfRange(7, 72))), hash.written())
     }
 
     @Test

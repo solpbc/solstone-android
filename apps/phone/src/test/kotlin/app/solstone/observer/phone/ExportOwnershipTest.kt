@@ -181,6 +181,18 @@ class ExportOwnershipTest {
     }
 
     @Test
+    fun aWriteOnlyDocumentCannotBeHandedOffWithTheWrongBytes() {
+        val phone = Phone()
+        phone.doc.allowReadBack = false
+        bytes[0] = 'x'.code.toByte() // The request still expects the original bytes.
+        phone.start()
+        assertEquals(1, phone.doc.closeCalls)
+        assertEquals("error", phone.shown.phase)
+        assertFalse(phone.shown.verified)
+        phone.assertKept("xbcdefgh", "checksum_mismatch")
+    }
+
+    @Test
     fun aChangedPartialIsKeptWithoutAskingTheJournal() {
         for (restart in listOf(false, true)) {
             for (text in listOf("xyz", "edited!")) {

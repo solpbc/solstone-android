@@ -35,6 +35,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.math.BigDecimal
+import java.security.MessageDigest
+import java.security.NoSuchAlgorithmException
+import java.security.Security
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -291,7 +294,7 @@ internal class SafExportDestination(
  * - Runs completely independent of `JournalSheet` lifecycle.
  * - Streams directly into the owner's chosen SAF document (`ACTION_CREATE_DOCUMENT`) with zero app-sandbox double copy.
  * - Resumes interrupted transfers over `Range` + `If-Range` when the SAF descriptor supports `"rw"` seeking.
- * - Verifies SHA-256 on disk (or via resumable SHA-256 midstate on write-only providers) before declaring saved.
+ * - Verifies saved files on disk. A matching stream alone permits only an unverified handoff.
  * - Uses API 34+ UIDT [ExportDownloadJobService] on Android 14+ and an ordinary in-process background executor
  *   with persisted resume state on API 26–33 (zero `dataSync` foreground service anywhere).
  */
@@ -320,12 +323,12 @@ internal class JournalExportTransferManager(
         var userCancelled: Boolean = false,
         var activeUpstream: JournalBrowserUpstream? = null,
     ) {
-        val hash = RunningHash()
+        val hash by lazy(LazyThreadSafetyMode.NONE) { RunningHash() }
     }
 
     /** SHA-256 over the start of the document, as far as this app has written it. Attempt thread only. */
-    private class RunningHash {
-        private var sha = ResumableSha256()
+    internal class RunningHash {
+        private val sha = snapshotDigest()
         var bytes = 0L
             private set
 
@@ -335,11 +338,36 @@ internal class JournalExportTransferManager(
         }
 
         fun reset() {
-            sha = ResumableSha256()
+            sha.reset()
             bytes = 0L
         }
 
-        fun written() = WrittenPrefix(bytes, sha.digestHex())
+        // Finishing the live digest would reset it at every progress reading.
+        fun written() = WrittenPrefix(bytes, (sha.clone() as MessageDigest).hex())
+
+        private fun snapshotDigest(): MessageDigest {
+            val preferred = sha256()
+            if (preferred.canCopy()) return preferred
+
+            // Another installed provider may support copying a running digest.
+            for (provider in Security.getProviders()) {
+                if (provider == preferred.provider) continue
+                val digest = try {
+                    MessageDigest.getInstance(preferred.algorithm, provider)
+                } catch (_: NoSuchAlgorithmException) {
+                    continue
+                }
+                if (digest.canCopy()) return digest
+            }
+            throw CloneNotSupportedException()
+        }
+
+        private fun MessageDigest.canCopy() = try {
+            clone()
+            true
+        } catch (_: CloneNotSupportedException) {
+            false
+        }
     }
 
     private val lock = ReentrantLock()
@@ -665,6 +693,15 @@ internal class JournalExportTransferManager(
                 if (snapshot.phase != "transferring") return false
                 cur
             }
+            return runAttempt(transfer)
+        } finally {
+            loopRunning.set(false)
+            rescheduleIfTransferring()
+        }
+    }
+
+    private fun runAttempt(transfer: ActiveTransfer): Boolean {
+        try {
             if (drainClosed()) {
                 pauseCurrent(null, "paused", transfer)
                 return false
@@ -1251,9 +1288,9 @@ internal class JournalExportTransferManager(
             }
             scheduler.onEnded(handedOffSnap)
             return false
-        } finally {
-            loopRunning.set(false)
-            rescheduleIfTransferring()
+        } catch (_: CloneNotSupportedException) {
+            finishFailure(transfer, "save_failed", deleteDocument = false)
+            return false
         }
     }
 
