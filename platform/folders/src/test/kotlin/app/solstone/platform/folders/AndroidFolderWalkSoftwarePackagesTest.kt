@@ -278,4 +278,111 @@ class AndroidFolderWalkSoftwarePackagesTest {
         assertTrue(!partialOutcome.complete, "walk with unreachablePrefixes must set complete = false")
         assertTrue(partialOutcome.excludedPackages.isEmpty(), "Tier-2 hit overlapping blocked subdir must be dropped")
     }
+
+    @Test
+    fun walkDocumentTreePassesSiblingsOnlyForSiblingDependentDirsWithExactRustParity() {
+        val tree = InMemorySafTree()
+        // Populate parent root with 40 sibling files and 10 non-matching dirs
+        for (i in 0 until 40) {
+            tree.addFile("doc_$i.md", 16L)
+        }
+        // Add marker files that trigger sibling-dependent rules in Rust match_tier1
+        tree.addFile("Cargo.toml", 16L)
+        tree.addFile("Podfile", 16L)
+        tree.addFile("Cartfile", 16L)
+        tree.addFile("build.gradle.kts", 16L)
+        tree.addFile("go.mod", 16L)
+        tree.addFile("app.csproj", 16L)
+        tree.addFile("mix.exs", 16L)
+        tree.addFile("Game.uproject", 16L)
+        tree.addFile("packages.config", 16L)
+        tree.ensureDir("Assets")
+        tree.ensureDir("ProjectSettings")
+
+        // Non-matching normal directories beside all those siblings
+        val nonMatching = listOf("docs", "notes", "photos", "src", "DerivedData")
+        for (dir in nonMatching) {
+            tree.addFile("$dir/item.txt", 12L)
+        }
+
+        // All 12 sibling-dependent directories in mixed case
+        val siblingDependentMixed = listOf(
+            "Pods",
+            "Carthage",
+            "TARGET",
+            "Build",
+            "Vendor",
+            "OBJ",
+            "_Build",
+            "Deps",
+            "Library",
+            "Intermediate",
+            "DerivedDataCache",
+            "Packages",
+        )
+        for (dir in siblingDependentMixed) {
+            tree.addFile("$dir/inner.txt", 12L)
+        }
+
+        val observedSiblings = LinkedHashMap<String, Pair<List<String>, List<String>>>()
+        var totalMarshaledSiblingStrings = 0
+        val recordingClassifier = object : SoftwarePackageClassifier {
+            override fun classifyImmediateDir(
+                dirName: String,
+                childDirs: List<String>,
+                childFiles: List<String>,
+                siblingDirs: List<String>,
+                siblingFiles: List<String>,
+            ): ImmediateDirClass {
+                observedSiblings[dirName] = siblingDirs to siblingFiles
+                totalMarshaledSiblingStrings += siblingDirs.size + siblingFiles.size
+                return NativeSoftwarePackageClassifier.classifyImmediateDir(
+                    dirName, childDirs, childFiles, siblingDirs, siblingFiles,
+                )
+            }
+
+            override fun detectTreePackages(
+                filePaths: List<String>,
+                emptyDirs: List<String>,
+            ): List<PackageHit> = NativeSoftwarePackageClassifier.detectTreePackages(filePaths, emptyDirs)
+        }
+
+        val outcome = assertIs<WalkOutcome.Ok>(
+            walkDocumentTree(
+                treeUri = WALK_TREE_URI,
+                rootId = "root",
+                isLocalExternal = true,
+                includeSoftwarePackages = false,
+                classifier = recordingClassifier,
+                screenshotCache = FolderScreenshotCache(null),
+                shouldStop = { false },
+                checkCanceled = {},
+                listChildren = tree::childrenOf,
+                detectScreenshot = { _, _ -> false },
+                readScreenshotBytes = { _, _ -> null },
+                logError = { _, _ -> },
+                privateScreensOverride = null,
+            ),
+        )
+
+        // Non-matching dirs MUST receive 0 sibling strings
+        for (dir in nonMatching) {
+            val (sDirs, sFiles) = requireNotNull(observedSiblings[dir]) { "missing classify call for $dir" }
+            assertTrue(sDirs.isEmpty(), "$dir should receive 0 siblingDirs, got ${sDirs.size}")
+            assertTrue(sFiles.isEmpty(), "$dir should receive 0 siblingFiles, got ${sFiles.size}")
+        }
+
+        // All 12 sibling-dependent dirs MUST receive full parent sibling lists
+        for (dir in siblingDependentMixed) {
+            val (sDirs, sFiles) = requireNotNull(observedSiblings[dir]) { "missing classify call for $dir" }
+            assertTrue(sDirs.isNotEmpty(), "$dir must receive parent siblingDirs")
+            assertTrue(sFiles.size >= 49, "$dir must receive full parent siblingFiles, got ${sFiles.size}")
+        }
+
+        // Verify parity: Rust still detects all sibling-dependent packages (e.g. Pods, Carthage, Vendor, OBJ, _Build, Deps, Library, Intermediate, DerivedDataCache, Packages)
+        for (expectedExcluded in listOf("Pods", "Carthage", "OBJ", "_Build", "Deps", "Library", "Intermediate", "DerivedDataCache", "Packages")) {
+            assertTrue(expectedExcluded in outcome.excludedPackages, "$expectedExcluded must still be excluded: ${outcome.excludedPackages}")
+        }
+        assertTrue(totalMarshaledSiblingStrings > 0)
+    }
 }

@@ -8,6 +8,8 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.Locale
 import java.util.TreeSet
 
@@ -37,6 +39,12 @@ private enum class ListFault {
      * list, and this one is kept beside it.
      */
     UNUSABLE,
+}
+
+private enum class ScanOneOutcome {
+    UNCHANGED,
+    HEARTBEAT_ONLY,
+    STRUCTURAL,
 }
 
 sealed class BeginSetupResult {
@@ -288,6 +296,7 @@ class FolderEngine(
     private val photoSettleMs: Long = DEFAULT_PHOTO_SETTLE_MS,
     private val photoChangesChunkLimit: Int = DEFAULT_CHANGES_CHUNK_ITEMS,
 ) {
+    internal var onReplaceFileForTest: ((File, Boolean) -> Unit)? = null
     private val photosStateDir: File = File(ledgerFile.parentFile ?: File("."), "photos")
     private val folders: MutableList<FolderRecord> = ArrayList()
     private val pendingPhotoTurnOffs: MutableSet<String> = TreeSet()
@@ -413,9 +422,16 @@ class FolderEngine(
     private fun stopsBeforeTheEnd(): Boolean = calledAway().let { it.choice && it.stopping }
 
     private fun openList() {
+        val checked: Map<String, CheckedHeartbeat>
         val ledger = when (val read = FolderLedgerStore.read(ledgerFile)) {
-            LedgerRead.FirstRun -> LoadedLedger(ArrayList())
-            is LedgerRead.Loaded -> read.ledger
+            LedgerRead.FirstRun -> {
+                checked = emptyMap()
+                LoadedLedger(ArrayList())
+            }
+            is LedgerRead.Loaded -> {
+                checked = FolderLedgerStore.readChecked(ledgerFile)
+                read.ledger
+            }
             LedgerRead.Unreadable -> {
                 listFault = ListFault.UNREADABLE
                 return
@@ -426,8 +442,31 @@ class FolderEngine(
             }
         }
         listFault = null
-        ledger.folders.mapTo(folders) {
-            it.copy(name = boundedFolderName(it.name)).also { record ->
+        ledger.folders.mapTo(folders) { raw ->
+            val merged = if ((raw.mode == FolderMode.ON || raw.mode == FolderMode.PAUSED) && raw.lastCheckedMs != null) {
+                val hb = checked[raw.id]
+                if (hb != null) {
+                    val nextChecked = hb.lastCheckedMs?.let { maxOf(raw.lastCheckedMs, it) } ?: raw.lastCheckedMs
+                    val nextThrough = if (raw.inventory.through != null && hb.through != null) {
+                        maxOf(raw.inventory.through, hb.through)
+                    } else {
+                        raw.inventory.through
+                    }
+                    raw.copy(
+                        lastCheckedMs = nextChecked,
+                        inventory = if (nextThrough != raw.inventory.through) {
+                            raw.inventory.copy(through = nextThrough)
+                        } else {
+                            raw.inventory
+                        },
+                    )
+                } else {
+                    raw
+                }
+            } else {
+                raw
+            }
+            merged.copy(name = boundedFolderName(merged.name)).also { record ->
                 record.applyKindChoices(sharedPhotoPath = false)
                 dateAfterRemovals(record)
             }.withoutStaleContent()
@@ -461,7 +500,10 @@ class FolderEngine(
     private fun startNewList(): Boolean {
         val aside = generateSequence(1) { it + 1 }.map(::setAsideListFile).first { !it.exists() }
         val isMoved = runCatching { Files.move(ledgerFile.toPath(), aside.toPath()) }.isSuccess
-        if (isMoved) listFault = null
+        if (isMoved) {
+            FolderLedgerStore.deleteChecked(ledgerFile)
+            listFault = null
+        }
         return isMoved
     }
 
@@ -553,7 +595,7 @@ class FolderEngine(
     private fun savePhotoState(folderId: String): Boolean {
         val state = photoStates[folderId] ?: return false
         val file = photoStateFile(folderId) ?: return false
-        val isSaved = state.saveToFile(file)
+        val isSaved = state.saveToFile(file, onWrite = onReplaceFileForTest)
         if (isSaved) unsavedPhotos.remove(folderId) else unsavedPhotos.add(folderId)
         noteSaved()
         return isSaved
@@ -697,7 +739,11 @@ class FolderEngine(
     private val awaitingClassification = mutableSetOf<String>()
 
     fun updateSupported(list: SupportedList) {
-        if (supported == list && awaitingClassification.isEmpty()) return
+        applySupported(list)
+    }
+
+    private fun applySupported(list: SupportedList): Boolean {
+        if (supported == list && awaitingClassification.isEmpty()) return false
         val retryOnly = supported == list
         val previouslyBlocked = awaitingClassification.toSet()
         awaitingClassification.clear()
@@ -769,7 +815,7 @@ class FolderEngine(
                 changed = true
             }
         }
-        if (changed) save()
+        return if (changed) save() else false
     }
 
     fun folderRecords(): List<FolderRecord> = folders.toList()
@@ -781,7 +827,13 @@ class FolderEngine(
     /** Save the list. What couldn't be saved is tried again at every look. */
     fun save(): Boolean {
         if (listFault != null) return false
-        isListUnsaved = !FolderLedgerStore.save(ledgerFile, folders, pendingPhotoTurnOffs, unreadFolders)
+        isListUnsaved = !FolderLedgerStore.save(
+            ledgerFile,
+            folders,
+            pendingPhotoTurnOffs,
+            unreadFolders,
+            onWrite = onReplaceFileForTest,
+        )
         if (!isListUnsaved) deleteWhatWasLetGo()
         noteSaved()
         return !isListUnsaved
@@ -1569,6 +1621,7 @@ class FolderEngine(
             deferredSpanPaths.add(file.relPath)
             updated.files.remove(file.relPath)
         }
+        val queuedByPath = LinkedHashMap<String, PendingEvent>()
         try {
             for (file in filteredWalk.files) {
                 if (stopsBeforeTheEnd()) {
@@ -1643,27 +1696,26 @@ class FolderEngine(
                 val isBackfill = windowEndMs <= nowMs
                 val eventId = eventIdFor(updated.id, file.relPath, ActivityVerb.ADDED, evMs)
 
-                updated.pending.removeAll { it.relPath == file.relPath }
-                updated.pending.add(
-                    PendingEvent(
-                        id = eventId,
-                        relPath = file.relPath,
-                        documentId = file.documentId,
-                        verb = ActivityVerb.ADDED,
-                        alreadyThere = sight.alreadyThere,
-                        kind = kind,
-                        delivery = delivery,
-                        eventMs = evMs,
-                        observedMs = nowMs,
-                        offsetSeconds = evStamp.offsetSeconds,
-                        window = window,
-                        windowEndMs = windowEndMs,
-                        metadata = file.metadata,
-                        contentHash = contentHash,
-                        notePayload = noteText,
-                        isRevision = false,
-                        backfill = isBackfill,
-                    ),
+                // Re-insert so a duplicate relPath moves to the end, matching removeAll + add order.
+                queuedByPath.remove(file.relPath)
+                queuedByPath[file.relPath] = PendingEvent(
+                    id = eventId,
+                    relPath = file.relPath,
+                    documentId = file.documentId,
+                    verb = ActivityVerb.ADDED,
+                    alreadyThere = sight.alreadyThere,
+                    kind = kind,
+                    delivery = delivery,
+                    eventMs = evMs,
+                    observedMs = nowMs,
+                    offsetSeconds = evStamp.offsetSeconds,
+                    window = window,
+                    windowEndMs = windowEndMs,
+                    metadata = file.metadata,
+                    contentHash = contentHash,
+                    notePayload = noteText,
+                    isRevision = false,
+                    backfill = isBackfill,
                 )
                 updated.files[file.relPath] = TrackedFile(
                     relPath = file.relPath,
@@ -1680,6 +1732,10 @@ class FolderEngine(
             }
         } finally {
             fs.flushScreenshotCache()
+        }
+        if (queuedByPath.isNotEmpty()) {
+            updated.pending.removeAll { it.relPath in queuedByPath }
+            updated.pending.addAll(queuedByPath.values)
         }
         if (wasSettingUp) {
             val unread = filteredWalk.unreadTimes + filteredWalk.photoPlaceholders.associate { it.relPath to it.modifiedMs }
@@ -2028,6 +2084,7 @@ class FolderEngine(
         settleWhatIsOwed()
         val nowMs = clock.nowMs()
         var dirty = false
+        var heartbeatUpdated = false
         for (idx in folders.indices) {
             val f = folders[idx]
             if (onlyFolderId != null && f.id != onlyFolderId) continue
@@ -2037,11 +2094,19 @@ class FolderEngine(
             }
             if (f.mode != FolderMode.ON && f.mode != FolderMode.PAUSED) continue
             if (stopsForAChoice()) break
-            if (scanOne(idx, nowMs, manual)) dirty = true
+            when (scanOne(idx, nowMs, manual)) {
+                ScanOneOutcome.STRUCTURAL -> dirty = true
+                ScanOneOutcome.HEARTBEAT_ONLY -> heartbeatUpdated = true
+                ScanOneOutcome.UNCHANGED -> Unit
+            }
         }
         // Also covers a renamed pending item or a revision released during this walk.
-        if (awaitingClassification.isNotEmpty()) updateSupported(supported)
-        if (dirty) save()
+        val savedBySupported = if (awaitingClassification.isNotEmpty()) applySupported(supported) else false
+        if (dirty) {
+            save()
+        } else if (heartbeatUpdated && !savedBySupported && !isListUnsaved && listFault == null) {
+            FolderLedgerStore.saveChecked(ledgerFile, folders, onWrite = onReplaceFileForTest)
+        }
         return dirty
     }
 
@@ -2113,14 +2178,24 @@ class FolderEngine(
         return changed to removedBackfill
     }
 
-    private fun scanOne(idx: Int, nowMs: Long, manual: Boolean = false): Boolean {
+    private fun scanOne(idx: Int, nowMs: Long, manual: Boolean = false): ScanOneOutcome {
         readPhotosAgain(folders[idx].id, isChoice = false)
         val folder = folders[idx]
         val includeSoftware = folder.includesSoftwarePackages()
+        var changed = false
+        var heartbeatUpdated = false
         val walk = when (val result = fs.walk(folder.treeUri, ::stopsForAChoice, includeSoftware)) {
-            WalkOutcome.Stopped -> return false
+            WalkOutcome.Stopped -> return ScanOneOutcome.UNCHANGED
             is WalkOutcome.Ok -> {
                 softwarePackagesRechecking.remove(folder.id)
+                if (folder.attention != null ||
+                    folder.unreadableStreak != 0 ||
+                    folder.cantRead != result.unreadable ||
+                    folder.lastCheckedMs == null
+                ) {
+                    changed = true
+                }
+                if (folder.lastCheckedMs != nowMs) heartbeatUpdated = true
                 folders[idx] = folder.copy(
                     attention = null,
                     unreadableStreak = 0,
@@ -2132,39 +2207,66 @@ class FolderEngine(
             }
             WalkOutcome.PermissionLost -> {
                 softwarePackagesRechecking.remove(folder.id)
+                val structural = folder.attention != FolderAttention.PERMISSION_LOST ||
+                    folder.unreadableStreak != 0 ||
+                    folder.lastCheckedMs == null
+                val hb = folder.lastCheckedMs != nowMs
                 folders[idx] = folder.copy(
                     attention = FolderAttention.PERMISSION_LOST,
                     unreadableStreak = 0,
                     lastCheckedMs = nowMs,
                     lastWalkComplete = false,
                 )
-                return true
+                return when {
+                    structural -> ScanOneOutcome.STRUCTURAL
+                    hb -> ScanOneOutcome.HEARTBEAT_ONLY
+                    else -> ScanOneOutcome.UNCHANGED
+                }
             }
             WalkOutcome.Missing -> {
                 softwarePackagesRechecking.remove(folder.id)
+                val structural = folder.attention != FolderAttention.MISSING ||
+                    folder.unreadableStreak != 0 ||
+                    folder.lastCheckedMs == null
+                val hb = folder.lastCheckedMs != nowMs
                 folders[idx] = folder.copy(
                     attention = FolderAttention.MISSING,
                     unreadableStreak = 0,
                     lastCheckedMs = nowMs,
                     lastWalkComplete = false,
                 )
-                return true
+                return when {
+                    structural -> ScanOneOutcome.STRUCTURAL
+                    hb -> ScanOneOutcome.HEARTBEAT_ONLY
+                    else -> ScanOneOutcome.UNCHANGED
+                }
             }
             WalkOutcome.DetectorError -> {
                 softwarePackagesRechecking.remove(folder.id)
+                val nextStreak = maxOf(folder.unreadableStreak, BACKGROUND_UNREADABLE_THRESHOLD)
+                val structural = folder.attention != FolderAttention.UNREADABLE ||
+                    folder.unreadableStreak != nextStreak ||
+                    folder.lastCheckedMs == null
+                val hb = folder.lastCheckedMs != nowMs
                 folders[idx] = folder.copy(
                     attention = FolderAttention.UNREADABLE,
-                    unreadableStreak = maxOf(folder.unreadableStreak + 1, BACKGROUND_UNREADABLE_THRESHOLD),
+                    unreadableStreak = nextStreak,
                     lastCheckedMs = nowMs,
                     lastWalkComplete = false,
                 )
-                return true
+                return when {
+                    structural -> ScanOneOutcome.STRUCTURAL
+                    hb -> ScanOneOutcome.HEARTBEAT_ONLY
+                    else -> ScanOneOutcome.UNCHANGED
+                }
             }
             WalkOutcome.Unreadable -> {
                 val wasRechecking = softwarePackagesRechecking.remove(folder.id)
                 val immediateAttention = manual || wasRechecking
-                val nextStreak = if (immediateAttention) {
-                    maxOf(folder.unreadableStreak + 1, BACKGROUND_UNREADABLE_THRESHOLD)
+                val nextStreak = if (folder.unreadableStreak >= BACKGROUND_UNREADABLE_THRESHOLD) {
+                    folder.unreadableStreak
+                } else if (immediateAttention) {
+                    BACKGROUND_UNREADABLE_THRESHOLD
                 } else {
                     folder.unreadableStreak + 1
                 }
@@ -2173,13 +2275,21 @@ class FolderEngine(
                 } else {
                     folder.attention
                 }
+                val structural = folder.attention != nextAttention ||
+                    folder.unreadableStreak != nextStreak ||
+                    folder.lastCheckedMs == null
+                val hb = folder.lastCheckedMs != nowMs
                 folders[idx] = folder.copy(
                     attention = nextAttention,
                     unreadableStreak = nextStreak,
                     lastCheckedMs = nowMs,
                     lastWalkComplete = false,
                 )
-                return true
+                return when {
+                    structural -> ScanOneOutcome.STRUCTURAL
+                    hb -> ScanOneOutcome.HEARTBEAT_ONLY
+                    else -> ScanOneOutcome.UNCHANGED
+                }
             }
         }
 
@@ -2197,8 +2307,11 @@ class FolderEngine(
                     excludedPackages = mergedExcluded,
                     silentExcludedPackages = mergedSilent,
                 )
+                changed = true
             }
-            retiredBackfill = retireSoftwarePackages(folders[idx], effectiveRetire).second
+            val (retiredChanged, retiredCount) = retireSoftwarePackages(folders[idx], effectiveRetire)
+            if (retiredChanged) changed = true
+            retiredBackfill = retiredCount
             if (effectiveRetire.isNotEmpty()) {
                 var retiredPhotos = false
                 photoStates[folder.id]?.let { ps ->
@@ -2224,6 +2337,7 @@ class FolderEngine(
                     excludedPackages = emptyList(),
                     silentExcludedPackages = emptyList(),
                 )
+                changed = true
             }
         }
 
@@ -2231,9 +2345,8 @@ class FolderEngine(
         val spanPrefixes = if (includeSoftware) current.softwareSpanPrefixes else emptySet()
         val leavesPhotos = current.sharedPhotoPathActive() || current.holdsPhotos()
         photoSettlingDeadlinesMs.remove(current.id)
-        var changed = true // lastCheckedMs updated
-        followNewIds(current, filteredWalk.files)
-        dropLeftBehind(current)
+        if (followNewIds(current, filteredWalk.files)) changed = true
+        if (dropLeftBehind(current)) changed = true
         val seenPaths = HashSet<String>(filteredWalk.files.size)
         val newCandidates = ArrayList<WalkedFile>()
         val modifiedCandidates = ArrayList<WalkedFile>()
@@ -2252,9 +2365,11 @@ class FolderEngine(
             if (tracked != null && tracked.sizeBytes == UNREAD_SIZE) {
                 if (file.metadata.modifiedMs < tracked.modifiedMs) {
                     current.holdOutOlder(file.relPath, file.documentId, file.sizeBytes, file.modifiedMs)
+                    changed = true
                     continue
                 }
                 current.files.remove(file.relPath)
+                changed = true
                 tracked = null
             }
             val knownShot = tracked?.kind == FileKind.SCREENSHOT
@@ -2478,53 +2593,67 @@ class FolderEngine(
         }
 
         // Delete-before-send & removed events ONLY on complete listing.
-        if (walk.complete) {
+        if (walk.complete && disappearedPaths.isNotEmpty()) {
+            val nonRemovedByPath = HashMap<String, MutableList<PendingEvent>>()
+            val pendingCountByPath = HashMap<String, Int>()
+            for (ev in current.pending) {
+                pendingCountByPath[ev.relPath] = (pendingCountByPath[ev.relPath] ?: 0) + 1
+                if (ev.verb != ActivityVerb.REMOVED) {
+                    nonRemovedByPath.getOrPut(ev.relPath) { ArrayList(2) }.add(ev)
+                }
+            }
+            val droppedEvents = Collections.newSetFromMap(IdentityHashMap<PendingEvent, Boolean>())
+            val addedRemoved = ArrayList<PendingEvent>()
             for (oldRel in disappearedPaths) {
                 if (oldRel in matchedDisappeared) continue
                 val old = current.files[oldRel]?.takeIf { it.sizeBytes !in undecidedSizes } ?: continue
                 current.files.remove(oldRel)
+                changed = true
                 // Before a waiting rename has gone, the journal knows the file by its earlier name.
-                val dropped = current.pending.filter { it.relPath == oldRel && it.verb != ActivityVerb.REMOVED }
+                val dropped = nonRemovedByPath.remove(oldRel).orEmpty()
                 val rename = dropped.firstOrNull { it.previousPath != null }
                 val knownAs = rename?.previousPath ?: oldRel
                 // The journal may still hold its text as a note after it became a document.
                 val isNote = old.kind == FileKind.NOTE || old.lastNoteText != null
-                current.pending.removeAll(dropped)
+                if (dropped.isNotEmpty()) {
+                    droppedEvents.addAll(dropped)
+                    val nextCount = (pendingCountByPath[oldRel] ?: 0) - dropped.size
+                    if (nextCount <= 0) pendingCountByPath.remove(oldRel) else pendingCountByPath[oldRel] = nextCount
+                }
                 // Another file may have the name now. A note's removal still goes first, unless the
                 // new one was already sent ahead of it, as earlier versions could.
                 val hasOther = if (isNote) {
-                    current.files[knownAs]?.deliveredToJournal == true && current.pending.none { it.relPath == knownAs }
+                    current.files[knownAs]?.deliveredToJournal == true && (pendingCountByPath[knownAs] ?: 0) == 0
                 } else {
                     knownAs in seenPaths
                 }
-                if (!old.deliveredToJournal) {
-                    changed = true
-                } else if (!old.excludedBeforeSpan && !hasOther) {
+                if (old.deliveredToJournal && !old.excludedBeforeSpan && !hasOther) {
                     // A note's goes at the time it left that name, before anything new there.
                     val evStamp = clock.stampAt(rename?.eventMs?.takeIf { isNote } ?: nowMs)
-                    current.pending.add(
-                        PendingEvent(
-                            id = eventIdFor(current.id, knownAs, ActivityVerb.REMOVED, evStamp.epochMs),
-                            relPath = knownAs,
-                            documentId = null,
-                            verb = ActivityVerb.REMOVED,
-                            kind = old.kind,
-                            delivery = DeliveryMode.METADATA_ONLY,
-                            eventMs = evStamp.epochMs,
-                            observedMs = nowMs,
-                            offsetSeconds = evStamp.offsetSeconds,
-                            window = evStamp.window(),
-                            windowEndMs = evStamp.windowEndMs(),
-                            metadata = PlatformMetadata(
-                                sizeBytes = old.sizeBytes,
-                                modifiedMs = nowMs,
-                                extension = extensionLower(knownAs),
-                            ),
+                    val removedEv = PendingEvent(
+                        id = eventIdFor(current.id, knownAs, ActivityVerb.REMOVED, evStamp.epochMs),
+                        relPath = knownAs,
+                        documentId = null,
+                        verb = ActivityVerb.REMOVED,
+                        kind = old.kind,
+                        delivery = DeliveryMode.METADATA_ONLY,
+                        eventMs = evStamp.epochMs,
+                        observedMs = nowMs,
+                        offsetSeconds = evStamp.offsetSeconds,
+                        window = evStamp.window(),
+                        windowEndMs = evStamp.windowEndMs(),
+                        metadata = PlatformMetadata(
+                            sizeBytes = old.sizeBytes,
+                            modifiedMs = nowMs,
+                            extension = extensionLower(knownAs),
                         ),
                     )
-                    changed = true
+                    addedRemoved.add(removedEv)
+                    pendingCountByPath[knownAs] = (pendingCountByPath[knownAs] ?: 0) + 1
                 }
             }
+            if (droppedEvents.isNotEmpty()) current.pending.removeAll { it in droppedEvents }
+            if (addedRemoved.isNotEmpty()) current.pending.addAll(addedRemoved)
         }
 
         // The last change at each path a note has had, or another file left.
@@ -2666,17 +2795,24 @@ class FolderEngine(
                 val stranded = current.pending.filter {
                     delivery != DeliveryMode.CONTENT && it.hasLiveContentAt(file.relPath)
                 }
-                current.pending.removeAll(stranded)
+                if (stranded.isNotEmpty()) {
+                    current.pending.removeAll(stranded)
+                    changed = true
+                }
                 val needsProbe = supported.needsTranscriptProbe(file.metadata.extension, file.sizeBytes)
                 if (stranded.isNotEmpty() || (delivery != DeliveryMode.CONTENT && needsProbe)) {
-                    current.files[file.relPath]?.let {
+                    current.files[file.relPath]?.let { existingTracked ->
                         // The superseded hash no longer has a queued copy, so those bytes are still to
                         // go if the file gets them back, even with its old time. Keep lastSentHash
                         // so reverting to an acknowledged version still cancels a revision.
-                        current.files[file.relPath] = it.copy(
+                        val reset = existingTracked.copy(
                             contentHash = null, modifiedMs = 0L,
                             pendingRevisionSaveMs = null, pendingRevisionHash = null,
                         )
+                        if (reset != existingTracked) {
+                            current.files[file.relPath] = reset
+                            changed = true
+                        }
                     }
                 }
                 if (delivery == DeliveryMode.IGNORE) {
@@ -2694,7 +2830,10 @@ class FolderEngine(
                     excludedBeforeSpan = false,
                 )
                 if (newHash != null && newHash == oldTracked.contentHash) {
-                    current.files[file.relPath] = updatedTracked
+                    if (updatedTracked != oldTracked) {
+                        current.files[file.relPath] = updatedTracked
+                        changed = true
+                    }
                     continue
                 }
                 // Any wait is for an earlier version. A document starts its own again below.
@@ -2784,7 +2923,10 @@ class FolderEngine(
                         changed = true
                     }
                     else -> {
-                        current.files[file.relPath] = updatedTracked
+                        if (updatedTracked != oldTracked) {
+                            current.files[file.relPath] = updatedTracked
+                            changed = true
+                        }
                     }
                 }
             }
@@ -2839,20 +2981,45 @@ class FolderEngine(
             changed = true
         }
 
+        if (nextInventory.skipped != current.inventory.skipped ||
+            nextInventory.settling != current.inventory.settling ||
+            (current.inventory.through == null && nextInventory.through != null)
+        ) {
+            changed = true
+        }
+        if (nextInventory.through != current.inventory.through) {
+            heartbeatUpdated = true
+        }
+
         val adjustedBackfillTotal = (current.backfillTotal - retiredBackfill).coerceAtLeast(current.backfillDone) + queuedBackfill
+        if (adjustedBackfillTotal != current.backfillTotal) changed = true
         var latest = current.copy(
             inventory = nextInventory,
             softwareSpanPrefixes = nextSpanPrefixes,
             backfillTotal = adjustedBackfillTotal,
         )
-        if (extraUnreadable > 0L) latest = latest.copy(cantRead = latest.cantRead + extraUnreadable)
-        if (importItemDropped || !includeSoftware || retiredBackfill > 0L) latest = latest.endImportIfDone()
+        if (extraUnreadable > 0L) {
+            latest = latest.copy(cantRead = latest.cantRead + extraUnreadable)
+            changed = true
+        }
+        if (importItemDropped || !includeSoftware || retiredBackfill > 0L) {
+            val afterEnd = latest.endImportIfDone()
+            if (afterEnd != latest) {
+                latest = afterEnd
+                changed = true
+            }
+        }
         folders[idx] = latest
         // Until every file has been seen, a screenshot could be taken for a photo.
         if (latest.photoPathOptedIn == true && latest.kinds.photos && !isCutShort) {
             recordPhotoWalk(latest, filteredWalk, screenshotVerdicts, settlingPaths, nowMs)
         }
-        return releaseDueRevisions(latest, nowMs) || changed
+        if (releaseDueRevisions(latest, nowMs)) changed = true
+        return when {
+            changed -> ScanOneOutcome.STRUCTURAL
+            heartbeatUpdated -> ScanOneOutcome.HEARTBEAT_ONLY
+            else -> ScanOneOutcome.UNCHANGED
+        }
     }
 
     /**
@@ -2892,18 +3059,28 @@ class FolderEngine(
      * A file replaced by another app can have a new document id. Its waiting changes need that id to
      * be found, and later ones wait behind them.
      */
-    private fun followNewIds(folder: FolderRecord, walked: List<WalkedFile>) {
+    private fun followNewIds(folder: FolderRecord, walked: List<WalkedFile>): Boolean {
+        var mutated = false
         val ids = HashMap<String, String>()
         for (file in walked) {
             val tracked = folder.files[file.relPath] ?: continue
             val id = file.documentId ?: continue
             ids[file.relPath] = id
-            if (tracked.documentId != id) folder.files[file.relPath] = tracked.copy(documentId = id)
+            if (tracked.documentId != id) {
+                folder.files[file.relPath] = tracked.copy(documentId = id)
+                mutated = true
+            }
         }
         folder.pending.replaceAll { ev ->
             val id = ids[ev.relPath]
-            if (id == null || id == ev.documentId || ev.verb == ActivityVerb.REMOVED) ev else ev.copy(documentId = id)
+            if (id == null || id == ev.documentId || ev.verb == ActivityVerb.REMOVED) {
+                ev
+            } else {
+                mutated = true
+                ev.copy(documentId = id)
+            }
         }
+        return mutated
     }
 
     /**
@@ -2911,9 +3088,9 @@ class FolderEngine(
      * a rename would hold every later change there. Text among them may not have gone under the file's
      * new name, so this look reads that file again.
      */
-    private fun dropLeftBehind(folder: FolderRecord) {
+    private fun dropLeftBehind(folder: FolderRecord): Boolean {
         val left = folder.pending.filter { it.verb != ActivityVerb.REMOVED && it.relPath !in folder.files }
-        if (left.isEmpty()) return
+        if (left.isEmpty()) return false
         folder.pending.removeAll(left)
         val hashes = left.filter { it.delivery == DeliveryMode.CONTENT }.mapNotNull { it.contentHash }
         folder.files.replaceAll { _, file ->
@@ -2923,6 +3100,7 @@ class FolderEngine(
                 file
             }
         }
+        return true
     }
 
     /**
@@ -3541,26 +3719,35 @@ class FolderEngine(
             pendingPhotoWalks.remove(folderId)
             return null
         }
-        val ps = photoStates.getOrPut(folderId) {
-            newPhotoState().apply { pendingInitialRange = RangeSpec.none() }
+        var stateChanged = false
+        val ps = photoStates[folderId] ?: newPhotoState().apply {
+            pendingInitialRange = RangeSpec.none()
+        }.also {
+            photoStates[folderId] = it
+            stateChanged = true
         }
         val hasHistory = photoHistoryIncludesUncovered(folder, ps)
         if (ps.uncoveredSoftwarePrefixes.isNotEmpty() && !hasHistory) {
-            ps.holdOutUncoveredSoftwarePhotos(walk.photoWalked, walk.unreadPhotos, walk.blockedPrefixes)
+            if (ps.holdOutUncoveredSoftwarePhotos(walk.photoWalked, walk.unreadPhotos, walk.blockedPrefixes)) {
+                stateChanged = true
+            }
         }
         walk.existingCandidateIdsBefore.clear()
         walk.existingCandidateIdsBefore.addAll(ps.items.keys)
-        val probes = ps.planMetadataProbes(
+        val (probes, heldOutChanged) = ps.planMetadataProbesWithChange(
             allWalkedFiles = walk.allWalked,
             photoFiles = walk.photoWalked,
             allowRemote = walk.allowRemote,
             completeListing = walk.completeListing,
             mediaLocationAccessNow = isExternalStorageTreeUri(folder.treeUri) && mediaLocationAccessNow,
         )
+        if (heldOutChanged) stateChanged = true
         walk.plannedProbePaths.clear()
         probes.mapTo(walk.plannedProbePaths) { it.relPath }
         walk.completedProbePaths.clear()
-        savePhotoState(folderId)
+        if (stateChanged || folderId in unsavedPhotos) {
+            savePhotoState(folderId)
+        }
         return walk to probes
     }
 

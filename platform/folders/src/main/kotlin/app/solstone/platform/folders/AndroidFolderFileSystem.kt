@@ -694,7 +694,17 @@ internal fun walkDocumentTree(
             for (i in pendingSubdirs.lastIndex downTo 0) {
                 val (docId, relPath, name) = pendingSubdirs[i]
                 if (!seen.add(docId)) throw IncompleteFolderListing()
-                stack.addLast(WalkDirWork(docId, relPath, name, childDirs, childFiles))
+                val needsSiblings = !includeSoftwarePackages &&
+                    SoftwarePackages.needsSiblingsForImmediateDir(name)
+                stack.addLast(
+                    WalkDirWork(
+                        docId,
+                        relPath,
+                        name,
+                        if (needsSiblings) childDirs else emptyList(),
+                        if (needsSiblings) childFiles else emptyList(),
+                    ),
+                )
             }
         }
 

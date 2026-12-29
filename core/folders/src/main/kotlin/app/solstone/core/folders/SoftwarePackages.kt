@@ -172,22 +172,55 @@ object NativeSoftwarePackageClassifier : SoftwarePackageClassifier {
 }
 
 object SoftwarePackages {
+    internal val SIBLING_DEPENDENT_IMMEDIATE_DIRS: Set<String> = setOf(
+        "pods",
+        "carthage",
+        "target",
+        "build",
+        "vendor",
+        "obj",
+        "_build",
+        "deps",
+        "library",
+        "intermediate",
+        "deriveddatacache",
+        "packages",
+    )
+
+    private fun asciiFold(c: Char): Char =
+        if (c in 'A'..'Z') (c.code + 32).toChar() else c
+
+    private fun asciiEqualsLower(s: String, lowerTarget: String): Boolean {
+        if (s.length != lowerTarget.length) return false
+        for (i in s.indices) {
+            if (asciiFold(s[i]) != lowerTarget[i]) return false
+        }
+        return true
+    }
+
     fun asciiLower(s: String): String {
         val chars = CharArray(s.length)
         for (i in s.indices) {
-            val c = s[i]
-            chars[i] = if (c in 'A'..'Z') (c.code + 32).toChar() else c
+            chars[i] = asciiFold(s[i])
         }
         return String(chars)
     }
 
-    fun isSilentCacheDirName(name: String): Boolean = asciiLower(name) == "__pycache__"
+    fun isSilentCacheDirName(name: String): Boolean = asciiEqualsLower(name, "__pycache__")
+
+    fun needsSiblingsForImmediateDir(dirName: String): Boolean =
+        SIBLING_DEPENDENT_IMMEDIATE_DIRS.any { asciiEqualsLower(dirName, it) }
 
     fun pathInPrefix(rel: String, prefix: String): Boolean {
-        if (prefix.isEmpty()) return false
-        val r = asciiLower(rel)
-        val p = asciiLower(prefix)
-        return r == p || (r.length > p.length && r.startsWith(p) && r[p.length] == '/')
+        val pLen = prefix.length
+        if (pLen == 0) return false
+        val rLen = rel.length
+        if (rLen < pLen) return false
+        if (rLen > pLen && rel[pLen] != '/') return false
+        for (i in 0 until pLen) {
+            if (asciiFold(rel[i]) != asciiFold(prefix[i])) return false
+        }
+        return true
     }
 
     fun pathUnderPrefixes(rel: String, prefixes: Collection<String>): Boolean =

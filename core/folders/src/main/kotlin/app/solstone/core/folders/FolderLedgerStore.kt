@@ -36,7 +36,13 @@ sealed interface LedgerRead {
 }
 
 /** Replaces [file] in one step, so stopping part-way leaves the one before it. */
-internal fun replaceFile(file: File, text: () -> String): Boolean {
+internal fun replaceFile(
+    file: File,
+    fsync: Boolean = true,
+    onWrite: ((File, Boolean) -> Unit)? = null,
+    text: () -> String,
+): Boolean {
+    onWrite?.invoke(file, fsync)
     val parent = file.parentFile ?: file.absoluteFile.parentFile ?: return false
     var tmp: File? = null
     return runCatching {
@@ -48,7 +54,7 @@ internal fun replaceFile(file: File, text: () -> String): Boolean {
         FileOutputStream(tmpFile).use { out ->
             tmp = tmpFile
             out.write(bytes)
-            out.fd.sync()
+            if (fsync) out.fd.sync()
         }
         tmpFile.setReadable(false, false)
         tmpFile.setReadable(true, true)
@@ -76,12 +82,71 @@ internal fun replaceFile(file: File, text: () -> String): Boolean {
     }
 }
 
+internal data class CheckedHeartbeat(
+    val lastCheckedMs: Long?,
+    val through: Long?,
+)
+
 /**
  * Durable atomic JSON persistence for watched folders.
  * Contains ZERO journal identity (no instance ID, URL, or certificate fingerprint).
  */
 object FolderLedgerStore {
     private const val LEDGER_VERSION = 1
+    private const val CHECKED_VERSION = 1
+
+    internal fun checkedFile(ledgerFile: File): File = File(ledgerFile.path + ".checked.json")
+
+    internal fun saveChecked(
+        ledgerFile: File,
+        folders: List<FolderRecord>,
+        onWrite: ((File, Boolean) -> Unit)? = null,
+    ): Boolean {
+        val entries = LinkedHashMap<String, Any?>()
+        for (f in folders) {
+            if (f.mode != FolderMode.ON && f.mode != FolderMode.PAUSED) continue
+            if (f.lastCheckedMs == null && f.inventory.through == null) continue
+            val row = LinkedHashMap<String, Any?>()
+            f.lastCheckedMs?.let { row["last_checked_ms"] = it }
+            f.inventory.through?.let { row["through"] = it }
+            entries[f.id] = row
+        }
+        if (entries.isEmpty()) return true
+        val root = linkedMapOf<String, Any?>(
+            "v" to CHECKED_VERSION,
+            "folders" to entries,
+        )
+        return replaceFile(checkedFile(ledgerFile), fsync = false, onWrite = onWrite) { toJson(root) }
+    }
+
+    internal fun deleteChecked(ledgerFile: File) {
+        runCatching { Files.deleteIfExists(checkedFile(ledgerFile).toPath()) }
+    }
+
+    internal fun readChecked(ledgerFile: File): Map<String, CheckedHeartbeat> {
+        val bytes = try {
+            Files.readAllBytes(checkedFile(ledgerFile).toPath())
+        } catch (_: NoSuchFileException) {
+            return emptyMap()
+        } catch (_: IOException) {
+            return emptyMap()
+        }
+        val root = runCatching { parseJson(bytes.toString(Charsets.UTF_8)) as? Map<*, *> }.getOrNull()
+            ?: return emptyMap()
+        if ((root["v"] as? Number)?.toDouble() != CHECKED_VERSION.toDouble()) return emptyMap()
+        val rawFolders = root["folders"] as? Map<*, *> ?: return emptyMap()
+        val out = LinkedHashMap<String, CheckedHeartbeat>(rawFolders.size)
+        for ((k, v) in rawFolders) {
+            val id = k as? String ?: continue
+            val map = v as? Map<*, *> ?: continue
+            val lastChecked = (map["last_checked_ms"] as? Number)?.toLong()
+            val through = (map["through"] as? Number)?.toLong()
+            if (lastChecked != null || through != null) {
+                out[id] = CheckedHeartbeat(lastChecked, through)
+            }
+        }
+        return out
+    }
 
     // Cleanup needs proof of absence. Normal recovery can skip unreadable records.
     fun usesTree(file: File, treeUri: String): Boolean {
@@ -115,7 +180,14 @@ object FolderLedgerStore {
         folders: List<FolderRecord>,
         pendingPhotoTurnOffs: Set<String> = emptySet(),
         unreadFolders: List<Any?> = emptyList(),
-    ): Boolean = replaceFile(file) { serializeLedger(folders, pendingPhotoTurnOffs, unreadFolders) }
+        onWrite: ((File, Boolean) -> Unit)? = null,
+    ): Boolean {
+        val saved = replaceFile(file, fsync = true, onWrite = onWrite) {
+            serializeLedger(folders, pendingPhotoTurnOffs, unreadFolders)
+        }
+        if (saved) deleteChecked(file)
+        return saved
+    }
 
     internal fun serializeLedger(
         folders: List<FolderRecord>,

@@ -635,7 +635,8 @@ class PhotoFolderState(
         return toJson(root)
     }
 
-    fun saveToFile(file: File): Boolean = replaceFile(file) { toJsonText() }
+    fun saveToFile(file: File, onWrite: ((File, Boolean) -> Unit)? = null): Boolean =
+        replaceFile(file, fsync = true, onWrite = onWrite) { toJsonText() }
 
     private fun allocCandidateId(): String {
         val id = "fp-$nextSeq"
@@ -1009,8 +1010,23 @@ class PhotoFolderState(
         allowRemote: Boolean,
         completeListing: Boolean = true,
         mediaLocationAccessNow: Boolean = false,
-    ): List<PhotoMetadataProbeRequest> {
-        followHeldOut(allWalkedFiles, completeListing)
+    ): List<PhotoMetadataProbeRequest> =
+        planMetadataProbesWithChange(
+            allWalkedFiles = allWalkedFiles,
+            photoFiles = photoFiles,
+            allowRemote = allowRemote,
+            completeListing = completeListing,
+            mediaLocationAccessNow = mediaLocationAccessNow,
+        ).first
+
+    internal fun planMetadataProbesWithChange(
+        allWalkedFiles: List<WalkedPhotoFile>,
+        photoFiles: List<WalkedPhotoFile>,
+        allowRemote: Boolean,
+        completeListing: Boolean = true,
+        mediaLocationAccessNow: Boolean = false,
+    ): Pair<List<PhotoMetadataProbeRequest>, Boolean> {
+        val heldOutChanged = followHeldOut(allWalkedFiles, completeListing)
 
         val allPaths = allWalkedFiles.map { it.relPath }
         val sidecarMap = pairXmpSidecars(allPaths)
@@ -1083,7 +1099,7 @@ class PhotoFolderState(
                 ),
             )
         }
-        return probes
+        return probes to heldOutChanged
     }
 
     /**
