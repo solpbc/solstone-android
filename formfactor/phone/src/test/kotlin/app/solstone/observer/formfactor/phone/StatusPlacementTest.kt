@@ -6,6 +6,7 @@ package app.solstone.observer.formfactor.phone
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class StatusPlacementTest {
     /** Every letter is one wide and every line [LINE] high, and a line ends between words. */
@@ -43,6 +44,58 @@ class StatusPlacementTest {
     fun underTheGreetingALongerOneBreaksBetweenItsParts() {
         assertEquals("offline ·\n2 waiting" to true, place("offline · 2 waiting", bar = 5, greeting = 18))
         assertEquals("waiting to\nsync" to true, place("waiting to sync", bar = 5, greeting = 10))
+    }
+
+    /** What [status] gets where [room] everyday letters fit across, and the sizes tried for it. */
+    private fun fitted(status: String, room: Int, fontScale: Float, linesKept: Int = 2): Pair<StatusWords?, List<Float>> {
+        val tried = mutableListOf<Float>()
+        val fit = statusToFit(fontScale, linesKept, bar = 50, clear = 45) { size ->
+            tried += size
+            val letter = fontScale * size
+            set(status, (room / letter).toInt()).let { it.copy(height = (it.height * letter).toInt()) }
+        }
+        return fit to tried
+    }
+
+    @Test
+    fun onOneSideAStatusTheBarHoldsStaysAsItIs() {
+        assertEquals(null to listOf(1f), fitted("offline · 2 waiting", room = 38, fontScale = 2f))
+        assertEquals(null to listOf(1f), fitted("offline · 2 waiting", room = 12, fontScale = 1f), "on two lines")
+        assertEquals(null to listOf(1f), fitted("offline · 2 waiting", room = 14, fontScale = 1.2f), "with less than clear")
+    }
+
+    /** Home's was always on one line, so a word that just misses doesn't go on a line of its own. */
+    @Test
+    fun onOneSideHomesStatusTriesOneLineFirst() {
+        val (fit, tried) = fitted("offline · 2 waiting", room = 18, fontScale = 1f, linesKept = 1)
+        assertEquals(1, fit?.lines)
+        assertEquals(listOf(1f, 0.9f), tried)
+    }
+
+    @Test
+    fun onOneSideHomesStatusThatNeedsTwoLinesKeepsItsSize() {
+        for (room in listOf(17, 12)) {
+            val (fit, _) = fitted("offline · 2 waiting", room, fontScale = 1f, linesKept = 1)
+            assertEquals(2 to 2 * LINE, fit?.let { it.lines to it.height }, "$room")
+        }
+    }
+
+    @Test
+    fun onOneSideALongerOneGetsAsMuchSmallerAsItHasTo() {
+        for ((room, lines) in listOf(25 to 1, 12 to 2)) {
+            val (fit, tried) = fitted("offline · 2 waiting", room, fontScale = 2f)
+            assertEquals(lines, fit?.lines, "$room")
+            assertTrue(tried.last() in 0.5f..0.7f, "$room, $tried")
+        }
+    }
+
+    @Test
+    fun onOneSideNoStatusGetsTooSmallToRead() {
+        for (fontScale in listOf(2f, 1.25f, 1f, 0.85f)) {
+            val (fit, tried) = fitted("offline · 2 waiting", room = 3, fontScale)
+            assertTrue(fit != null, "$fontScale")
+            assertEquals(0.8f / maxOf(fontScale, 1f), tried.min(), "$fontScale")
+        }
     }
 
     @Test

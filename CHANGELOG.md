@@ -30,6 +30,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - pausing a journal export could leave it looking like it was still saving, with no resume button. it now stays paused until you resume or cancel it.
 - if the app restarted while a journal export was paused, resuming could fail and delete the unfinished file. if you'd paired with another journal by then, the app could ask that one for the export. resuming now continues the unfinished file. if you've paired with another journal, the export ends and that journal isn't asked for it.
 - notifications from your journal could stay on screen after you turned them off or unpaired your phone, if the app couldn't write to phone storage. they now clear, including after the app restarts.
+- with large text, the status at the top of a page could be cut off. now it gets smaller to fit.
+- with large text, settings in some languages could lose a row's arrow and split the version number or a long word across lines. now the arrow stays, and numbers and words stay in one piece.
 
 ## [2.1.85] - 2026-12-29
 

@@ -39,8 +39,11 @@ import app.solstone.core.i18n.PhoneText
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.observer.formfactor.phone.PhoneJournalShellState
+import app.solstone.observer.formfactor.phone.PhoneNavigationInputs
 import app.solstone.observer.formfactor.phone.PhoneObserverDeckState
 import app.solstone.observer.formfactor.phone.PhoneObserverScreen
+import app.solstone.observer.formfactor.phone.PhoneRoute
+import app.solstone.observer.formfactor.phone.PhoneRouteStack
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
 import app.solstone.observer.formfactor.phone.statusPillText
 import app.solstone.observer.formfactor.shared.AndroidPhoneText
@@ -56,7 +59,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
 
-/** Beside the journal, Home's bar always shows the menu, the whole status and the button that hides Home. */
+/** Home's bar always shows the menu and the whole status, and beside the journal the button that hides Home. */
 @RunWith(AndroidJUnit4::class)
 class HomeBarInEveryLanguageTest {
     @get:Rule
@@ -68,7 +71,7 @@ class HomeBarInEveryLanguageTest {
     private val savedPattern = PhoneText.monthDayPattern
 
     private data class Window(val width: Int, val fontScale: Float)
-    private data class Shown(val language: String, val window: Window, val status: PhoneStatusModel)
+    private data class Shown(val language: String, val window: Window, val status: PhoneStatusModel, val page: PhoneRoute? = null)
 
     /** A status under the greeting, and how far it is from the greeting and the tiles. */
     private data class Free(val at: String, val lines: Int, val height: Dp, val above: Dp, val below: Dp)
@@ -172,6 +175,49 @@ class HomeBarInEveryLanguageTest {
         assertTrue("none went under the greeting", underGreeting > 0)
     }
 
+    @Test
+    fun onAPhoneALongStatusIsWholeAndLeavesTheButtonInReach() {
+        composeRule.setContent {
+            shown?.let { now ->
+                key(now.language, now.window, now.page) {
+                    DeviceConfigurationOverride(
+                        DeviceConfigurationOverride.ForcedSize(DpSize(now.window.width.dp, 800.dp)) then
+                            DeviceConfigurationOverride.FontScale(now.window.fontScale),
+                    ) { Screen(now.status, besideJournal = false, page = now.page) }
+                }
+            }
+        }
+        var smaller = 0
+        for (language in shippedLanguages()) {
+            val locale = Locale.forLanguageTag(language)
+            composeRule.runOnUiThread {
+                AndroidPhoneText(
+                    app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(locale) }),
+                ).install()
+            }
+            // Home's bar has the menu. A page's bar has the way back, and less room.
+            for ((window, page) in PHONES.flatMap { listOf(it to null, it to PAGE) }) {
+                val sizes = mutableSetOf<Float>()
+                for (status in statuses().flatten().distinct()) {
+                    shown = Shown(language, window, status, page)
+                    val screen = look()
+                    val words = statusPillText(status)
+                    val at = "$language, $window, ${page ?: "Home"}, $words"
+                    val bar = screen.drawn("phoneAppBar")
+                    val button = screen.tapped(if (page == null) "phoneShelfOpener" else "phoneUp")
+                    val pill = screen.drawn("statusPill")
+                    expect("$at: the status is over the button", pill.left >= button.right - 0.5.dp)
+                    expect("$at: the status is outside the bar", pill.right <= bar.right + 0.5.dp && pill.top >= bar.top - 0.5.dp && pill.bottom <= bar.bottom + 0.5.dp)
+                    wholeOnLines(at, screen.words(), words, locale)
+                    sizes += screen.words().layoutInput.style.fontSize.value
+                }
+                if (sizes.size > 1) smaller++
+            }
+        }
+        assertEquals(wrong.take(30).joinToString("\n"), 0, wrong.size)
+        assertTrue("none was too long for the bar", smaller > 0)
+    }
+
     /** The app's own list, as Android's language settings show it. */
     private fun shippedLanguages(): List<String> = buildList {
         app.resources.getXml(app.resources.getIdentifier("phone_locales_config", "xml", app.packageName)).use { list ->
@@ -257,16 +303,17 @@ class HomeBarInEveryLanguageTest {
     private val DpRect.height get() = bottom - top
 
     @androidx.compose.runtime.Composable
-    private fun Screen(status: PhoneStatusModel) = PhoneObserverScreen(
+    private fun Screen(status: PhoneStatusModel, besideJournal: Boolean = true, page: PhoneRoute? = null) = PhoneObserverScreen(
         deck = PhoneObserverDeckState(
             loadState = LoadState.Loaded(SourcesReadModel(ObserverStatus(SourceState.OFF, ReasonCode.NONE), emptyList())),
             status = status,
         ),
         journalState = PhoneJournalShellState(
             paired = true,
-            sheetOpen = true,
-            rests = true,
+            sheetOpen = besideJournal,
+            rests = besideJournal,
         ),
+        navigation = PhoneNavigationInputs(initial = page?.let { PhoneRouteStack.Empty.showInDetail(it) } ?: PhoneRouteStack.Empty),
         journal = { Box(Modifier.fillMaxSize()) },
     )
 
@@ -275,6 +322,10 @@ class HomeBarInEveryLanguageTest {
 
         /** Where two sides start, and the largest text that keeps them, on a small tablet and a large one. */
         val WINDOWS = listOf(Window(660, 1f), Window(756, 1.3f), Window(1280, 1.3f))
+
+        /** A common phone, at everyday text and at Android's largest. */
+        val PHONES = listOf(Window(360, 1f), Window(360, 2f))
+        val PAGE = PhoneRoute.SourceDetail("audio")
 
         val CONNECTED = PhoneStatusModel(
             paired = true,

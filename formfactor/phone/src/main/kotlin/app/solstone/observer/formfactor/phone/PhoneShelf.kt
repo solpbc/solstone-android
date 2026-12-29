@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -83,6 +85,7 @@ fun PhoneShelfSheet(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PhoneShelfContent(
     shelfOpen: Boolean,
@@ -177,30 +180,30 @@ internal fun PhoneShelfContent(
         // inert word naming a document we do not have is a misleading label — and the
         // *more* serious half was that `privacy` was equally inert, when a reachable
         // privacy link is the one thing app stores actually require.
-        Row(
+        // Under large text the version goes on a line of its own rather than breaking apart.
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = shelfRowHorizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
             FooterLink(
                 text = phoneText("android.shelf.privacy"),
                 tag = "shelfPrivacy",
                 onClick = onOpenPrivacy,
             )
-            Text("·", style = MaterialTheme.typography.bodySmall, color = shellSecondaryInk)
+            Text("·", style = MaterialTheme.typography.bodySmall, color = shellSecondaryInk, modifier = Modifier.align(Alignment.CenterVertically))
             FooterLink(
                 text = phoneText("android.source.licenses"),
                 tag = "shelfLicenses",
                 onClick = onOpenLicences,
             )
-            Text("·", style = MaterialTheme.typography.bodySmall, color = shellSecondaryInk)
+            Text("·", style = MaterialTheme.typography.bodySmall, color = shellSecondaryInk, modifier = Modifier.align(Alignment.CenterVertically))
             Text(
                 text = version,
                 style = MaterialTheme.typography.bodySmall,
                 color = shellSecondaryInk,
-                modifier = Modifier.testTag("shelfVersion"),
+                modifier = Modifier.align(Alignment.CenterVertically).testTag("shelfVersion"),
             )
         }
         if (journalLocaleHeaderValue() != null) {
@@ -271,11 +274,12 @@ private fun PhoneShelfRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
+            WholeWordText(
                 text = text,
+                // The chevron takes its room first, and two lines keep clear of the dividers.
+                modifier = Modifier.weight(1f).padding(end = 8.dp).padding(vertical = 8.dp).testTag(textTag),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.testTag(textTag),
             )
             Icon(
                 painter = painterResource(R.drawable.phone_chevron_right),

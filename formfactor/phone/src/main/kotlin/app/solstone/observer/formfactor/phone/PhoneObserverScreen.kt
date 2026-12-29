@@ -5,6 +5,7 @@ package app.solstone.observer.formfactor.phone
 
 import app.solstone.core.i18n.phoneText
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
@@ -133,6 +134,7 @@ internal fun PhoneObserverScreen(
             }
             PhoneObserverSides(
                 sides = sides,
+                windowWidth = maxWidth,
                 widthClass = classifyWindowWidth(widthDp.toInt()),
                 deck = deck,
                 sourceActions = sourceActions,
@@ -151,6 +153,7 @@ internal fun PhoneObserverScreen(
 @Composable
 private fun PhoneObserverSides(
     sides: PhoneSides,
+    windowWidth: Dp,
     widthClass: WidthClass,
     deck: PhoneObserverDeckState,
     sourceActions: PhoneObserverSourceActions,
@@ -648,23 +651,19 @@ private fun PhoneObserverSides(
     }
     val home: @Composable () -> Unit = {
         val placed = rememberStatusPlacement(status, LocalHomeBesideJournal.current)
-        val detailPillMaxWidth = if (!two && top != null) {
-            (LocalConfiguration.current.screenWidthDp.dp * 0.54f).coerceAtLeast(160.dp)
-        } else {
-            androidx.compose.ui.unit.Dp.Unspecified
+        // On one side the pill shares the bar: with the menu on Home, with the title on a page.
+        val pillMaxWidth = when {
+            two -> Dp.Unspecified
+            top == null -> homeStatusRoom(windowWidth)
+            else -> (windowWidth * 0.54f).coerceAtLeast(160.dp)
         }
+        val toFit = rememberStatusToFit(status, pillMaxWidth, linesKept = if (top == null) 1 else 2)
         val statusPill: @Composable (PhoneStatusModel) -> Unit = { model ->
             PhoneStatusPill(
                 model = model,
                 modifier = Modifier
                     .opensOnTheRight("status")
-                    .then(
-                        if (detailPillMaxWidth != androidx.compose.ui.unit.Dp.Unspecified) {
-                            Modifier.widthIn(max = detailPillMaxWidth)
-                        } else {
-                            Modifier
-                        },
-                    ),
+                    .widthIn(max = pillMaxWidth),
                 onClick = {
                     if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     if (two) {
@@ -682,7 +681,7 @@ private fun PhoneObserverSides(
                         }
                     }
                 },
-                set = placed?.set,
+                set = placed?.set ?: toFit,
             )
         }
         PhoneShell(

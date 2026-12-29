@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.takeOrElse
 import java.time.ZoneId
 import kotlinx.coroutines.delay
 
@@ -171,7 +172,7 @@ internal fun PhoneStatusPill(
                 val style = statusPillTextStyle()
                 Text(
                     text = set?.words ?: text,
-                    style = if (set == null) style else style.copy(lineHeight = set.lineHeight),
+                    style = if (set == null) style else style.copy(lineHeight = set.lineHeight, fontSize = set.fontSize.takeOrElse { style.fontSize }),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = place
                         .then(set?.let { with(LocalDensity.current) { Modifier.padding(top = it.above.toDp(), bottom = it.below.toDp()) } } ?: Modifier)
