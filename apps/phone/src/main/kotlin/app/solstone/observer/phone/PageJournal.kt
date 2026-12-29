@@ -72,7 +72,8 @@ internal fun PageJournal.madeExport(saved: PersistedExportState): Boolean? {
 /**
  * Saves one file from a journal page into the document the owner picked. True only when the whole
  * file came from [journal] and the provider kept it. After a failure, a document that was empty when
- * picked is removed, as long as it holds nothing but what this save put there.
+ * picked is removed, as long as it holds nothing but what this save put there. One that held something
+ * is untouched until the first byte that replaces it arrives.
  */
 internal fun savePageDownload(journal: PageJournal, path: String, destination: ExportDestination): Boolean {
     val pickedEmpty = runCatching { destination.currentSizeBytes() }.getOrNull() == 0L
@@ -80,9 +81,16 @@ internal fun savePageDownload(journal: PageJournal, path: String, destination: E
     var stored = 0L
     var unfinished = ByteArray(0)
     var writer: OutputStream? = null
+    var accepted = false
     var complete = false
     fun requireCurrent() {
         if (!journal.stillCurrent()) throw IOException("The page's journal is no longer paired")
+    }
+    // Opening empties the document, so it waits for the first byte, or for the end of an empty file.
+    fun startWriting(): OutputStream {
+        requireCurrent()
+        if (pickedEmpty) requireExportSize(destination.currentSizeBytes(), 0L)
+        return destination.openWriterAt(0L, truncate = true).also { writer = it }
     }
     try {
         requireCurrent()
@@ -99,12 +107,12 @@ internal fun savePageDownload(journal: PageJournal, path: String, destination: E
                     override fun onStatusAndHeaders(status: Int, reason: String, headers: List<Pair<String, String>>) {
                         requireCurrent()
                         if (status !in 200..299) throw IOException("download returned HTTP $status")
-                        writer = destination.openWriterAt(0L, truncate = true)
+                        accepted = true
                     }
 
                     override fun onBodyChunk(chunk: ByteArray, offset: Int, length: Int) {
-                        val out = writer ?: return
-                        if (length <= 0) return
+                        if (!accepted || length <= 0) return
+                        val out = writer ?: startWriting()
                         try {
                             out.write(chunk, offset, length)
                         } catch (e: Throwable) {
@@ -123,8 +131,8 @@ internal fun savePageDownload(journal: PageJournal, path: String, destination: E
         } finally {
             runCatching { upstream.close() }
         }
-        val out = writer
-        if (out == null || !complete) throw IOException("The download ended early")
+        if (!accepted || !complete) throw IOException("The download ended early")
+        val out = writer ?: startWriting()
         writer = null
         out.finishWriting()
         val size = destination.currentSizeBytes()

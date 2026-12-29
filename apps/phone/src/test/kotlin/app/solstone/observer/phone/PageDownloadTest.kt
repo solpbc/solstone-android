@@ -48,6 +48,8 @@ class PageDownloadTest {
         var status = 200
         var insideOpen: () -> Unit = {}
         var atHeaders: () -> Unit = {}
+        var afterHeaders: () -> Unit = {}
+        var empty = false
         var afterFirstChunk: () -> Unit = {}
         var beforeEnd: () -> Unit = {}
         var completes = true
@@ -112,9 +114,13 @@ class PageDownloadTest {
                     askedFor = path
                     atHeaders()
                     responseSink.onStatusAndHeaders(status, "", emptyList())
-                    responseSink.onBodyChunk("..abcd..".encodeToByteArray(), 2, 4)
-                    afterFirstChunk()
-                    responseSink.onBodyChunk("efgh".encodeToByteArray(), 0, 4)
+                    responseSink.onBodyChunk(ByteArray(0), 0, 0)
+                    afterHeaders()
+                    if (!empty) {
+                        responseSink.onBodyChunk("..abcd..".encodeToByteArray(), 2, 4)
+                        afterFirstChunk()
+                        responseSink.onBodyChunk("efgh".encodeToByteArray(), 0, 4)
+                    }
                     beforeEnd()
                     if (completes) responseSink.onComplete()
                 }
@@ -152,12 +158,14 @@ class PageDownloadTest {
     fun aCompleteFileReplacesWhatWasPicked() {
         for (kind in keyed) {
             for (before in listOf("", "something much longer than the file")) {
-                val journal = Journal(kind)
-                val doc = FileExportDestination(picked(before))
-                assertTrue(savePageDownload(journal.page, "/app/file?id=1", doc), "keyed=$kind")
-                assertEquals("abcdefgh", doc.file.readText())
-                assertEquals("/app/file?id=1", journal.askedFor)
-                assertFalse(doc.deleted)
+                for (empty in listOf(false, true)) {
+                    val journal = Journal(kind).also { it.empty = empty }
+                    val doc = FileExportDestination(picked(before))
+                    assertTrue(savePageDownload(journal.page, "/app/file?id=1", doc), "keyed=$kind empty=$empty")
+                    assertEquals(if (empty) "" else "abcdefgh", doc.file.readText())
+                    assertEquals("/app/file?id=1", journal.askedFor)
+                    assertFalse(doc.deleted)
+                }
             }
         }
     }
@@ -168,19 +176,33 @@ class PageDownloadTest {
             "replaced before opening" to { it.replace() },
             "replaced while opening" to { it.insideOpen = it.replace },
             "replaced at the headers" to { it.atHeaders = it.replace },
+            "replaced after the headers" to { it.afterHeaders = it.replace },
             "replaced before the end" to { it.beforeEnd = it.replace },
             "revoked before opening" to { it.revoke() },
             "revoked at the headers" to { it.atHeaders = it.revoke },
+            "revoked after the headers" to { it.afterHeaders = it.revoke },
             "revoked before the end" to { it.beforeEnd = it.revoke },
+            "an empty file, replaced before the end" to {
+                it.empty = true
+                it.beforeEnd = it.replace
+            },
+            "an empty file, ends early" to {
+                it.empty = true
+                it.completes = false
+            },
             "refused on the way" to { it.afterFirstChunk = { throw JournalBrowserIdentityException() } },
+            "connection lost after the headers" to { it.afterHeaders = { throw IOException("lost") } },
             "connection lost" to { it.afterFirstChunk = { throw IOException("lost") } },
             "refused" to { it.status = 404 },
             "ends early" to { it.completes = false },
         )
         val beforeOpening = setOf("replaced before opening", "revoked before opening")
         val beforeTheRequest = beforeOpening + "replaced while opening"
-        val beforeTheFirstByte =
-            beforeTheRequest + setOf("replaced at the headers", "revoked at the headers", "refused")
+        val beforeTheFirstByte = beforeTheRequest + setOf(
+            "replaced at the headers", "revoked at the headers", "refused",
+            "replaced after the headers", "revoked after the headers", "connection lost after the headers",
+            "an empty file, replaced before the end", "an empty file, ends early",
+        )
         for (kind in keyed) {
             for ((name, fail) in failures) {
                 val case = "$name, keyed=$kind"
@@ -198,6 +220,27 @@ class PageDownloadTest {
                 assertFalse(savePageDownload(Journal(kind).also(fail).page, "/file", mine), case)
                 assertFalse(mine.deleted, case)
                 if (name in beforeTheFirstByte) assertEquals("mine", mine.file.readText(), case)
+            }
+        }
+    }
+
+    @Test
+    fun anEmptyDocumentFilledBeforeTheFirstByteIsKept() {
+        for (empty in listOf(false, true)) {
+            val moments: Map<String, Journal.(() -> Unit) -> Unit> = mapOf(
+                "while opening" to { insideOpen = it },
+                "at the headers" to { atHeaders = it },
+                "after the headers" to { afterHeaders = it },
+            )
+            for ((moment, at) in moments) {
+                val case = "$moment, empty=$empty"
+                val doc = FileExportDestination(picked())
+                val journal = Journal(keyed = true).also { it.empty = empty }
+                journal.at { doc.edit("mine") }
+                assertFalse(savePageDownload(journal.page, "/file", doc), case)
+                assertEquals("mine", doc.file.readText(), case)
+                assertFalse(doc.deleted, case)
+                assertEquals(0, doc.writerOpens, case)
             }
         }
     }
