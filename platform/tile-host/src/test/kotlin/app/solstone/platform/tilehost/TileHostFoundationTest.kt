@@ -288,7 +288,6 @@ class TileHostFoundationTest {
     fun payloadAndPreferenceLimitsUseTheExistingConstants() {
         val messageLimit = SolstoneTileHost.MAX_MESSAGE_BYTES
         assertEquals(65_536, messageLimit)
-        assertEquals(65_536, LocalTileSession.MAX_MSG_BYTES)
         assertTrue(SolstoneTileHost.fitsBridgeFrame("a".repeat(messageLimit + 1024)))
         assertFalse(SolstoneTileHost.fitsBridgeFrame("a".repeat(messageLimit + 1025)))
         val exact = "a".repeat(messageLimit)

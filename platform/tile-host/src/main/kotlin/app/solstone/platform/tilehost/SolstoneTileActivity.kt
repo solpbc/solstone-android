@@ -13,8 +13,6 @@ import android.widget.FrameLayout
 /**
  * Reusable non-exported Activity intended to run in `android:process=":tile"`
  * with `<deny-permission android:name="android.permission.INTERNET"/>`.
- * Production callers pass a same-UID `OwnerTileSessionBinder` via Bundle extra
- * `EXTRA_SESSION_BINDER` and verified package payload via their chosen IPC path.
  */
 open class SolstoneTileActivity : Activity() {
     protected var host: SolstoneTileHost? = null
@@ -43,9 +41,5 @@ open class SolstoneTileActivity : Activity() {
         host?.close()
         host = null
         super.onDestroy()
-    }
-
-    companion object {
-        const val EXTRA_SESSION_BINDER = "app.solstone.platform.tilehost.SESSION_BINDER"
     }
 }
