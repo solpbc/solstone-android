@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.push.NOTICE_NOTIFICATION_ID
 import app.solstone.core.push.NOTICE_REQUEST_CODE
@@ -33,6 +34,9 @@ class JournalPushPoster(
         internal const val EXTRA_JOURNAL_OPEN = "app.solstone.phone.journal_open"
         internal const val EXTRA_NOTICE_SCOPE = "app.solstone.phone.journal_notice_scope"
         internal const val EXTRA_NOTICE_OPEN_REJECTED = "app.solstone.phone.journal_open_rejected"
+
+        /** On the notification only, never in the launch intent: it says who posted a banner, not what it may open. */
+        internal const val EXTRA_NOTICE_MARK = "app.solstone.phone.journal_notice_mark"
 
         internal fun buildLaunchIntent(context: Context, launch: NoticeLaunch): Intent =
             Intent(context, PhoneShellActivity::class.java).apply {
@@ -78,15 +82,15 @@ class JournalPushPoster(
         postLaunch(launch, title, body)
     }
 
-    /** Posts under [tag] while the launch intent still carries [openPath]. */
-    fun postTagged(tag: String, title: String, body: String, openPath: String?): Boolean {
+    /** Posts a live notice under [tag], with the lane's [mark], while the launch intent still carries [openPath]. */
+    fun postTagged(tag: String, title: String, body: String, openPath: String?, mark: String): Boolean {
         val base = noticeLaunch(scopeNow(), openPath)
         val launch = base.copy(
             tag = tag,
             action = noticeActionForTag(tag) ?: base.action,
             notificationId = NOTICE_NOTIFICATION_ID,
         )
-        return postLaunch(launch, title, body)
+        return postLaunch(launch, title, body, mark)
     }
 
     /** Posts a legacy local test notification on the `journal_push` channel itself. */
@@ -127,7 +131,7 @@ class JournalPushPoster(
         }
     }
 
-    private fun postLaunch(launch: NoticeLaunch, title: String, body: String): Boolean {
+    private fun postLaunch(launch: NoticeLaunch, title: String, body: String, mark: String? = null): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
 
         ensureChannel()
@@ -164,6 +168,7 @@ class JournalPushPoster(
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
+            .apply { if (mark != null) addExtras(Bundle().apply { putString(EXTRA_NOTICE_MARK, mark) }) }
             .build()
 
         return try {

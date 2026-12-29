@@ -30,6 +30,9 @@ internal fun noticeChangesPath(generation: String, since: BigDecimal): String {
 internal fun noticeLivePath(id: String): String = "/app/notifications/$id"
 internal fun noticeSealedTag(scope: String, openPath: String): String = noticeTag(scope, "sealed\n$openPath")
 
+/** Says a banner is this lane's and which pairing it was posted under. Different for every banner. */
+internal fun noticeMark(scope: String, tag: String): String = noticeTag(scope, "mark\n$tag")
+
 interface NoticeTransport {
     fun get(path: String): NoticeFetch
     fun cancel() {}
@@ -37,8 +40,11 @@ interface NoticeTransport {
 
 data class NoticeFetch(val status: Int?, val body: String?, val bodyTruncated: Boolean = false)
 
+/** One banner on screen. [mark] is null on any the lane didn't post. */
+data class NoticeBanner(val tag: String, val mark: String?)
+
 interface NoticePoster {
-    fun post(tag: String, title: String, body: String, openPath: String?): Boolean
+    fun post(tag: String, title: String, body: String, openPath: String?, mark: String): Boolean
     fun cancel(tag: String)
 }
 
@@ -53,7 +59,7 @@ class NoticeLane(
     private val permission: () -> Boolean,
     private val preference: () -> Boolean,
     private val visibleRaw: () -> String? = { NoticePageSample.read() },
-    private val activeOsIds: () -> List<String>? = { null },
+    private val activeBanners: () -> List<NoticeBanner>? = { null },
     private val requestVisibleRefresh: () -> Unit = { NoticePageSample.requestRefresh() },
     private val clockMs: () -> Long = { System.nanoTime() / 1_000_000L },
     private val nextSeed: () -> Long = { System.nanoTime() },
@@ -83,6 +89,7 @@ class NoticeLane(
         val clear = store.withLock { state ->
             val current = scope()
             val (step, _) = runBookStep(state.book, mapOf("cmd" to "apply_pairing_change", "new_scope" to current), current)
+            cancelMarked(activeBanners(), keepScope = current)
             NoticeStoreUpdate(
                 state = NoticeStoreState(book = step.book, links = false),
                 persist = step.dirty || state.links,
@@ -96,11 +103,11 @@ class NoticeLane(
         epoch.incrementAndGet()
         transport.cancel()
         val clear = store.withLock { state ->
-            val (step, recovered) = runBookStep(
-                state.book,
-                mapOf("cmd" to "apply_lens", "lens" to lensMap(includeVisible = false)),
-                state.scope,
-            )
+            val lens = lensMap(includeVisible = false)
+            val (step, recovered) = runBookStep(state.book, mapOf("cmd" to "apply_lens", "lens" to lens), state.scope)
+            if (lens["permission"] != true || lens["preference"] != true) {
+                cancelMarked(activeBanners(), keepScope = "")
+            }
             NoticeStoreUpdate(
                 state = NoticeStoreState(book = step.book, links = if (recovered) false else state.links),
                 persist = step.dirty || (recovered && state.links),
@@ -137,6 +144,7 @@ class NoticeLane(
                     boundScope,
                 )
                 cancelAll(pairingStep.effect.stringList("clear_os_ids"))
+                cancelMarked(activeBanners(), keepScope = boundScope)
                 working = NoticeStoreState(book = pairingStep.book, links = false)
                 dirty = dirty || pairingStep.dirty || state.links
             }
@@ -151,7 +159,7 @@ class NoticeLane(
             if (sealedStep.effect["should_post"] == true) {
                 val tag = if (working.links) noticeTag(boundScope, open) else noticeSealedTag(boundScope, open)
                 val postOpen = if (working.links) open else null
-                if (poster.post(tag, title, body, postOpen)) {
+                if (poster.post(tag, title, body, postOpen, noticeMark(boundScope, tag))) {
                     val (markStep, _) = runBookStep(
                         working.book,
                         mapOf("cmd" to "mark_posted", "id" to id, "os_id" to tag, "revision" to null),
@@ -407,7 +415,7 @@ class NoticeLane(
             if (step.effect["should_post"] == true) {
                 val openPath = noticeLivePath(detail.id)
                 val tag = noticeTag(boundScope, openPath)
-                if (poster.post(tag, detail.title, detail.body, openPath)) {
+                if (poster.post(tag, detail.title, detail.body, openPath, noticeMark(boundScope, tag))) {
                     val (markStep, _) = runBookStep(
                         working.book,
                         mapOf("cmd" to "mark_posted", "id" to detail.id, "os_id" to tag, "revision" to revision),
@@ -427,11 +435,12 @@ class NoticeLane(
             if (!reconcileNeeded || epochChanged(boundScope, stepEpoch) || state.scope != boundScope) {
                 return@withLock NoticeStoreUpdate(state, persist = false, result = Unit)
             }
-            val active = activeOsIds() ?: return@withLock NoticeStoreUpdate(state, persist = false, result = Unit)
+            val active = activeBanners() ?: return@withLock NoticeStoreUpdate(state, persist = false, result = Unit)
             reconcileNeeded = false
+            cancelMarked(active, keepScope = boundScope)
             val (step, recovered) = runBookStep(
                 state.book,
-                mapOf("cmd" to "reconcile_active_os_ids", "active_os_ids" to active),
+                mapOf("cmd" to "reconcile_active_os_ids", "active_os_ids" to active.map { it.tag }),
                 boundScope,
             )
             NoticeStoreUpdate(
@@ -490,6 +499,17 @@ class NoticeLane(
 
     private fun epochChanged(boundScope: String, stepEpoch: Long): Boolean =
         epoch.get() != stepEpoch || scope() != boundScope
+
+    /**
+     * Cancels the lane's own banners except those of [keepScope]. The book can lose one: a post whose
+     * save failed is unknown once the app is killed. A banner without a mark is never touched here.
+     */
+    private fun cancelMarked(active: List<NoticeBanner>?, keepScope: String) {
+        for ((tag, mark) in active.orEmpty()) {
+            if (mark == null) continue
+            if (keepScope.isEmpty() || mark != noticeMark(keepScope, tag)) poster.cancel(tag)
+        }
+    }
 
     private fun cancelAll(tags: List<String>) {
         for (tag in tags) if (tag.isNotEmpty()) poster.cancel(tag)

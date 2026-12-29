@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.observer.phone
+
+import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.identity.PairingGraphSnapshot
+import app.solstone.core.pl.browser.BrowserResponseSink
+import app.solstone.core.pl.browser.JournalBrowserUpstream
+import app.solstone.core.pl.browser.JournalBrowserUpstreamFactory
+import java.io.IOException
+import java.io.OutputStream
+
+/** The journal a page was opened on. It never answers for one paired later. */
+internal class PageJournal(
+    val instanceId: String,
+    val stillCurrent: () -> Boolean,
+    val open: () -> JournalBrowserUpstream,
+)
+
+/** A page [host] admitted [viewer] to, for as long as that admission stands. */
+internal fun keyedPageJournal(host: KeyedJournalBrowserHost, viewer: KeyedViewer) = PageJournal(
+    instanceId = viewer.pairing.instanceId,
+    stillCurrent = { !AgeSignalGate.closed() && host.pairingStillCurrent(viewer.pairing, viewer.sessionEpoch) },
+    open = { host.browserUpstream(viewer.pairing, viewer.sessionEpoch) },
+)
+
+/** A page opened on [pairing], for as long as that is the one [current] holds. */
+internal fun committedPageJournal(
+    pairing: PairingGeneration,
+    current: () -> PairingGraphSnapshot,
+    upstreams: JournalBrowserUpstreamFactory,
+) = PageJournal(
+    instanceId = pairing.instanceId,
+    stillCurrent = { (current() as? PairingGraphSnapshot.Committed)?.pairing == pairing },
+    open = upstreams::open,
+)
+
+/**
+ * Saves one file from a journal page into the document the owner picked. True only when the whole
+ * file came from [journal] and the provider kept it. After a failure, a document that was empty when
+ * picked is removed, as long as it holds nothing but what this save put there.
+ */
+internal fun savePageDownload(journal: PageJournal, path: String, destination: ExportDestination): Boolean {
+    val pickedEmpty = runCatching { destination.currentSizeBytes() }.getOrNull() == 0L
+    val digest = sha256()
+    var stored = 0L
+    var unfinished = ByteArray(0)
+    var writer: OutputStream? = null
+    var complete = false
+    fun requireCurrent() {
+        if (!journal.stillCurrent()) throw IOException("The page's journal is no longer paired")
+    }
+    try {
+        requireCurrent()
+        val upstream = journal.open()
+        try {
+            // Opening takes whichever pairing is stored by then. Another journal is not even told the path.
+            requireCurrent()
+            upstream.requestStreaming(
+                method = "GET",
+                path = path,
+                headers = emptyList(),
+                bodySource = null,
+                responseSink = object : BrowserResponseSink {
+                    override fun onStatusAndHeaders(status: Int, reason: String, headers: List<Pair<String, String>>) {
+                        requireCurrent()
+                        if (status !in 200..299) throw IOException("download returned HTTP $status")
+                        writer = destination.openWriterAt(0L, truncate = true)
+                    }
+
+                    override fun onBodyChunk(chunk: ByteArray, offset: Int, length: Int) {
+                        val out = writer ?: return
+                        if (length <= 0) return
+                        try {
+                            out.write(chunk, offset, length)
+                        } catch (e: Throwable) {
+                            unfinished = chunk.copyOfRange(offset, offset + length)
+                            throw e
+                        }
+                        digest.update(chunk, offset, length)
+                        stored += length.toLong()
+                    }
+
+                    override fun onComplete() {
+                        complete = true
+                    }
+                },
+            )
+        } finally {
+            runCatching { upstream.close() }
+        }
+        val out = writer
+        if (out == null || !complete) throw IOException("The download ended early")
+        writer = null
+        out.finishWriting()
+        val size = destination.currentSizeBytes()
+        if (size != null && size != stored) throw IOException("The provider kept $size of $stored bytes")
+        requireCurrent()
+        return true
+    } catch (_: Throwable) {
+        runCatching { writer?.close() }
+        if (pickedEmpty) {
+            destination.proveOwned(WrittenPrefix(stored, digest.hex()), unfinished)
+                ?.let(destination::deleteIfUnchanged)
+        }
+        return false
+    }
+}

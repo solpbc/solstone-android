@@ -28,16 +28,23 @@ class NoticeLiveTest {
         val cancelled = mutableListOf<String>()
         var allowPost: Boolean = true
 
+        /** What Android still shows. It outlives the lane and its store, as it does when the app is killed. */
+        val showing = linkedMapOf<String, String?>()
+
+        fun banners() = showing.map { (tag, mark) -> NoticeBanner(tag, mark) }
+
         data class Posted(val tag: String, val title: String, val body: String, val openPath: String?)
 
-        override fun post(tag: String, title: String, body: String, openPath: String?): Boolean {
+        override fun post(tag: String, title: String, body: String, openPath: String?, mark: String): Boolean {
             if (!allowPost) return false
+            showing[tag] = mark
             posted += Posted(tag, title, body, openPath)
             return true
         }
 
         override fun cancel(tag: String) {
             cancelled += tag
+            showing -= tag
         }
     }
 
@@ -270,7 +277,7 @@ class NoticeLiveTest {
             permission = { true },
             preference = { true },
             visibleRaw = { null },
-            activeOsIds = { activeIds },
+            activeBanners = { activeIds?.map { NoticeBanner(it, mark = null) } },
             clockMs = { 50_000L },
         )
 
@@ -537,5 +544,182 @@ class NoticeLiveTest {
         noticeAwait(lock, kicked, NOTICE_PARK_MS)
         assertFalse(kicked.get())
         assertTrue((System.nanoTime() - startNs) < 500_000_000L)
+    }
+
+    /** One phone: its notice file, what Android shows, and the lane of whichever process is running. */
+    private inner class Phone {
+        private val dir = Files.createTempDirectory("notice-live-save").toFile()
+        val file = File(dir, "notice-live.json")
+        val screen = FakePoster()
+        var scope = scopeA
+        var on = true
+        val saveFailures = mutableListOf<Exception>()
+        lateinit var store: NoticeStore
+        lateinit var lane: NoticeLane
+
+        /** An ordinary journal push: the same id and a tag of the same shape, not posted by the lane. */
+        val ordinary = noticeTag(scopeA, "/app/today").also { screen.showing[it] = null }
+
+        init {
+            start()
+        }
+
+        fun start() {
+            store = NoticeStore(file) { saveFailures += it }
+            lane = NoticeLane(
+                scope = { scope },
+                transport = FakeTransport { path ->
+                    when {
+                        path == NOTICE_PROBE_LIST -> NoticeFetch(200, listJson())
+                        path == NOTICE_READY_DOCUMENT -> NoticeFetch(200, """{"protocol_version":1}""")
+                        path == NOTICE_PAGE_PATH -> NoticeFetch(200, listJson())
+                        path.startsWith("/api/notifications/changes") -> NoticeFetch(200, changesJson(revision = 1L))
+                        else -> error("unexpected $path")
+                    }
+                },
+                poster = screen,
+                store = store,
+                permission = { true },
+                preference = { on },
+                visibleRaw = { null },
+                activeBanners = { screen.banners() },
+                requestVisibleRefresh = {},
+            )
+        }
+
+        /** While [block] runs, nothing can be written beside the notice file. What was there survives. */
+        fun <T> withoutStorage(block: () -> T): T {
+            val away = File(dir.parentFile, dir.name + ".away")
+            check(dir.renameTo(away) && dir.createNewFile())
+            try {
+                return block()
+            } finally {
+                check(dir.delete() && away.renameTo(dir))
+            }
+        }
+
+        fun seal(id: String): String {
+            assertTrue(lane.onSealed("T", "B", noticeLivePath(id)))
+            return screen.posted.last().tag
+        }
+
+        fun turnOff() {
+            on = false
+            lane.withdrawConsent()
+        }
+
+        fun pair(next: String) {
+            scope = next
+            lane.pairingChanged()
+        }
+
+        fun outstanding(): Int = (NoticeStore(file).read().book?.get("entries") as? Map<*, *>).orEmpty().values
+            .count { (it as Map<*, *>)["outstanding"] == true }
+    }
+
+    private val endings: Map<String, (Phone) -> Unit> = mapOf(
+        "off" to { it.turnOff() },
+        "unpaired" to { it.pair("") },
+        "replaced" to { it.pair(scopeB) },
+    )
+
+    @Test
+    fun bannersClearWhenTheNoticeFileCannotBeWritten() {
+        for ((name, end) in endings) {
+            val phone = Phone()
+            val tag = phone.seal(idA)
+            phone.withoutStorage { end(phone) }
+            assertEquals(listOf(phone.ordinary), phone.screen.showing.keys.toList(), name)
+            assertEquals(1, phone.outstanding(), "$name: the older file still names the banner")
+            assertEquals(1, phone.saveFailures.size, name)
+            phone.withoutStorage { end(phone) }
+            assertEquals(1, phone.saveFailures.size, "$name: one report for one stretch of failures")
+
+            // The same process writes what it knows on its next pass, though nothing new happened.
+            end(phone)
+            assertEquals(0, phone.outstanding(), name)
+
+            // Killed before that pass, a new process finds the banner in the older file.
+            val killed = Phone()
+            val again = killed.seal(idA)
+            assertEquals(tag, again)
+            killed.withoutStorage { end(killed) }
+            killed.screen.cancelled.clear()
+            killed.start()
+            end(killed)
+            assertTrue(tag in killed.screen.cancelled, name)
+            assertEquals(0, killed.outstanding(), name)
+        }
+    }
+
+    @Test
+    fun aPostWhoseSaveFailedIsStillKnownInThisProcess() {
+        val phone = Phone()
+        phone.seal(idA)
+        val tag = phone.withoutStorage { phone.seal(idB) }
+        assertTrue(tag in phone.screen.showing)
+        assertEquals(1, phone.outstanding(), "the file must not know the second banner")
+        phone.screen.showing[tag] = null // no mark to go by: the book in memory has to know it
+        phone.turnOff()
+        assertEquals(listOf(phone.ordinary), phone.screen.showing.keys.toList())
+    }
+
+    @Test
+    fun aBannerLostToAFailedSaveAndAKillClearsAndOthersStay() {
+        for (hadFile in listOf(true, false)) {
+            for ((name, end) in endings) {
+                val phone = Phone()
+                if (hadFile) phone.seal(idA)
+                val lost = phone.withoutStorage { phone.seal(idB) }
+                assertEquals(hadFile, phone.file.exists())
+                phone.start()
+                assertFalse(lost in (phone.store.read().book?.toString().orEmpty()), "the file must not know this banner")
+
+                end(phone)
+                assertEquals(listOf(phone.ordinary), phone.screen.showing.keys.toList(), "$name file=$hadFile")
+            }
+        }
+    }
+
+    @Test
+    fun aNewPairingClearsTheOldOnesLostBannerAndKeepsItsOwn() {
+        // Through a push, which adopts the new pairing on its own.
+        val pushed = Phone()
+        val old = pushed.withoutStorage { pushed.seal(idA) }
+        pushed.start()
+        pushed.scope = scopeB
+        val fresh = pushed.seal(idC)
+        assertFalse(old in pushed.screen.showing)
+        pushed.lane.pairingChanged()
+        assertEquals(setOf(pushed.ordinary, fresh), pushed.screen.showing.keys.toSet())
+
+        // Through the first foreground pass of a new process.
+        val opened = Phone()
+        val stale = opened.withoutStorage { opened.seal(idA) }
+        opened.start()
+        opened.scope = scopeB
+        opened.lane.step()
+        assertFalse(stale in opened.screen.showing)
+        assertTrue(opened.ordinary in opened.screen.showing)
+    }
+
+    @Test
+    fun aLostBannerStaysWhileNothingChanges() {
+        val phone = Phone()
+        val lost = phone.withoutStorage { phone.seal(idA) }
+        phone.start()
+        phone.lane.step()
+        phone.lane.pairingChanged()
+        phone.lane.withdrawConsent() // consent is still on, so there is nothing to withdraw
+        assertTrue(lost in phone.screen.showing)
+    }
+
+    @Test
+    fun aMarkIsDifferentForEveryBannerAndNamesNothing() {
+        val tagA = noticeTag(scopeA, noticeLivePath(idA))
+        val tagB = noticeTag(scopeA, noticeLivePath(idB))
+        val marks = setOf(noticeMark(scopeA, tagA), noticeMark(scopeA, tagB), noticeMark(scopeB, tagA), tagA, tagB)
+        assertEquals(5, marks.size)
+        for (mark in marks) assertTrue(Regex("[0-9a-f]{64}").matches(mark))
     }
 }

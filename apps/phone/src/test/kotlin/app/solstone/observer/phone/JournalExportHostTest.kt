@@ -14,8 +14,6 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.io.OutputStream
-import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -40,104 +38,6 @@ class JournalExportHostTest {
     private val exportContract = assertNotNull(
         parseExportHostContract(File("src/main/assets/journal-web-host/export-host-contract.json").readBytes()),
     )
-
-    private class FileExportDestination(
-        val file: File,
-        override val displayName: String = file.name,
-        override var supportsRandomWrite: Boolean = true,
-        var refuseSeek: Boolean = false,
-        var unknownSize: Boolean = false,
-        private val allowReadBack: Boolean = true,
-        private val availableSpaceBytes: Long? = 500_000_000L,
-        private val failOnFlushMessage: String? = null,
-        private val failOnClose: Boolean = false,
-        private val truncateStoredOnCloseTo: Long? = null,
-    ) : ExportDestination {
-        var beforeDelete: () -> Unit = {}
-        var deleted = false
-        var sizeReads = 0
-        var hashReads = 0
-        var writerOpens = 0
-        var closeCalls = 0
-        override val uriString: String = file.toURI().toString()
-
-        override fun currentSizeBytes(): Long? {
-            if (unknownSize) return null
-            sizeReads += 1
-            return if (file.exists()) file.length() else 0L
-        }
-
-        override fun availableSpaceBytesOrNull(): Long? = availableSpaceBytes
-
-        override fun openWriterAt(offset: Long, truncate: Boolean): OutputStream {
-            if (offset > 0) requireExportSize(file.length(), offset)
-            if (offset > 0 && refuseSeek) {
-                supportsRandomWrite = false
-                throw IOException("no seeking")
-            }
-            writerOpens += 1
-            file.parentFile?.mkdirs()
-            val raf = RandomAccessFile(file, "rw")
-            if (truncate) {
-                raf.setLength(0L)
-                raf.seek(0L)
-            } else {
-                raf.seek(offset)
-            }
-            return object : OutputStream() {
-                override fun write(b: Int) {
-                    raf.write(b)
-                }
-
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    raf.write(b, off, len)
-                }
-
-                override fun flush() {
-                    if (failOnFlushMessage != null) {
-                        throw IOException(failOnFlushMessage)
-                    }
-                }
-
-                override fun close() {
-                    closeCalls += 1
-                    try {
-                        truncateStoredOnCloseTo?.let { raf.setLength(it) }
-                    } finally {
-                        raf.close()
-                    }
-                    if (failOnClose) {
-                        throw IOException("simulated provider commit failure on close")
-                    }
-                }
-            }
-        }
-
-        override fun computeSha256AndSizeOrNull(): Pair<String, Long>? {
-            hashReads += 1
-            if (!allowReadBack || !file.exists()) return null
-            val digest = MessageDigest.getInstance("SHA-256")
-            var total = 0L
-            file.inputStream().use { input ->
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    if (n > 0) {
-                        digest.update(buf, 0, n)
-                        total += n.toLong()
-                    }
-                }
-            }
-            return digest.digest().joinToString("") { "%02x".format(Locale.US, it) } to total
-        }
-
-        override fun deleteCreatedDocument() {
-            beforeDelete()
-            deleted = true
-            file.delete()
-        }
-    }
 
     private class ScriptedExportUpstream(
         private val payload: ByteArray,
@@ -713,7 +613,6 @@ class JournalExportHostTest {
             val destFile = File(dir, "flush-enospc.zip")
             val dest = FileExportDestination(
                 file = destFile,
-                allowReadBack = false,
                 failOnFlushMessage = "write failed: ENOSPC (No space left on device)",
                 failOnClose = true,
             )
@@ -1147,7 +1046,7 @@ class JournalExportHostTest {
                 ),
             )
 
-            // 1. Construction must NOT block on currentSizeBytes() or computeSha256AndSizeOrNull().
+            // 1. Construction must NOT block on currentSizeBytes() or openReader().
             val uidtScheduled = AtomicInteger(0)
             val fallbackRuns = AtomicInteger(0)
             val probeUpstream = ScriptedExportUpstream(payload, "\"sha256-$sha\"")

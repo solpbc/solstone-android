@@ -38,6 +38,8 @@ import app.solstone.platform.work.syncStores
 import java.net.URI
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -324,6 +326,31 @@ class JournalSheetBackRuntimeTest {
             assertSheetDismissed()
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
         }
+    }
+
+    @Test
+    fun anImportFromThePageEndsWithThisJournalsReceiptOnly() {
+        val receipt = "20260102_030405"
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            composeRule.onNodeWithTag("journalMarkPill").performClick()
+            composeRule.waitUntil(10_000) { history.any { URI(it.url).path == "/a" } && findDialogWebView() != null }
+            val web = checkNotNull(findDialogWebView())
+            assertEquals("delivered $receipt", importFromPage("test-instance", receipt) { evaluate(web, it) })
+            assertEquals("gone undefined", importFromPage("another-journal", receipt) { evaluate(web, it) })
+        }
+    }
+
+    private fun evaluate(web: WebView, script: String): String? {
+        val answer = AtomicReference<String?>()
+        val answered = CountDownLatch(1)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            web.evaluateJavascript(script) {
+                answer.set(it)
+                answered.countDown()
+            }
+        }
+        check(answered.await(10, TimeUnit.SECONDS)) { "the page did not answer" }
+        return answer.get()
     }
 
     private fun findDialogWebView(): WebView? {

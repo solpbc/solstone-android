@@ -3127,8 +3127,21 @@ class PhoneShellActivity : ComponentActivity() {
                     androidx.compose.runtime.key(viewer ?: dashboardPairing) {
                         val checkScope = androidx.compose.runtime.rememberCoroutineScope()
                         val check = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+                        // Saves and import receipts stay with the journal this sheet was opened on.
+                        val pageJournal = remember(viewer, dashboardPairing, browserHost, restsOffline) {
+                            when {
+                                viewer != null -> browserHost?.let { keyedPageJournal(it, viewer) }
+                                restsOffline -> null
+                                else -> committedPageJournal(
+                                    dashboardPairing,
+                                    ::displayedSnapshot,
+                                    JournalBrowserUpstreamAdapter(stores.publisher, stores.handshakeGuard),
+                                )
+                            }
+                        }
                         PhoneTheme {
                             JournalSheet(
+                                pageJournal = pageJournal,
                                 shown = journalSheetOpenState && place != PhoneJournalPlace.Away &&
                                     (!restsOffline || viewer != null || place is PhoneJournalPlace.Resting),
                                 resting = place as? PhoneJournalPlace.Resting,

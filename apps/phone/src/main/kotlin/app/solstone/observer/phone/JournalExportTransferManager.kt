@@ -11,6 +11,7 @@ import android.os.StatFs
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.system.Os
+import android.system.OsConstants
 import app.solstone.core.pl.browser.BrowserResponseSink
 import app.solstone.core.pl.browser.JournalBrowserIdentityException
 import app.solstone.core.pl.browser.JournalBrowserUpstream
@@ -31,24 +32,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.math.BigDecimal
-import java.security.MessageDigest
-import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-
-internal class ExportDocumentChanged : IOException("Export document size changed")
-
-internal fun requireExportSize(actual: Long?, expected: Long) {
-    if (actual != expected) throw ExportDocumentChanged()
-}
 
 /** Destination document owned by an active export download (SAF `Uri` in production, file/memory in tests). */
 internal interface ExportDestination {
@@ -58,7 +51,12 @@ internal interface ExportDestination {
     fun currentSizeBytes(): Long?
     fun availableSpaceBytesOrNull(): Long? = null
     fun openWriterAt(offset: Long, truncate: Boolean): OutputStream
-    fun computeSha256AndSizeOrNull(): Pair<String, Long>?
+
+    /** Opens the stored document for reading, or null when the provider refuses. */
+    fun openReader(): InputStream?
+
+    /** Null when the provider's descriptor carries no real size and write time. */
+    fun stampOrNull(): DocumentStamp?
     fun deleteCreatedDocument()
 }
 
@@ -100,7 +98,11 @@ internal data class PersistedExportState(
     val initialTransport: String?,
     val pauseReason: String,
     val ownsCreatedDocument: Boolean = false,
+    /** What the app had put in the document, or null from a version that didn't record it. */
+    val written: WrittenPrefix? = null,
 )
+
+private val SHA256_HEX = Regex("[0-9a-f]{64}")
 
 internal class ExportStateStore(private val file: File) {
     fun save(state: PersistedExportState) {
@@ -121,6 +123,8 @@ internal class ExportStateStore(private val file: File) {
                     "initial_transport" to state.initialTransport,
                     "pause_reason" to state.pauseReason,
                     "owns_created_document" to state.ownsCreatedDocument,
+                    "written_bytes" to state.written?.bytes,
+                    "written_sha256" to state.written?.sha256,
                 ),
             )
             val tmp = File(file.parentFile, "${file.name}.tmp")
@@ -148,6 +152,15 @@ internal class ExportStateStore(private val file: File) {
         val initialTransport = map["initial_transport"] as? String
         val pauseReason = (map["pause_reason"] as? String) ?: "paused"
         val ownsCreatedDocument = (map["owns_created_document"] as? Boolean) ?: false
+        val writtenBytes = runCatching { (map["written_bytes"] as? BigDecimal)?.longValueExact() }.getOrNull()
+        val writtenSha256 = map["written_sha256"] as? String
+        val written = if (writtenBytes != null && writtenSha256 != null &&
+            writtenBytes in 0L..sizeBytes && SHA256_HEX.matches(writtenSha256)
+        ) {
+            WrittenPrefix(writtenBytes, writtenSha256)
+        } else {
+            null
+        }
         PersistedExportState(
             exportId = exportId,
             downloadPath = downloadPath,
@@ -162,6 +175,7 @@ internal class ExportStateStore(private val file: File) {
             initialTransport = initialTransport,
             pauseReason = pauseReason,
             ownsCreatedDocument = ownsCreatedDocument,
+            written = written,
         )
     }.getOrNull()
 
@@ -229,20 +243,18 @@ internal class SafExportDestination(
         return ParcelFileDescriptor.AutoCloseOutputStream(pfd)
     }
 
-    override fun computeSha256AndSizeOrNull(): Pair<String, Long>? = runCatching {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            val digest = MessageDigest.getInstance("SHA-256")
-            val buf = ByteArray(1024 * 1024)
-            var total = 0L
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                if (n > 0) {
-                    digest.update(buf, 0, n)
-                    total += n.toLong()
-                }
-            }
-            digest.digest().joinToString("") { "%02x".format(Locale.US, it) } to total
+    override fun openReader(): InputStream? = context.contentResolver.openInputStream(uri)
+
+    /**
+     * Read from the descriptor, not the provider's modified-time column: some providers set that
+     * column a while after a writer closes, so it can move with no change to the document.
+     */
+    override fun stampOrNull(): DocumentStamp? = runCatching {
+        context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            val stat = Os.fstat(pfd.fileDescriptor)
+            if (!OsConstants.S_ISREG(stat.st_mode) || stat.st_mtime <= 0L) return@use null
+            val nanos = if (Build.VERSION.SDK_INT >= 27) stat.st_mtim.tv_nsec else 0L
+            DocumentStamp(stat.st_size, "${stat.st_mtime}.$nanos")
         }
     }.getOrNull()
 
@@ -291,13 +303,35 @@ internal class JournalExportTransferManager(
         val destination: ExportDestination,
         var initialTransport: String?,
         var bytesWritten: Long,
-        var hasher: ResumableSha256,
         val ownsCreatedDocument: Boolean,
+        /** What this app is known to have put in the document. Read and set under the lock. */
+        var written: WrittenPrefix = WrittenPrefix.NONE,
         var freshSelection: Boolean = false,
         var userPaused: Boolean = false,
         var userCancelled: Boolean = false,
         var activeUpstream: JournalBrowserUpstream? = null,
-    )
+    ) {
+        val hash = RunningHash()
+    }
+
+    /** SHA-256 over the start of the document, as far as this app has written it. Attempt thread only. */
+    private class RunningHash {
+        private var sha = ResumableSha256()
+        var bytes = 0L
+            private set
+
+        fun update(chunk: ByteArray, offset: Int, length: Int) {
+            sha.update(chunk, offset, length)
+            bytes += length.toLong()
+        }
+
+        fun reset() {
+            sha = ResumableSha256()
+            bytes = 0L
+        }
+
+        fun written() = WrittenPrefix(bytes, sha.digestHex())
+    }
 
     private val lock = ReentrantLock()
     private val listeners = CopyOnWriteArrayList<(JournalExportStatusSnapshot) -> Unit>()
@@ -432,7 +466,6 @@ internal class JournalExportTransferManager(
                     destination = destination,
                     initialTransport = null,
                     bytesWritten = 0L,
-                    hasher = ResumableSha256(),
                     ownsCreatedDocument = ownsCreatedDocument,
                     freshSelection = pickedSize == null,
                 )
@@ -566,13 +599,49 @@ internal class JournalExportTransferManager(
                 markDisconnectedPause(transfer, transfer.bytesWritten)
                 return false
             }
+            // A partial document is only continued from bytes shown to be ours. Anything past
+            // them is compared with the journal's own bytes before the first write.
+            val isPartial = diskOffset in 1L until transfer.request.sizeBytes
+            var proven = WrittenPrefix.NONE
+            var provenAt: DocumentStamp? = null
+            if (diskOffset == 0L) transfer.hash.reset()
+            if (isPartial) {
+                val recorded = lock.withLock { transfer.written }
+                if (recorded.bytes <= diskOffset) proven = recorded
+                val refill = transfer.hash.bytes != proven.bytes
+                if (refill) transfer.hash.reset()
+                val holds = try {
+                    provenAt = transfer.destination.stampOrNull()
+                    transfer.destination.holdsPrefix(proven) { buffer, length ->
+                        val halted = lock.withLock {
+                            active !== transfer || transfer.userPaused || transfer.userCancelled
+                        }
+                        if (halted || drainClosed()) throw ExportInterruptedException()
+                        if (refill) transfer.hash.update(buffer, 0, length)
+                    }
+                } catch (_: ExportInterruptedException) {
+                    if (drainClosed()) pauseCurrent(null, "paused", transfer)
+                    return false
+                }
+                if (holds == null) {
+                    markDisconnectedPause(transfer, transfer.bytesWritten)
+                    return false
+                }
+                if (!holds) {
+                    finishFailure(transfer, "dest_write_failed", deleteDocument = false)
+                    return false
+                }
+            }
             val download = ExportDownload(
-                transfer.request.sizeBytes, diskOffset, transfer.destination.supportsRandomWrite, transfer.request.etag,
+                transfer.request.sizeBytes,
+                if (isPartial) proven.bytes else diskOffset,
+                transfer.destination.supportsRandomWrite,
+                transfer.request.etag,
             )
             val plan = download.decision()
             var resumeOffset = when (plan) {
                 Decision.PROBE -> diskOffset - 1
-                Decision.RESUME -> diskOffset
+                Decision.RESUME -> proven.bytes
                 Decision.FRESH -> 0L
                 else -> {
                     markDisconnectedPause(transfer, transfer.bytesWritten)
@@ -652,6 +721,8 @@ internal class JournalExportTransferManager(
                 headers.add("If-Range" to transfer.request.etag)
             }
 
+            // Until the document's unproven tail has matched, the journal's bytes are compared, not written.
+            var comparing: InputStream? = null
             var writer: OutputStream? = null
             var responseStatus = 0
             var bytesWritten = if (isFullDocumentRecovery) diskOffset else resumeOffset
@@ -666,6 +737,39 @@ internal class JournalExportTransferManager(
             var lastEmitMs = 0L
             var lastPersistBytes = bytesWritten
 
+            // Pause, cancel and replacement all take the connection away, and a resume does not give it
+            // back, so an attempt that lost its connection never speaks for the transfer again.
+            fun stoppedLocked(): Boolean = active !== transfer || transfer.userPaused ||
+                transfer.userCancelled || transfer.activeUpstream !== upstream
+
+            /** Records where this attempt got to and lets go of its connection. True when it had been stopped. */
+            fun letGo(): Boolean = lock.withLock {
+                val stopped = stoppedLocked()
+                if (active !== transfer) return@withLock true
+                transfer.bytesWritten = bytesWritten
+                if (!fullPartialProbeMode) transfer.written = transfer.hash.written()
+                if (stopped) {
+                    if (!transfer.userCancelled) {
+                        persistPausedStateLocked(transfer, snapshot.pauseReason ?: "paused")
+                    }
+                } else {
+                    transfer.activeUpstream = null
+                }
+                stopped
+            }
+
+            fun openForWriting(offset: Long, truncate: Boolean): OutputStream = try {
+                transfer.destination.openWriterAt(offset, truncate)
+            } catch (e: ExportDocumentChanged) {
+                throw e
+            } catch (e: Throwable) {
+                // A provider may reveal that it cannot seek only on first open.
+                if (!truncate && !transfer.destination.supportsRandomWrite) {
+                    throw IOException("Cannot resume this document in place", e)
+                }
+                throw DestinationWriteException(e)
+            }
+
             try {
                 upstream.requestStreaming(
                     method = "GET",
@@ -678,9 +782,7 @@ internal class JournalExportTransferManager(
                             reason: String,
                             headers: List<Pair<String, String>>,
                         ) {
-                            if (lock.withLock { active !== transfer || transfer.userPaused || transfer.userCancelled }) {
-                                throw ExportInterruptedException()
-                            }
+                            if (lock.withLock { stoppedLocked() }) throw ExportInterruptedException()
                             responseStatus = status
                             when (status) {
                                 200, 206, 416 -> {
@@ -695,29 +797,34 @@ internal class JournalExportTransferManager(
                                             val restart = decision == Decision.RESTART
                                             if (restart) {
                                                 resumeOffset = 0L
-                                                transfer.hasher = ResumableSha256()
-                                            }
-                                            lock.withLock {
-                                                if (active !== transfer || transfer.userPaused || transfer.userCancelled) {
-                                                    throw ExportInterruptedException()
-                                                }
-                                                transfer.freshSelection = false
-                                            }
-                                            writer = try {
-                                                if (restart && measured != null) {
-                                                    requireExportSize(transfer.destination.currentSizeBytes(), measured)
-                                                }
-                                                transfer.destination.openWriterAt(resumeOffset, truncate = restart)
-                                            } catch (e: ExportDocumentChanged) {
-                                                throw e
-                                            } catch (e: Throwable) {
-                                                // A provider may reveal that it cannot seek only on first open.
-                                                if (!restart && !transfer.destination.supportsRandomWrite) {
-                                                    throw IOException("Cannot resume this document in place", e)
-                                                }
-                                                throw DestinationWriteException(e)
+                                                transfer.hash.reset()
                                             }
                                             bytesWritten = resumeOffset
+                                            lock.withLock {
+                                                if (stoppedLocked()) throw ExportInterruptedException()
+                                                transfer.freshSelection = false
+                                            }
+                                            if (proven.bytes < diskOffset) {
+                                                val stored = transfer.destination.openReader()
+                                                    ?: throw IOException("Could not read the document back")
+                                                comparing = stored
+                                                stored.skipFully(resumeOffset)
+                                                return
+                                            }
+                                            if (measured != null) {
+                                                transfer.destination.requireUnchanged(provenAt, proven)
+                                            }
+                                            writer = openForWriting(resumeOffset, truncate = restart)
+                                            if (restart && isPartial) {
+                                                // The old record describes bytes that are gone now.
+                                                lock.withLock {
+                                                    if (!stoppedLocked()) {
+                                                        transfer.bytesWritten = 0L
+                                                        transfer.written = WrittenPrefix.NONE
+                                                        persistPausedStateLocked(transfer, "paused")
+                                                    }
+                                                }
+                                            }
                                         }
                                         else -> throw IOException("Invalid download metadata")
                                     }
@@ -739,7 +846,7 @@ internal class JournalExportTransferManager(
 
                         override fun onBodyChunk(chunk: ByteArray, offset: Int, length: Int) {
                             if (length <= 0) return
-                            if (transfer.userPaused || transfer.userCancelled || drainClosed()) {
+                            if (lock.withLock { stoppedLocked() } || drainClosed()) {
                                 throw ExportInterruptedException()
                             }
                             errorBody?.let { buf ->
@@ -756,17 +863,38 @@ internal class JournalExportTransferManager(
                                 fullPartialProbeBytes += length
                                 return
                             }
-                            val out = writer ?: return
+                            if (writer == null && comparing == null) return
                             if (length.toLong() > transfer.request.sizeBytes - bytesWritten) {
                                 throw ExportProtocolFailureException("checksum_mismatch")
                             }
-                            try {
-                                out.write(chunk, offset, length)
-                            } catch (e: Throwable) {
-                                throw DestinationWriteException(e)
+                            var at = offset
+                            var left = length
+                            comparing?.let { stored ->
+                                val known = minOf(left.toLong(), diskOffset - bytesWritten).toInt()
+                                if (!stored.holdsNext(chunk, at, known)) throw ExportDocumentChanged()
+                                transfer.hash.update(chunk, at, known)
+                                bytesWritten += known.toLong()
+                                at += known
+                                left -= known
+                                if (bytesWritten == diskOffset) {
+                                    comparing = null
+                                    stored.close()
+                                    if (!transfer.destination.supportsRandomWrite) {
+                                        throw IOException("Cannot resume this document in place")
+                                    }
+                                    transfer.destination.requireUnchanged(provenAt, transfer.hash.written())
+                                    writer = openForWriting(diskOffset, truncate = false)
+                                }
                             }
-                            transfer.hasher.update(chunk, offset, length)
-                            bytesWritten += length.toLong()
+                            if (left > 0) {
+                                try {
+                                    writer?.write(chunk, at, left)
+                                } catch (e: Throwable) {
+                                    throw DestinationWriteException(e, chunk.copyOfRange(at, at + left))
+                                }
+                                transfer.hash.update(chunk, at, left)
+                                bytesWritten += left.toLong()
+                            }
                             sessionBytes += length.toLong()
                             val nowMs = System.currentTimeMillis()
                             if (nowMs - lastEmitMs >= 200L || bytesWritten >= transfer.request.sizeBytes) {
@@ -776,6 +904,9 @@ internal class JournalExportTransferManager(
                                 val snap = lock.withLock {
                                     if (active !== transfer) return@withLock null
                                     transfer.bytesWritten = bytesWritten
+                                    transfer.written = transfer.hash.written()
+                                    // A pause during the write keeps its own state and status.
+                                    if (stoppedLocked()) return@withLock null
                                     if (bytesWritten - lastPersistBytes >= 4L * 1024L * 1024L) {
                                         lastPersistBytes = bytesWritten
                                         persistPausedStateLocked(transfer, "paused")
@@ -818,40 +949,15 @@ internal class JournalExportTransferManager(
                 // any provider flush/sync/close error fails the transfer AND no descriptor leaks.
                 val activeWriter = writer
                 writer = null
-                if (activeWriter != null) {
-                    var primaryError: Throwable? = null
-                    try {
-                        activeWriter.flush()
-                        if (activeWriter is FileOutputStream) {
-                            try {
-                                activeWriter.fd.sync()
-                            } catch (syncErr: Throwable) {
-                                val msg = syncErr.message?.lowercase(Locale.US) ?: ""
-                                if (isDiskSpaceError(syncErr) || "eio" in msg || "i/o error" in msg) {
-                                    throw syncErr
-                                }
-                            }
-                        }
-                    } catch (e: Throwable) {
-                        primaryError = e
-                    } finally {
-                        try {
-                            activeWriter.close()
-                        } catch (closeErr: Throwable) {
-                            if (primaryError == null) {
-                                primaryError = closeErr
-                            } else {
-                                primaryError.addSuppressed(closeErr)
-                            }
-                        }
-                    }
-                    if (primaryError != null) {
-                        throw DestinationWriteException(primaryError)
-                    }
+                try {
+                    activeWriter?.finishWriting()
+                } catch (e: Throwable) {
+                    throw DestinationWriteException(e)
                 }
             } catch (_: ExportDocumentChanged) {
                 // The provider now contains different bytes. Retire this attempt without
                 // deleting the document or offering a destructive retry from zero.
+                if (letGo()) return false
                 finishFailure(transfer, "dest_write_failed", deleteDocument = false)
                 return false
             } catch (_: FullPartialProbeConfirmedException) {
@@ -862,15 +968,7 @@ internal class JournalExportTransferManager(
                 runCatching { writer?.flush() }
                 runCatching { writer?.close() }
                 writer = null
-                lock.withLock {
-                    if (active === transfer) {
-                        transfer.bytesWritten = bytesWritten
-                        transfer.activeUpstream = null
-                        if (!transfer.userCancelled) {
-                            persistPausedStateLocked(transfer, "paused")
-                        }
-                    }
-                }
+                letGo()
                 if (drainClosed() && !transfer.userCancelled) {
                     pauseCurrent(null, "paused", transfer)
                 }
@@ -878,12 +976,7 @@ internal class JournalExportTransferManager(
             } catch (e: ExportProtocolFailureException) {
                 runCatching { writer?.close() }
                 writer = null
-                lock.withLock {
-                    if (active === transfer) {
-                        transfer.activeUpstream = null
-                    }
-                }
-                if (transfer.userCancelled) return false
+                if (letGo()) return false
                 finishFailure(
                     transfer,
                     e.code,
@@ -893,30 +986,20 @@ internal class JournalExportTransferManager(
             } catch (e: DestinationWriteException) {
                 runCatching { writer?.close() }
                 writer = null
-                lock.withLock {
-                    if (active === transfer) {
-                        transfer.activeUpstream = null
-                    }
-                }
-                if (transfer.userCancelled) return false
+                if (letGo()) return false
                 val code = if (isDiskSpaceError(e)) "insufficient_device_space" else "dest_write_failed"
                 finishFailure(
                     transfer,
                     code,
                     deleteDocument = !preserveExistingDocumentOnFailure,
+                    unfinished = e.unfinished,
                 )
                 return false
             } catch (e: Throwable) {
                 runCatching { writer?.flush() }
                 runCatching { writer?.close() }
                 writer = null
-                lock.withLock {
-                    if (active === transfer) {
-                        transfer.bytesWritten = bytesWritten
-                        transfer.activeUpstream = null
-                    }
-                }
-                if (transfer.userPaused || transfer.userCancelled) return false
+                if (letGo()) return false
                 if (e is JournalBrowserIdentityException) {
                     finishFailure(
                         transfer,
@@ -936,16 +1019,12 @@ internal class JournalExportTransferManager(
                 markDisconnectedPause(transfer, bytesWritten)
                 return false
             } finally {
+                runCatching { comparing?.close() }
                 runCatching { writer?.close() }
                 runCatching { upstream.close() }
-                lock.withLock {
-                    if (active === transfer) {
-                        transfer.activeUpstream = null
-                    }
-                }
             }
 
-            if (transfer.userPaused || transfer.userCancelled) return false
+            if (letGo()) return false
 
             if (responseStatus == 410) {
                 val parsed = errorBody?.toByteArray()?.let(::extractErrorCode)
@@ -971,8 +1050,7 @@ internal class JournalExportTransferManager(
 
             // Transition to verifying phase and check SHA-256 against the expected digest.
             val verifyingSnap = lock.withLock {
-                if (active !== transfer || transfer.userCancelled) return false
-                transfer.bytesWritten = bytesWritten
+                if (active !== transfer || transfer.userPaused || transfer.userCancelled) return false
                 publishLocked(
                     JournalExportStatusSnapshot(
                         exportId = transfer.request.exportId,
@@ -988,7 +1066,7 @@ internal class JournalExportTransferManager(
             }
             scheduler.onProgressUpdated(verifyingSnap, transfer.request.filename)
 
-            val readBack = transfer.destination.computeSha256AndSizeOrNull()
+            val readBack = transfer.destination.sha256AndSizeOrNull()
             if (readBack != null) {
                 val (actualSha, actualSize) = readBack
                 if (actualSize != transfer.request.sizeBytes ||
@@ -1029,7 +1107,7 @@ internal class JournalExportTransferManager(
             // stored document back. Report an honest unverified handoff only when a complete
             // single-pass write+flush+close succeeded in this attempt with a matching incoming SHA-256.
             val streamSha = if (!fullPartialProbeConfirmed && resumeOffset == 0L) {
-                transfer.hasher.digestHex()
+                transfer.hash.written().sha256
             } else {
                 null
             }
@@ -1096,13 +1174,18 @@ internal class JournalExportTransferManager(
         transfer: ActiveTransfer,
         errorCode: String,
         deleteDocument: Boolean = true,
+        unfinished: ByteArray = ByteArray(0),
     ) {
+        // Reading the document back can take a while, so it happens before the lock.
+        val owned = if (deleteDocument && transfer.ownsCreatedDocument) {
+            transfer.destination.proveOwned(lock.withLock { transfer.written }, unfinished)
+        } else {
+            null
+        }
         val snap = lock.withLock {
             val cur = active ?: return
-            if (cur !== transfer || cur.userCancelled) return
-            if (deleteDocument && cur.ownsCreatedDocument) {
-                cur.destination.deleteCreatedDocument()
-            }
+            if (cur !== transfer || cur.userPaused || cur.userCancelled) return
+            owned?.let(cur.destination::deleteIfUnchanged)
             active = null
             stateStore.clear()
             publishLocked(
@@ -1126,22 +1209,22 @@ internal class JournalExportTransferManager(
         transfer.userCancelled = true
         runCatching { transfer.activeUpstream?.close() }
         transfer.activeUpstream = null
-        val expected = transfer.bytesWritten
-        if (!transfer.ownsCreatedDocument || expected >= transfer.request.sizeBytes) return
+        val written = transfer.written
+        if (!transfer.ownsCreatedDocument || transfer.bytesWritten >= transfer.request.sizeBytes) return
         val destination = transfer.destination
         val uri = destination.uriString
         pendingCleanup[uri] = transfer
         scheduleCleanup(Runnable {
             // Provider I/O must not block the manager lock or notification receiver.
-            val size = runCatching { destination.currentSizeBytes() }.getOrNull()
+            val owned = destination.proveOwned(written)?.takeIf { it.size == written.bytes }
             val current = lock.withLock {
                 if (pendingCleanup[uri] !== transfer) return@withLock false
                 pendingCleanup.remove(uri)
-                size == expected && deleting.add(uri)
+                owned != null && deleting.add(uri)
             }
-            if (current) {
+            if (current && owned != null) {
                 try {
-                    destination.deleteCreatedDocument()
+                    destination.deleteIfUnchanged(owned)
                 } finally {
                     lock.withLock { deleting.remove(uri) }
                 }
@@ -1165,6 +1248,7 @@ internal class JournalExportTransferManager(
                 initialTransport = transfer.initialTransport,
                 pauseReason = pauseReason,
                 ownsCreatedDocument = transfer.ownsCreatedDocument,
+                written = transfer.written,
             ),
         )
     }
@@ -1193,8 +1277,8 @@ internal class JournalExportTransferManager(
             destination = dest,
             initialTransport = persisted.initialTransport,
             bytesWritten = restoredBytes,
-            hasher = ResumableSha256(),
             ownsCreatedDocument = persisted.ownsCreatedDocument,
+            written = persisted.written ?: WrittenPrefix.NONE,
             userPaused = true,
         )
         lock.withLock {
@@ -1219,7 +1303,12 @@ internal class JournalExportTransferManager(
     }
 
     private class ExportInterruptedException : RuntimeException()
-    private class DestinationWriteException(cause: Throwable) : IOException(cause.message, cause)
+
+    /** [unfinished] holds the bytes of a failed write, some of which the provider may have kept. */
+    private class DestinationWriteException(
+        cause: Throwable,
+        val unfinished: ByteArray = ByteArray(0),
+    ) : IOException(cause.message, cause)
     private class ExportProtocolFailureException(val code: String) : IOException(code)
     private class FullPartialProbeConfirmedException : IOException("full_partial_probe_confirmed")
 
@@ -1360,16 +1449,6 @@ internal class JournalExportTransferManager(
             val obj = parseJson(bytes.toString(Charsets.UTF_8)) as? Map<*, *>
             obj?.get("code") as? String
         }.getOrNull()
-
-        private fun isDiskSpaceError(t: Throwable): Boolean {
-            var cur: Throwable? = t
-            while (cur != null) {
-                val msg = cur.message?.lowercase(Locale.US) ?: ""
-                if ("enospc" in msg || "no space left" in msg || "edquot" in msg) return true
-                cur = cur.cause
-            }
-            return false
-        }
     }
 }
 

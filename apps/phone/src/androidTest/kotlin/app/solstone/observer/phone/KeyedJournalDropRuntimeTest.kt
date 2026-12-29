@@ -5,17 +5,20 @@ package app.solstone.observer.phone
 
 import android.Manifest
 import android.content.Context
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.webkit.WebView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -23,6 +26,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.pl.browser.BrowserHttpResponse
@@ -49,6 +53,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -578,6 +583,112 @@ class KeyedJournalDropRuntimeTest {
             }
         }
     }
+
+    /** Opens the journal, with [serve] answering for `/attachment`, and runs [block] on its page. */
+    private fun onJournalPage(serve: (BrowserResponseSink) -> Unit = {}, block: (WebView) -> Unit) {
+        val session = host.connect("page") { path, sink ->
+            (path == "/attachment").also { if (it) serve(sink) }
+        }
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            composeRule.waitUntil(15_000) {
+                composeRule.onAllNodesWithTag("journalMarkPill").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("journalMarkPill").performClick()
+            composeRule.waitUntil(15_000) { session.streamsOpened.get() >= 1 && page() != null }
+            val web = checkNotNull(page())
+            awaitDrawn(web)
+            block(web)
+        }
+    }
+
+    @Test
+    fun anImportFromAKeyedPageEndsWithThisJournalsReceiptOnly() {
+        assertNull(syncStores(context).identityStore.load())
+        val receipt = "20260102_030405"
+        onJournalPage { web ->
+            assertEquals("delivered $receipt", importFromPage(pairing.instanceId, receipt) { evaluate(web, it) })
+            assertEquals("gone undefined", importFromPage("another-journal", receipt) { evaluate(web, it) })
+        }
+    }
+
+    @Test
+    fun aKeyedAttachmentIsSavedWholeOrNotAtAll() {
+        assumeTrue("drives the emulator's own Files app", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        assertNull(syncStores(context).identityStore.load())
+        val bytes = ByteArray(300_000) { (it * 31 + it / 256).toByte() }
+        val name = "page-file-${System.nanoTime()}.bin"
+        val path = "/sdcard/Download/$name"
+        val breaks = AtomicBoolean(false)
+        val partSeen = AtomicBoolean(false)
+        val serve = { sink: BrowserResponseSink ->
+            sink.onStatusAndHeaders(
+                200,
+                "OK",
+                listOf(
+                    "Content-Type" to "application/octet-stream",
+                    "Content-Disposition" to "attachment; filename=$name",
+                    "Content-Length" to bytes.size.toString(),
+                ),
+            )
+            sink.onBodyChunk(bytes, 0, 100_000)
+            if (breaks.get()) {
+                waitUntil("the first part on disk", 15_000) { runShellText("stat -c %s $path").trim() == "100000" }
+                partSeen.set(true)
+                throw IOException("fixture connection failed")
+            }
+            sink.onBodyChunk(bytes, 100_000, bytes.size - 100_000)
+            sink.onComplete()
+        }
+        val failure = phoneText("android.journal.couldn.t.save.that.try")
+        val failed = { composeRule.onAllNodesWithText(failure).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            onJournalPage(serve) { web ->
+                evaluate(web, "document.body.innerHTML = '<a id=\"save\" href=\"/attachment\">save</a>'; true")
+                val ask = {
+                    evaluate(web, "document.getElementById('save').click(); true")
+                    waitUntil("the Files app", 15_000) { filesApp() != null }
+                }
+                val save = {
+                    waitUntil("the Files app's save button", 15_000) { pressInFilesApp("Save") }
+                    waitUntil("the Files app to close", 15_000) { filesApp() == null }
+                }
+
+                ask()
+                for (press in 1..3) {
+                    if (filesApp() == null) break
+                    runShell("input keyevent KEYCODE_BACK")
+                    val until = SystemClock.elapsedRealtime() + 3_000
+                    while (filesApp() != null && SystemClock.elapsedRealtime() < until) SystemClock.sleep(100)
+                }
+                assertNull("the picker was not dismissed", filesApp())
+                assertEquals("", runShellText("ls $path").trim())
+
+                ask()
+                breaks.set(true)
+                save()
+                waitUntil("the failure notice", 20_000) { failed() }
+                assertTrue("the save broke before anything was written", partSeen.get())
+                assertEquals("a broken save leaves no file", "", runShellText("ls $path").trim())
+                breaks.set(false)
+
+                ask()
+                save()
+                val whole = sha256().apply { update(bytes) }.hex()
+                waitUntil("the whole file", 15_000) { runShellText("sha256sum $path").substringBefore(' ') == whole }
+            }
+        } finally {
+            runShell("rm -f $path")
+        }
+    }
+
+    private fun filesApp(): AccessibilityNodeInfo? = instrumentation.uiAutomation.rootInActiveWindow
+        ?.takeIf { it.packageName?.contains("documentsui") == true }
+
+    private fun pressInFilesApp(label: String): Boolean =
+        filesApp()?.findAccessibilityNodeInfosByText(label).orEmpty().any { node ->
+            (node.text ?: node.contentDescription)?.toString().equals(label, ignoreCase = true) &&
+                node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }
 
     private fun findJournalHolder(web: WebView): JournalHolder? {
         var p = web.parent

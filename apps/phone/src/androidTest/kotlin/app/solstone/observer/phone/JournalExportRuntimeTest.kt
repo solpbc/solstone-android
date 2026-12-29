@@ -86,6 +86,7 @@ class JournalExportRuntimeTest {
         private val payload: ByteArray,
         private val etag: String,
         private val interruptFirstAttemptAt: Int? = null,
+        private val goneAfterFirstAttempt: Boolean = false,
     ) : JournalBrowserUpstream {
         val attempts = AtomicInteger(0)
         val seenRanges = mutableListOf<Pair<String?, String?>>()
@@ -109,6 +110,11 @@ class JournalExportRuntimeTest {
             val range = headers.firstOrNull { it.first.equals("range", ignoreCase = true) }?.second
             val ifRange = headers.firstOrNull { it.first.equals("if-range", ignoreCase = true) }?.second
             seenRanges += range to ifRange
+            if (goneAfterFirstAttempt && attempt > 1) {
+                responseSink.onStatusAndHeaders(404, "Not Found", emptyList())
+                responseSink.onComplete()
+                return
+            }
 
             if (range != null && range.startsWith("bytes=") && ifRange == etag) {
                 val start = range.removePrefix("bytes=").substringBefore('-').toInt()
@@ -312,6 +318,58 @@ class JournalExportRuntimeTest {
             tmpZip.delete()
         }
         stateFile.delete()
+    }
+
+    @Test
+    fun anExpiredPartialIsRemovedFromTheProviderOnlyWhileItHoldsWhatWasSaved() {
+        val payload = buildZipPayload(256 * 1024)
+        val sha = sha256Hex(payload)
+        val split = payload.size / 2
+        for (edited in listOf(false, true)) {
+            val docId = "seekable/expired-$edited.zip"
+            val uri = TestExportDocumentsProvider.documentUri(docId)
+            val upstream = ScriptedRuntimeUpstream(payload, "\"$sha\"", split, goneAfterFirstAttempt = true)
+            val stateFile = File(context.cacheDir, "export-runtime-expired.json").apply { delete() }
+            val manager = JournalExportTransferManager(
+                upstreamOpener = ExportUpstreamOpener { OpenedExportUpstream(upstream, "local") },
+                spaceProbe = { 500_000_000L },
+                destinationReopener = { u, name -> SafExportDestination(context, android.net.Uri.parse(u), name) },
+                stateStore = ExportStateStore(stateFile),
+                schedulerFactory = { mgr ->
+                    object : ExportExecutionScheduler {
+                        override fun scheduleRun(estimatedRemainingBytes: Long) {
+                            Thread { mgr.runTransferAttemptBlocking() }.start()
+                        }
+                        override fun onProgressUpdated(snapshot: JournalExportStatusSnapshot, filename: String) = Unit
+                        override fun onEnded(snapshot: JournalExportStatusSnapshot) = Unit
+                    }
+                },
+            )
+            val request = JournalExportStartRequest(
+                exportId = "exp_rt_expired",
+                downloadPath = "/app/export/api/ready/exp_rt_expired/download",
+                filename = "expired.zip",
+                sizeBytes = payload.size.toLong(),
+                sha256 = sha,
+                etag = "\"$sha\"",
+                mode = "full",
+            )
+            manager.start(request, { _, picked -> picked(SafExportDestination(context, uri, "expired.zip")) }) {}
+            waitForPhase(manager, "paused")
+            val kept = payload.copyOf(split)
+            if (edited) {
+                kept[split / 2] = (kept[split / 2] + 1).toByte()
+                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(kept) }
+            }
+            manager.resume(request.exportId)
+            val wanted = if (edited) "dest_write_failed" else "export_expired"
+            awaitCondition(description = wanted) { manager.currentSnapshot().errorCode == wanted }
+            val removed = context.contentResolver
+                .call(TestExportDocumentsProvider.authorityUri(), "wasDeleted", docId, null)!!.getBoolean("deleted")
+            assertEquals("edited=$edited", !edited, removed)
+            if (edited) assertArrayEquals(kept, readCapturedBytes(docId))
+            stateFile.delete()
+        }
     }
 
     @Test

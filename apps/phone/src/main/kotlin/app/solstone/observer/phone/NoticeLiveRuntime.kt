@@ -6,6 +6,7 @@ package app.solstone.observer.phone
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import app.solstone.core.diagnostics.DiagEvent
 import app.solstone.core.identity.GraphRevisions
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
@@ -16,6 +17,7 @@ import app.solstone.core.pl.isPairingTrustRefusal
 import app.solstone.core.pl.openPairingClient
 import app.solstone.core.push.NOTICE_NOTIFICATION_ID
 import app.solstone.core.push.NOTICE_PARK_MS
+import app.solstone.core.push.NoticeBanner
 import app.solstone.core.push.NoticeFetch
 import app.solstone.core.push.NoticeLane
 import app.solstone.core.push.NoticePageSample
@@ -75,8 +77,8 @@ internal fun startNoticeLive(context: Context) {
         val app = context.applicationContext
         val poster = JournalPushPoster(app) { currentNoticeScope(app) }
         val noticePoster = object : NoticePoster {
-            override fun post(tag: String, title: String, body: String, openPath: String?): Boolean =
-                poster.postTagged(tag, title, body, openPath)
+            override fun post(tag: String, title: String, body: String, openPath: String?, mark: String): Boolean =
+                poster.postTagged(tag, title, body, openPath, mark)
 
             override fun cancel(tag: String) {
                 poster.cancelTagged(tag)
@@ -94,11 +96,13 @@ internal fun startNoticeLive(context: Context) {
             scope = { currentNoticeScope(app) },
             transport = transport,
             poster = noticePoster,
-            store = NoticeStore(File(app.filesDir, "notice-live.json")),
+            store = NoticeStore(File(app.filesDir, "notice-live.json")) { failure ->
+                PhoneDiagLog.emit(DiagEvent.CaughtException(site = "notice-save", type = failure.javaClass.simpleName))
+            },
             permission = { noticeChannelAllowsNow(app) },
             preference = { syncStores(app).pushRegistration?.ownerOn == true },
             visibleRaw = { NoticePageSample.read() },
-            activeOsIds = { activeNoticeTags(app) },
+            activeBanners = { activeNoticeBanners(app) },
             requestVisibleRefresh = { NoticePageSample.requestRefresh() },
         )
         val pace = Object()
@@ -287,12 +291,15 @@ private fun noticeChannelAllowsNow(context: Context): Boolean {
     return noticeChannelAllowsPost(enabled, importance)
 }
 
-private fun activeNoticeTags(context: Context): List<String>? {
+internal fun activeNoticeBanners(context: Context): List<NoticeBanner>? {
     val manager = context.getSystemService(NotificationManager::class.java) ?: return null
     return try {
         manager.activeNotifications
             .filter { it.id == NOTICE_NOTIFICATION_ID }
-            .mapNotNull { it.tag }
+            .mapNotNull { posted ->
+                val tag = posted.tag ?: return@mapNotNull null
+                NoticeBanner(tag, posted.notification.extras?.getString(JournalPushPoster.EXTRA_NOTICE_MARK))
+            }
     } catch (_: Throwable) {
         null
     }

@@ -23,6 +23,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - the glow guide showed the wrong half to tap for the rear camera. when you start with the front camera and split the view, the guide now shows a tap on the bottom half.
 - in Burmese, counts, dates, file sizes, and other numbers in the app could show Myanmar digits instead of the 0-9 digits used in the surrounding text. they now use 0-9 digits.
 - in tile names and page titles, some letters in Vietnamese names and words, like the "Đ" in "Đặng", could show in a different typeface from the rest of the word. now the whole word matches.
+- on some phones, saving a file from a page in your journal always failed. it now saves. if a save fails, the app removes the unfinished file it made, but doesn't delete one that already had something in it or has changed since.
+- on some phones, a file you brought in through a page in your journal could disappear from that page once it arrived. the page now shows that it's in your journal.
+- if you'd changed an unfinished journal export file, continuing or canceling the export could add to it or delete it. the app now checks that the file holds only what it saved. if it doesn't, or the app can't tell, it leaves the file alone.
+- pausing a journal export could leave it looking like it was still saving, with no resume button. it now stays paused until you resume or cancel it.
+- notifications from your journal could stay on screen after you turned them off or unpaired your phone, if the app couldn't write to phone storage. they now clear, including after the app restarts.
 
 ## [2.1.85] - 2026-12-29
 

@@ -9,9 +9,6 @@ import app.solstone.core.i18n.JOURNAL_LOCALE_HEADER
 import app.solstone.core.i18n.journalLocaleHeaderValue
 import app.solstone.platform.persistence.room.ImportHandoffStatus
 import app.solstone.core.i18n.phoneText
-import app.solstone.core.pl.browser.BrowserResponseSink
-import app.solstone.platform.work.JournalBrowserUpstreamAdapter
-import app.solstone.platform.work.syncStores
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -199,6 +196,7 @@ internal fun JournalSheet(
     deviceLock: DashboardDeviceLock? = null,
     presentation: JournalMarkPresentation,
     sessionFactory: () -> JournalSheetSession,
+    pageJournal: PageJournal? = null,
     onClose: () -> Unit,
     onPairingRepair: () -> Unit,
     target: JournalSheetTarget = JournalSheetTarget.Normal(),
@@ -327,6 +325,7 @@ internal fun JournalSheet(
             onFailed = { failed = it },
             onLoaded = { pendingOfflineRetry = false },
             onTileRecordLeft = onTileRecordLeft,
+            pageJournal = pageJournal,
             shown = shown,
             preparing = !shown && hold.start != null,
             backCapable = backCapable,
@@ -884,6 +883,7 @@ private fun JournalBrowserPane(
     onFailed: (Boolean) -> Unit = {},
     onLoaded: () -> Unit = {},
     onTileRecordLeft: () -> Unit = {},
+    pageJournal: PageJournal?,
     shown: Boolean,
     preparing: Boolean,
     backCapable: Boolean = false,
@@ -1142,17 +1142,14 @@ private fun JournalBrowserPane(
         }
     }
     // Same-origin WebView downloads (media/attachments with Content-Disposition: attachment) save via SAF.
-    val webDownloadPending = remember { arrayOfNulls<Pair<String, String>>(1) }
+    val webDownloadPending = remember { arrayOfNulls<PendingPageDownload>(1) }
     val createDownloadDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val pending = webDownloadPending[0]
         webDownloadPending[0] = null
         if (pending != null && uri != null) {
-            val (requestPath, _) = pending
-            val app = context.applicationContext
-            importHostReads.execute {
-                val ok = streamSameOriginDownloadToSaf(app, requestPath, uri)
-                if (!ok) {
-                    runCatching { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
+            val destination = SafExportDestination(context.applicationContext, uri, pending.suggestedName)
+            pageSaves.execute {
+                if (!savePageDownload(pending.journal, pending.path, destination)) {
                     hostView.post {
                         if (alive.get()) notice = SAVE_FAILURE
                     }
@@ -1163,12 +1160,12 @@ private fun JournalBrowserPane(
     val onSameOriginDownload: (String, String?, String?) -> Unit = { downloadUrl, contentDisposition, mimeType ->
         val parsed = runCatching { java.net.URI(downloadUrl) }.getOrNull()
         val rawPath = parsed?.rawPath
-        if (rawPath.isNullOrBlank()) {
+        if (rawPath.isNullOrBlank() || pageJournal == null) {
             if (alive.get()) notice = SAVE_FAILURE
         } else {
             val fullPath = if (parsed.rawQuery != null) "$rawPath?${parsed.rawQuery}" else rawPath
             val suggested = android.webkit.URLUtil.guessFileName(downloadUrl, contentDisposition, mimeType)
-            webDownloadPending[0] = fullPath to suggested
+            webDownloadPending[0] = PendingPageDownload(pageJournal, fullPath, suggested)
             try {
                 createDownloadDoc.launch(suggested)
             } catch (_: RuntimeException) {
@@ -1491,6 +1488,7 @@ private fun JournalBrowserPane(
                 return@DisposableEffect onDispose {}
             }
             val webView = createJournalWebView(
+                pageJournal = pageJournal,
                 preparing = preparing,
                 wake = { if (shownNow.value) awake.value() },
                 deviceLock = deviceLock,
@@ -2257,6 +2255,7 @@ internal fun createJournalWebView(
     onRetryableFailureForView: ((WebView) -> Unit)? = null,
     onRenderProcessGone: ((WebView, RenderProcessGoneDetail) -> Unit)? = null,
     deviceLock: DashboardDeviceLock? = null,
+    pageJournal: PageJournal? = null,
     preparing: Boolean = false,
     wake: () -> Unit = {},
     localeTagProvider: () -> String? = { journalLocaleHeaderValue() },
@@ -2522,6 +2521,7 @@ internal fun createJournalWebView(
                 url = origin,
                 continuity = dashboardPort?.continuity,
                 backContract = backContract,
+                pageJournal = pageJournal,
                 openPicker = it,
                 pickExportDestination = pickExportDestination,
                 openAuthBrowser = openAuthBrowser,
@@ -2577,6 +2577,14 @@ private fun applyJournalWebHostUserAgent(
 private val importHostReads by lazy {
     java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "import-host").apply { isDaemon = true } }
 }
+
+/** Page file saves, apart from [importHostReads] so a long one never holds up an import's status. */
+private val pageSaves by lazy {
+    java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "page-save").apply { isDaemon = true } }
+}
+
+/** A page file waiting for the owner to pick where it goes, with the journal its page came from. */
+private class PendingPageDownload(val journal: PageJournal, val path: String, val suggestedName: String)
 
 /** The journal's origin (`scheme://host:port`) for a URL the bridge serves it at. */
 internal fun journalOriginOf(url: String): String? {
@@ -2662,6 +2670,7 @@ internal fun installJournalImportHost(
     url: String,
     continuity: DashboardContinuity? = null,
     backContract: BackHostContract? = null,
+    pageJournal: PageJournal? = null,
     openPicker: (Boolean, (List<Uri>?) -> Unit) -> Unit,
     pickExportDestination: ((String, (ExportDestination?) -> Unit) -> Unit)? = null,
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
@@ -2715,8 +2724,6 @@ internal fun installJournalImportHost(
     } else {
         null
     }
-    val identityStore = syncStores(app).identityStore
-    val documentJournal = identityStore.load()?.instanceId
     val tilePins = tilePinsOverride ?: (app as? PhoneApplication)?.tilePins
     val tilesAvailable = { tilePins?.tilesAvailable() == true }
     val resolvedBackContract = (backContract ?: runCatching {
@@ -2740,7 +2747,7 @@ internal fun installJournalImportHost(
         itemFor = { uri: Uri -> app.contentResolver.intakeItemFor(uri) },
         submit = { items, done -> intake.submit(items, onDone = done) },
         status = { id ->
-            if (identityStore.load()?.instanceId == documentJournal) intake.store.handoffStatus(id, documentJournal)
+            if (pageJournal?.stillCurrent() == true) intake.store.handoffStatus(id, pageJournal.instanceId)
             else ImportHandoffStatus("gone")
         },
         background = { work -> importHostReads.execute(work) },
@@ -2789,58 +2796,6 @@ internal fun installJournalImportHost(
         PhoneDiagLog.emit(DiagEvent.JournalBrowser(eventClass = "import-host", outcome = "refused"))
         null
     }
-}
-
-private fun streamSameOriginDownloadToSaf(
-    appContext: android.content.Context,
-    requestPath: String,
-    destinationUri: Uri,
-): Boolean {
-    return runCatching {
-        val stores = syncStores(appContext)
-        val adapter = JournalBrowserUpstreamAdapter(
-            publisher = stores.publisher,
-            guard = stores.handshakeGuard,
-        )
-        val upstream = adapter.open()
-        var writer: java.io.OutputStream? = null
-        var okStatus = false
-        try {
-            upstream.requestStreaming(
-                method = "GET",
-                path = requestPath,
-                headers = emptyList(),
-                bodySource = null,
-                responseSink = object : BrowserResponseSink {
-                    override fun onStatusAndHeaders(status: Int, reason: String, headers: List<Pair<String, String>>) {
-                        if (status !in 200..299) {
-                            throw java.io.IOException("download returned HTTP $status")
-                        }
-                        okStatus = true
-                        val pfd = appContext.contentResolver.openFileDescriptor(destinationUri, "wt")
-                            ?: appContext.contentResolver.openFileDescriptor(destinationUri, "w")
-                            ?: throw java.io.IOException("could not open SAF destination")
-                        writer = android.os.ParcelFileDescriptor.AutoCloseOutputStream(pfd)
-                    }
-
-                    override fun onBodyChunk(chunk: ByteArray, offset: Int, length: Int) {
-                        if (okStatus && length > 0) {
-                            writer?.write(chunk, offset, length)
-                        }
-                    }
-
-                    override fun onComplete() {
-                        writer?.flush()
-                    }
-                },
-            )
-            okStatus
-        } finally {
-            runCatching { writer?.flush() }
-            runCatching { writer?.close() }
-            runCatching { upstream.close() }
-        }
-    }.getOrDefault(false)
 }
 
 private fun emitInvalidJournalWebHostContract() {

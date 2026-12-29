@@ -28,16 +28,31 @@ internal data class NoticeStoreUpdate<T>(
     val result: T,
 )
 
-class NoticeStore(private val file: File) {
+class NoticeStore(
+    private val file: File,
+    /** Hears the first failure of each stretch of failing saves. */
+    private val onSaveFailed: (Exception) -> Unit = {},
+) {
     private val lock = ReentrantLock()
     private var cached: NoticeStoreState? = null
+    private var unsaved = false
 
+    /**
+     * Always returns the block's result, even when the file can't be written: the caller has banners
+     * to clear either way. Memory keeps the new state and the next call tries the save again.
+     */
     internal fun <T> withLock(block: (NoticeStoreState) -> NoticeStoreUpdate<T>): T = lock.withLock {
         val current = loadLocked()
         val update = block(current)
         cached = update.state
-        if (update.persist && update.state.book != null) {
-            saveLocked(update.state)
+        if ((update.persist || unsaved) && update.state.book != null) {
+            unsaved = try {
+                saveLocked(update.state)
+                false
+            } catch (e: Exception) {
+                if (!unsaved) onSaveFailed(e)
+                true
+            }
         }
         update.result
     }
