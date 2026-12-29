@@ -46,7 +46,7 @@ internal fun watchDigits(resources: Resources, text: String): String =
     watchDigits(text, primaryWatchLocaleOrDefault(resources), resources.getString(WatchMessage.DETAILS.resource))
 
 internal fun watchDigits(text: String, locale: Locale, ourText: String): String =
-    if (ourText.any { it in '\u0900'..'\u097f' }) messageDigits(text, locale) else text
+    if (ourText.any { it in '\u0900'..'\u097f' || it in '\u1000'..'\u109f' }) messageDigits(text, locale) else text
 
 /** The time now as this watch writes it. */
 internal fun watchTimeNow(context: Context): String =

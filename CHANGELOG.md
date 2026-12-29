@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- in Burmese, counts, dates, file sizes, and other numbers in the app could show Myanmar digits instead of the 0-9 digits used in the surrounding text. they now use 0-9 digits.
 - in Hindi and Burmese, when something answered instead of your journal and didn't show a mark, the label under "what answered" could read awkwardly. it now reads naturally.
 - if you'd stopped intake and turning audio on from the home-screen widget or Quick Settings tile couldn't save your choice, intake could start running again. now intake stays stopped.
 - if turning audio off couldn't save your choice, the notification didn't always show "needs attention". now it matches home and the widget.

@@ -38,16 +38,19 @@ fun interface PhoneTextReader {
 fun phoneLocale(): Locale = PhoneText.locale()
 
 /**
- * The language to give a number or `java.text` date formatter. Android writes Marathi numbers in
- * Devanagari digits by default, and our messages use 0-9. Never send this tag anywhere: it is only
- * for formatting.
+ * The language to give a number or `java.text` date formatter. Android writes Marathi and Burmese
+ * numbers in native digits by default, and our messages use 0-9. Never send this tag anywhere: it
+ * is only for formatting.
  */
 fun numberLocale(locale: Locale = phoneLocale()): Locale =
-    if (locale.language == "mr") Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build() else locale
+    if (locale.language == "mr" || locale.language == "my") Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build() else locale
 
 /** Text a system formatter already wrote in [locale], with the digits our messages use. */
-fun messageDigits(text: String, locale: Locale): String =
-    if (locale.language == "mr") text.map { if (it in '\u0966'..'\u096f') '0' + (it - '\u0966') else it }.joinToString("") else text
+fun messageDigits(text: String, locale: Locale): String = when (locale.language) {
+    "mr" -> text.map { if (it in '\u0966'..'\u096f') '0' + (it - '\u0966') else it }.joinToString("")
+    "my" -> text.map { if (it in '\u1040'..'\u1049') '0' + (it - '\u1040') else it }.joinToString("")
+    else -> text
+}
 
 /**
  * The count to pick a plural form by. Android 8 to 10 still give a Marathi 0 the singular noun, and

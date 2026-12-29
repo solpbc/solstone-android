@@ -19,10 +19,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Android's own Marathi numbers, dates and plurals, against the ones our messages expect. */
+/** Android's own Marathi and Burmese numbers, dates and plurals, against the ones our messages expect. */
 @RunWith(AndroidJUnit4::class)
 class NumberLocaleNativeTest {
     private val marathi = Locale.forLanguageTag("mr-IN")
+    private val burmese = Locale.forLanguageTag("my-MM")
 
     @Test
     fun marathiNumbersAndDatesUseTheDigitsInOurMessages() {
@@ -37,6 +38,21 @@ class NumberLocaleNativeTest {
         // Android's default is what the helpers are for.
         assertEquals("\u0967\u0968", NumberFormat.getIntegerInstance(marathi).format(12))
         assertEquals("12", messageDigits(NumberFormat.getIntegerInstance(marathi).format(12), marathi))
+    }
+
+    @Test
+    fun burmeseNumbersAndDatesUseTheDigitsInOurMessages() {
+        val number = NumberFormat.getNumberInstance(numberLocale(burmese))
+        assertEquals("0", number.format(0))
+        assertEquals("0.5", number.format(0.5))
+        assertEquals("1,234,567.5", number.format(1_234_567.5))
+        val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, numberLocale(burmese))
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(1_798_466_700_000))
+        assertTrue(date, date.contains("28") && date.contains("14:05"))
+        assertFalse(date, date.any { it in '\u1040'..'\u1049' })
+        // Android's default is what the helpers are for.
+        assertEquals("\u1041\u1042", NumberFormat.getIntegerInstance(burmese).format(12))
+        assertEquals("12", messageDigits(NumberFormat.getIntegerInstance(burmese).format(12), burmese))
     }
 
     @Test
