@@ -27,6 +27,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - if you still had to confirm your journal's mark, or pairing stopped partway, the app could say your journal was offline. now status says what's left to do, with a button to do it.
 - if your phone ran out of space just as an audio recording was being saved, the app could delete it. now it keeps the recording and tries again the next time the app starts.
 - on android 11 and older, a calendar with a lot of events could stop coming into your journal. now it keeps coming in.
+- with large text, the question marks that show when your journal's mark isn't available could be cut off. now they fit.
+- when a button's label took two lines, the second line started at the left. now both are centered.
 
 ## [2.1.84] - 2026-12-28
 
