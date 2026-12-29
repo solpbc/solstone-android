@@ -913,7 +913,7 @@ class JournalFoldRuntimeTest {
 
     private fun openTile(locked: Boolean = false) {
         onMain {
-            app.webTiles.open(WebTileOpenRequest(MadeUpTile.ID, "off", 0, deviceLock = locked, lockEpoch = app.webTiles.lockEpoch)) {}
+            app.webTiles.open(WebTileOpenRequest(MadeUpTile.ID, "off", 0, pairing = checkNotNull(PhoneJournalTestHooks.tilesPairing), deviceLock = locked, lockEpoch = app.webTiles.lockEpoch)) {}
         }
         waitUntil("the made-up tile", 20_000) { tileField() != null }
     }

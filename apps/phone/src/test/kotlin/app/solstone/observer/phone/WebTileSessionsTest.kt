@@ -3,6 +3,7 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.TilesAvailability
@@ -29,6 +30,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WebTileSessionsTest {
+    private val pairing = PairingGeneration("journal", "cert")
+    private fun freshRead(seq: Long, status: TilesStatus) = TilesFresh(seq, status, pairing)
     private val tileId = "tl_0123456789abcdef01234567"
     private val dir: File = Files.createTempDirectory("web-tiles").toFile()
     private val queue = ArrayDeque<Runnable>()
@@ -56,6 +59,8 @@ class WebTileSessionsTest {
     private val clientsClosed = mutableListOf<Int>()
     private var onClientClose: () -> Unit = {}
     private var clientSerial = 0
+    private val attempts = mutableListOf<Pair<Int, String>>()
+    private val read = """{"id":"next","op":"store.get"}"""
 
     private fun descriptorJson(aliasSize: Int? = null) = toJson(
         mapOf(
@@ -74,8 +79,11 @@ class WebTileSessionsTest {
     private inner class FakeClient : PlHttpClient, Closeable {
         val serial = ++clientSerial
         var closed = false
+        private var dropped = false
         override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
-            if (down || closed) throw IOException("unreachable")
+            if (path.endsWith("/data")) attempts += serial to body!!.decodeToString()
+            if (down) dropped = true
+            if (dropped || closed) throw IOException("unreachable")
             requests += "$method $path"
             val reply = when {
                 path == "/api/system/status" -> statusReply()
@@ -136,8 +144,12 @@ class WebTileSessionsTest {
 
     private var inputs = 0
     private var tokenSeq = 0
+    private var authorized = pairing
     private val sessions: WebTileSessions = WebTileSessions(
-        connect = { FakeClient() },
+        connect = { expected, _ ->
+            if (expected != authorized) throw TileAccessRevoked()
+            FakeClient()
+        },
         cacheDir = dir,
         effects = effects,
         worker = Executor(queue::addLast),
@@ -151,7 +163,7 @@ class WebTileSessionsTest {
 
     private val results = mutableListOf<WebTileOpenResult>()
     private fun req(revision: String? = "off", seq: Long = 5, deviceLock: Boolean = false) =
-        WebTileOpenRequest(tileId, revision, seq, deviceLock, sessions.lockEpoch)
+        WebTileOpenRequest(tileId, revision, seq, deviceLock, sessions.lockEpoch, pairing)
 
     private fun opened(revision: String? = "off", seq: Long = 5, deviceLock: Boolean = false): WebTileSession {
         val s = sessions.open(req(revision, seq, deviceLock)) { results += it }
@@ -280,15 +292,15 @@ class WebTileSessionsTest {
     @Test
     fun revocationAdvancesThePendingOpenEpochEvenWithNoActiveView() {
         val on = TilesStatus(TilesAvailability.On("p"), "r1")
-        sessions.onFresh(TilesFresh(1, on))
+        sessions.onFresh(freshRead(1, on))
         var seq = 1L
         for (next in listOf(on.copy(dashboardLockRevision = "r2"), on.copy(dashboardLockRevision = null),
             TilesStatus(TilesAvailability.Off), null)) {
             val before = sessions.lockEpoch
-            sessions.onFresh(TilesFresh(++seq, on))
+            sessions.onFresh(freshRead(++seq, on))
             assertEquals(before, sessions.lockEpoch)
-            sessions.onFresh(next?.let { TilesFresh(++seq, it) })
-            sessions.onFresh(TilesFresh(++seq, on))
+            sessions.onFresh(next?.let { freshRead(++seq, it) })
+            sessions.onFresh(freshRead(++seq, on))
             assertTrue(sessions.lockEpoch > before)
         }
     }
@@ -407,7 +419,7 @@ class WebTileSessionsTest {
         }
         onClientClose = {
             onClientClose = {}
-            sessions.onFresh(TilesFresh(6, TilesStatus(TilesAvailability.On("p"), "changed")))
+            sessions.onFresh(freshRead(6, TilesStatus(TilesAvailability.On("p"), "changed")))
         }
         val next = sessions.open(req()) { results += it }
         drain()
@@ -451,12 +463,12 @@ class WebTileSessionsTest {
         val s = opened(revision = "r3", seq = 5)
         val got = revokes(s)
         val on = TilesAvailability.On("p1")
-        sessions.onFresh(TilesFresh(5, TilesStatus(on, "r9")))
-        sessions.onFresh(TilesFresh(6, TilesStatus(on, "r3")))
-        sessions.onFresh(TilesFresh(7, TilesStatus(TilesAvailability.Unknown, null)))
-        sessions.onFresh(TilesFresh(8, TilesStatus(TilesAvailability.Unavailable, null)))
+        sessions.onFresh(freshRead(5, TilesStatus(on, "r9")))
+        sessions.onFresh(freshRead(6, TilesStatus(on, "r3")))
+        sessions.onFresh(freshRead(7, TilesStatus(TilesAvailability.Unknown, null)))
+        sessions.onFresh(freshRead(8, TilesStatus(TilesAvailability.Unavailable, null)))
         assertTrue(got.isEmpty())
-        sessions.onFresh(TilesFresh(9, TilesStatus(on, null)))
+        sessions.onFresh(freshRead(9, TilesStatus(on, null)))
         assertEquals(listOf(WebTileClose.SILENT), got)
     }
 
@@ -464,11 +476,11 @@ class WebTileSessionsTest {
     fun tilesTurningOffOrTheRevisionMovingCloses() {
         val a = opened(revision = "off")
         val gotA = revokes(a)
-        sessions.onFresh(TilesFresh(6, TilesStatus(TilesAvailability.Off, null)))
+        sessions.onFresh(freshRead(6, TilesStatus(TilesAvailability.Off, null)))
         assertEquals(listOf(WebTileClose.SILENT), gotA)
         val b = opened(revision = "off")
         val gotB = revokes(b)
-        sessions.onFresh(TilesFresh(7, TilesStatus(TilesAvailability.On("p"), "r1")))
+        sessions.onFresh(freshRead(7, TilesStatus(TilesAvailability.On("p"), "r1")))
         assertEquals(listOf(WebTileClose.SILENT), gotB)
     }
 
@@ -592,7 +604,7 @@ class WebTileSessionsTest {
 
     @Test
     fun theIdleIntervalIsTheLastPolicyElseSixtySecondsAndOnlyWithTheLockOn() {
-        sessions.onFresh(TilesFresh(4, TilesStatus(TilesAvailability.On("p1"), "r3")))
+        sessions.onFresh(freshRead(4, TilesStatus(TilesAvailability.On("p1"), "r3")))
         sessions.notePolicy(300)
         val a = opened(revision = "r3")
         val gotA = revokes(a)
@@ -672,7 +684,7 @@ class WebTileSessionsTest {
 
     @Test
     fun aPolicySeenAtAnotherRevisionDoesNotSetTheInterval() {
-        sessions.onFresh(TilesFresh(4, TilesStatus(TilesAvailability.On("p1"), "r3")))
+        sessions.onFresh(freshRead(4, TilesStatus(TilesAvailability.On("p1"), "r3")))
         sessions.notePolicy(900)
         val s = opened(revision = "r4", seq = 6) // the timeout changed since: a new revision
         assertEquals(60_000L, s.idleMs)
@@ -683,7 +695,7 @@ class WebTileSessionsTest {
 
     @Test
     fun theDeviceLockAloneIsAlwaysThreeHundredSeconds() {
-        sessions.onFresh(TilesFresh(4, TilesStatus(TilesAvailability.On("p1"), "r3")))
+        sessions.onFresh(freshRead(4, TilesStatus(TilesAvailability.On("p1"), "r3")))
         sessions.notePolicy(60) // a PIN policy seen earlier doesn't carry over
         val s = opened(revision = "off", deviceLock = true)
         assertEquals(300_000L, s.idleMs)
@@ -1206,6 +1218,175 @@ class WebTileSessionsTest {
         assertNotNull(sessions.attach(s.token))
     }
 
+    private fun expectTemporary(s: WebTileSession, message: String) {
+        val reply = parseJson(assertNotNull(sessions.relay(s, message))) as Map<*, *>
+        assertEquals((parseJson(message) as Map<*, *>)["id"], reply["id"])
+        assertEquals("temporary_failure", (reply["error"] as Map<*, *>)["code"])
+        assertNotNull(sessions.attach(s.token))
+    }
+
+    private fun disconnected(): WebTileSession {
+        val s = opened()
+        down = true
+        expectTemporary(s, """{"id":"lost","op":"store.get"}""")
+        down = false
+        requests.clear()
+        return s
+    }
+
+    @Test
+    fun aLostWriteReplyNeverReplaysAndANewReadUsesAFreshClient() {
+        val s = opened()
+        val write = """{"id":"write","op":"store.set","params":{"key":"k","value":1}}"""
+        var accepted = 0
+        dataReply = { _, _ ->
+            accepted++
+            down = true
+            throw IOException("lost response")
+        }
+        expectTemporary(s, write)
+        assertEquals(1, accepted)
+        assertEquals(listOf(1 to write), attempts)
+        expectTemporary(s, """{"id":"offline"}""")
+        down = false
+        requests.clear()
+        dataReply = { sid, _ -> ok("""{"tile_reply":{"ok":true,"from":"$sid"}}""") }
+        val reply = parseJson(assertNotNull(sessions.relay(s, read))) as Map<*, *>
+        assertEquals("s1", reply["from"])
+        assertEquals(listOf(write, read), attempts.map { it.second })
+        assertTrue(attempts.last().first > 1)
+        assertTrue(1 in clientsClosed)
+        assertEquals(listOf("GET /api/system/status", "GET /app/tiles/api/tiles/$tileId/package",
+            "POST /app/tiles/api/sessions/s1/data"), requests)
+        assertEquals(1, openCount)
+        assertEquals(listOf(s.token), started)
+    }
+
+    @Test
+    fun uncertainRecoveryNeverLeavesAnUncheckedClient() {
+        val s = disconnected()
+        val goodStatus = statusReply
+        val goodPackage = packageReply
+        statusReply = { HttpResponse(503, emptyMap(), ByteArray(0)) }
+        expectTemporary(s, read)
+        statusReply = goodStatus
+        packageReply = { ok("{}") }
+        expectTemporary(s, read)
+        assertEquals(1, attempts.size)
+        packageReply = goodPackage
+        assertNotNull(sessions.relay(s, read))
+        assertEquals(3, requests.count { it == "GET /api/system/status" })
+        assertEquals(2, attempts.size)
+    }
+
+    @Test
+    fun appLockDuringRecoveryClosesSilentlyBeforeAnyData() {
+        val s = disconnected()
+        val got = revokes(s)
+        val before = sessions.lockEpoch
+        val good = packageReply
+        packageReply = {
+            sessions.onLock()
+            good()
+        }
+        assertNull(sessions.relay(s, read))
+        assertEquals(before + 1, sessions.lockEpoch)
+        assertEquals(listOf(WebTileClose.SILENT), got)
+        assertNull(sessions.attach(s.token))
+        assertEquals(1, attempts.size)
+        assertTrue(2 in clientsClosed)
+        drain()
+        assertTrue(liveSessions.isEmpty())
+    }
+
+    @Test
+    fun recoveryAndCleanupCannotFollowAReplacementPairingBeforeNotification() {
+        val s = disconnected()
+        val got = revokes(s)
+        authorized = pairing.copy(clientCertFingerprint = "another-cert")
+        assertNull(sessions.relay(s, read))
+        assertEquals(listOf(WebTileClose.SILENT), got)
+        drain()
+        assertEquals(1, clientSerial)
+        assertEquals(1, attempts.size)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun recoveryRejectsRemovalRefusalAndPackageSwap() {
+        for (code in listOf(404, 403, 200)) {
+            packageReply = { ok(descriptorJson()) }
+            val s = disconnected()
+            val got = revokes(s)
+            val before = attempts.size
+            packageReply = {
+                if (code == 200) {
+                    manifest = "replacement".encodeToByteArray()
+                    ok(descriptorJson())
+                } else HttpResponse(code, emptyMap(), """{"reason_code":"tile_not_found"}""".encodeToByteArray())
+            }
+            assertNull(sessions.relay(s, read))
+            assertEquals(before, attempts.size)
+            assertEquals(if (code == 403) WebTileClose.SILENT else WebTileClose.ENDED, got.single())
+            assertNull(sessions.attach(s.token))
+        }
+    }
+
+    @Test
+    fun hidingOrReloadingDuringRecoveryWithholdsTheCall() {
+        val s = disconnected()
+        val good = packageReply
+        packageReply = { sessions.visible(s, false); good() }
+        expectTemporary(s, read)
+        expectTemporary(s, read)
+        sessions.visible(s, true)
+        packageReply = { sessions.reload(s, s.hostGeneration); good() }
+        assertNull(sessions.relay(s, read))
+        assertEquals(1, attempts.size)
+        packageReply = good
+        assertNotNull(sessions.relay(s, read))
+        assertEquals(2, attempts.size)
+        assertTrue(journalOpens.isEmpty())
+    }
+
+    @Test
+    fun hidingDuringTheFirstRecoveredPostDiscardsTheLoanBeforeAnotherCall() {
+        val normal = dataReply
+        val expired = HttpResponse(404, emptyMap(), """{"reason_code":"session_not_found"}""".encodeToByteArray())
+        for (response in listOf(ok("""{"tile_reply":{"ok":true}}"""), expired)) {
+            val s = disconnected()
+            val before = attempts.size
+            val opens = openCount
+            dataReply = { _, _ -> sessions.visible(s, false); response }
+            expectTemporary(s, read)
+            assertTrue(attempts.last().first in clientsClosed)
+            expectTemporary(s, read)
+            assertEquals(before + 1, attempts.size)
+            assertEquals(opens, openCount)
+            assertTrue(journalOpens.isEmpty())
+            sessions.visible(s, true)
+            dataReply = normal
+            assertNotNull(sessions.relay(s, read))
+            assertEquals(before + 2, attempts.size)
+        }
+    }
+
+    @Test
+    fun aChangedLockDuringRecoveryRevokesAPendingUnlock() {
+        val s = opened(revision = "A")
+        down = true
+        expectTemporary(s, read)
+        down = false
+        val pending = DeferredUnlock()
+        pending.launch()
+        assertTrue(pending.gate.mayPrompt(pending.attempt))
+        statusReply = { ok("""{"capabilities":["tiles"],"tiles_pins_rev":"p","dashboard_lock_revision":"B"}""") }
+        assertNull(sessions.relay(s, read))
+        assertFalse(pending.gate.mayPrompt(pending.attempt))
+        assertEquals(WebTileClose.SILENT, s.closed)
+        assertEquals(1, attempts.size)
+    }
+
     @Test
     fun idleExpiryReopensOnceAndQueuedReadsUseTheNewSession() {
         val s = opened()
@@ -1231,7 +1412,7 @@ class WebTileSessionsTest {
         fun launch() = opener.open(WebTileEntry.LINK, tileId) { answers += it }
         override fun platformShortfall(): String? = null
         override fun checkNow(done: (TilesFresh?) -> Unit) {
-            val fresh = TilesFresh(10L, TilesStatus(TilesAvailability.On("p"), "A"))
+            val fresh = freshRead(10L, TilesStatus(TilesAvailability.On("p"), "A"))
             sessions.onFresh(fresh)
             done(fresh)
         }
@@ -1267,7 +1448,7 @@ class WebTileSessionsTest {
             assertTrue(started.isEmpty())
         }
         refused { sessions.onLock() }
-        refused { sessions.onFresh(TilesFresh(11L, TilesStatus(TilesAvailability.On("p"), "B"))) }
+        refused { sessions.onFresh(freshRead(11L, TilesStatus(TilesAvailability.On("p"), "B"))) }
         refused {
             assertTrue(pending.gate.mayPrompt(pending.attempt))
             sessions.onFresh(null) // before the credential fallback
@@ -1446,7 +1627,7 @@ class WebTileSessionsTest {
             override fun platformShortfall(): String? = null
             override fun checkNow(done: (TilesFresh?) -> Unit) {
                 before()
-                val fresh = TilesFresh(++seq, status)
+                val fresh = freshRead(++seq, status)
                 sessions.onFresh(fresh)
                 after()
                 done(fresh)
@@ -1474,7 +1655,7 @@ class WebTileSessionsTest {
         before = { sessions.onLock() }
         tap(WebTileEntry.CARD)
         before = {}
-        after = { sessions.onFresh(TilesFresh(++seq, status)) }
+        after = { sessions.onFresh(freshRead(++seq, status)) }
         tap(WebTileEntry.CARD)
         after = { sessions.onFresh(null) }
         tap(WebTileEntry.LINK)
@@ -1585,7 +1766,7 @@ class WebTileSessionsTest {
         val sPending = sessions.open(req().copy(statusSeq = 1L)) { results += it }
         assertFalse(sPending.ready)
         val queueBeforePending = queue.size
-        sessions.onFresh(TilesFresh(2L, TilesStatus(TilesAvailability.On("p1"), "off")))
+        sessions.onFresh(freshRead(2L, TilesStatus(TilesAvailability.On("p1"), "off")))
         assertEquals(queueBeforePending, queue.size)
         sessions.closeFromView(sPending)
         drain()
@@ -1598,8 +1779,8 @@ class WebTileSessionsTest {
         var expectedPkgCalls = requests.count { it.endsWith("/package") }
 
         // Stale seq (<= statusSeq) and Unreadable skip /package entirely.
-        sessions.onFresh(TilesFresh(5L, TilesStatus(TilesAvailability.On("p1"), "off")))
-        sessions.onFresh(TilesFresh(6L, TilesStatus(TilesAvailability.Unreadable, "off")))
+        sessions.onFresh(freshRead(5L, TilesStatus(TilesAvailability.On("p1"), "off")))
+        sessions.onFresh(freshRead(6L, TilesStatus(TilesAvailability.Unreadable, "off")))
         drain()
         assertEquals(expectedPkgCalls, requests.count { it.endsWith("/package") })
         assertNull(sKeep.closed)
@@ -1618,7 +1799,7 @@ class WebTileSessionsTest {
             ok("""{"tile_id":"tl_ffffffffffffffffffffffff","manifest_cid":"$otherCid"}"""),
         )) {
             packageReply = { reply }
-            sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+            sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
             drain()
             expectedPkgCalls += 1
             assertEquals(expectedPkgCalls, requests.count { it.endsWith("/package") })
@@ -1627,7 +1808,7 @@ class WebTileSessionsTest {
         // IOException leaves open and resets s.verifying (proved by clientSerial advance + subsequent 404 close).
         val serialBeforeDown = clientSerial
         down = true
-        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
         drain()
         assertEquals(serialBeforeDown + 1, clientSerial)
         assertNull(sKeep.closed)
@@ -1635,7 +1816,7 @@ class WebTileSessionsTest {
 
         // Prove s.verifying reset on sKeep by closing it with 404 tile_not_found and asserting sink notification.
         packageReply = { HttpResponse(404, emptyMap(), """{"reason_code":"tile_not_found"}""".encodeToByteArray()) }
-        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
         drain()
         assertEquals(WebTileClose.ENDED, sKeep.closed)
         assertEquals(listOf(WebTileClose.ENDED), keepRevokes)
@@ -1650,7 +1831,7 @@ class WebTileSessionsTest {
             val got = revokes(s)
             drain()
             packageReply = { reply }
-            sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+            sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
             drain()
             assertEquals(WebTileClose.ENDED, s.closed, "expected ENDED for status=${reply.status}")
             assertEquals(listOf(WebTileClose.ENDED), got)
@@ -1662,7 +1843,7 @@ class WebTileSessionsTest {
         val refusedGot = revokes(sRefused)
         drain()
         packageReply = { HttpResponse(403, emptyMap(), ByteArray(0)) }
-        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
         drain()
         assertEquals(WebTileClose.SILENT, sRefused.closed)
         assertEquals(listOf(WebTileClose.SILENT), refusedGot)
@@ -1676,13 +1857,13 @@ class WebTileSessionsTest {
         var queuedDuringFlight = -1
         packageReply = {
             val before = queue.size
-            sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+            sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
             queuedDuringFlight = queue.size - before
             sessions.onLock()
             verifyClientClosedOnLock = clientsClosed.contains(clientSerial)
             throw IOException("closed")
         }
-        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
         drain()
         assertEquals(0, queuedDuringFlight)
         assertTrue(verifyClientClosedOnLock)
@@ -1701,7 +1882,7 @@ class WebTileSessionsTest {
             s1ClientClosed = clientsClosed.contains(c1)
             HttpResponse(403, emptyMap(), ByteArray(0))
         }
-        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
         drain()
         assertTrue(s1ClientClosed)
         assertEquals(WebTileClose.SUPERSEDED, s1.closed)
@@ -1721,7 +1902,7 @@ class WebTileSessionsTest {
         }
         statusReply = {
             val before = queue.size
-            sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+            sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
             queuedDuringRenew = queue.size - before
             ok("""{"capabilities":["tiles"],"tiles_pins_rev":"p1","dashboard_lock_revision":"off"}""")
         }
@@ -1729,7 +1910,7 @@ class WebTileSessionsTest {
         assertEquals(0, queuedDuringRenew)
         // After REOPEN, verify is active again.
         packageReply = { HttpResponse(404, emptyMap(), """{"reason_code":"tile_not_found"}""".encodeToByteArray()) }
-        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        sessions.onFresh(freshRead(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
         drain()
         assertEquals(WebTileClose.ENDED, s2.closed)
     }

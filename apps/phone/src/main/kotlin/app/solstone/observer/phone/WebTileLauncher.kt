@@ -119,6 +119,7 @@ internal class WebTileOpener(private val port: WebTileLaunchPort) {
             tileId = tileId,
             revisionAtOpen = status.dashboardLockRevision,
             statusSeq = fresh.seq,
+            pairing = fresh.pairing,
             deviceLock = port.deviceLock(),
             lockEpoch = epoch,
             fromDashboard = entry == WebTileEntry.DASHBOARD,

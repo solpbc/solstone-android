@@ -21,7 +21,8 @@ import app.solstone.core.pl.toJson
 import app.solstone.observer.formfactor.phone.PhoneTilesUiState
 import app.solstone.observer.formfactor.phone.TILE_CHIP_DP
 import app.solstone.platform.work.SyncStores
-import app.solstone.platform.work.authorizedPairing
+import app.solstone.platform.work.KeyedJournal
+import app.solstone.platform.work.acquireKeyed
 import app.solstone.platform.work.observeAuthorizedPairing
 import app.solstone.platform.work.openAuthorizedClient
 import app.solstone.platform.work.pairingIdentity
@@ -37,7 +38,7 @@ import java.util.concurrent.TimeUnit
  * One status read this process actually made: a 200, or a 403 refusal. [seq] grows with every read,
  * so a reader can tell a later read from the one it already used. A failed read never lands here.
  */
-data class TilesFresh(val seq: Long, val status: TilesStatus)
+data class TilesFresh(val seq: Long, val status: TilesStatus, val pairing: PairingGeneration)
 
 /** The answer to an unpin. A refusal never touches the pairing. */
 enum class TileUnpinResult { UNPINNED, NOT_FOUND, UNAVAILABLE, FAILED }
@@ -358,7 +359,7 @@ internal class PhoneTilePins(
                 if (hasBack != null) {
                     backPairing.value = work.pairing.takeIf { hasBack }
                 }
-                val next = TilesFresh(++freshSeq, status)
+                val next = TilesFresh(++freshSeq, status, work.pairing)
                 fresh.value = next
                 freshListener?.invoke(next)
             }
@@ -525,15 +526,28 @@ internal class PhoneTilePins(
 private fun tilesClient(stores: SyncStores, expected: PairingGeneration): PlHttpClient =
     stores.openAuthorizedClient(expected, allowed = { !AgeSignalGate.closed() })
 
-/** A new client per tile session, on the same rules as the pins client: an unauthorized pairing opens nothing. */
-internal fun phoneTilesConnect(context: Context): () -> PlHttpClient {
+internal class TileAccessRevoked : IOException()
+
+/** Only a foreground recovery may rejoin. Verification and cleanup never wake a dropped connection. */
+internal fun phoneTilesConnect(context: Context): (PairingGeneration, (() -> Boolean)?) -> PlHttpClient {
     val stores = syncStores(context)
-    return {
-        PhoneJournalTestHooks.tilesConnect?.invoke() ?: run {
-            val active = stores.authorizedPairing { !AgeSignalGate.closed() }?.pairing
-                ?: throw IOException("not paired")
-            tilesClient(stores, active)
+    return connect@{ expected, cancelled ->
+        PhoneJournalTestHooks.tilesConnect?.let { return@connect it() }
+        if (cancelled != null) {
+            val stop = { AgeSignalGate.closed() || cancelled() }
+            if (stop()) throw IOException("tile unavailable")
+            val identity = stores.pairingIdentity(includeOfflineKeyed = true, allowed = { !AgeSignalGate.closed() })
+            if (identity?.pairing != expected) throw TileAccessRevoked()
+            if (identity.keyed) {
+                // A poisoned admission can still be published until current() retires it.
+                val live = stores.keyedJournal().observed.value as? KeyedJournal.Admission
+                if (live?.pairing != expected || !live.current()) {
+                    if (stores.acquireKeyed(expected, stop) !is KeyedJournal.Admission) throw IOException("offline")
+                }
+            }
+            if (stop()) throw IOException("tile unavailable")
         }
+        tilesClient(stores, expected)
     }
 }
 

@@ -3,6 +3,7 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.TilesApi
 import app.solstone.core.pl.TilesAvailability
@@ -85,6 +86,7 @@ internal data class WebTileOpenRequest(
     /** The app's device lock: enabled and available, the rule that covers the sheet today. */
     val deviceLock: Boolean,
     val lockEpoch: Long,
+    val pairing: PairingGeneration,
     /** Dashboard opens render pre-mount errors inside the dashboard itself instead of a duplicate native notice. */
     val fromDashboard: Boolean = false,
 ) {
@@ -151,7 +153,7 @@ internal class WebTileSession(val token: String, val request: WebTileOpenRequest
  * again (a recreated activity) for as long as the session is open, and never after.
  */
 internal class WebTileSessions(
-    private val connect: () -> PlHttpClient,
+    private val connect: (PairingGeneration, (() -> Boolean)?) -> PlHttpClient,
     private val cacheDir: File,
     private val effects: WebTileEffects,
     private val worker: Executor,
@@ -278,7 +280,7 @@ internal class WebTileSessions(
         var sid: String? = null
         try {
             if (isClosed(s)) throw Overtaken()
-            client = connect()
+            client = connect(s.request.pairing, null)
             synchronized(lock) { if (s.closed != null) throw Overtaken() else s.client = client }
             var descriptor = fetchDescriptor(client, s.request.tileId)
             fetchPackage(client, descriptor)
@@ -309,27 +311,39 @@ internal class WebTileSessions(
             s.cancelWatchdog = effects.schedule(MOUNT_TIMEOUT_MS) { watchdog(s) }
         } catch (_: Overtaken) {
             // A lock may already have closed this client, so a journal session it made closes on a fresh one.
-            sid?.let(::closeLater)
+            sid?.let { closeLater(s, it) }
             client?.closeQuietly()
         } catch (e: OpenFailed) {
-            sid?.let(::closeLater)
+            sid?.let { closeLater(s, it) }
             deliver(s, WebTileOpenResult.Unavailable(e.failure.reason))
             val preMountClose = if (s.request.fromDashboard) WebTileClose.SILENT else closeFor(e.failure)
             close(s, preMountClose, notify = true)
         } catch (e: IOException) {
             log("tile open deferred (${e.javaClass.simpleName})")
-            sid?.let(::closeLater)
+            sid?.let { closeLater(s, it) }
             deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.JOURNAL_OFFLINE.reason))
             val preMountClose = if (s.request.fromDashboard) WebTileClose.SILENT else WebTileClose.OFFLINE
             close(s, preMountClose, notify = true)
         }
     }
 
-    private fun fetchDescriptor(client: PlHttpClient, tileId: String): WebTileDescriptor {
+    private fun fetchDescriptor(client: PlHttpClient, tileId: String, recoveryCid: String? = null): WebTileDescriptor {
         val reply = client.request("GET", "/app/tiles/api/tiles/$tileId/package", NO_CACHE, null, WebTileDescriptor.MAX_DESCRIPTOR_BYTES)
-        if (reply.status != 200) throw OpenFailed(WebTileOpenFailure.fromHttp(reply.status, reply.bodyText()))
-        val d = WebTileDescriptor.parse(reply.bodyText()) ?: throw OpenFailed(WebTileOpenFailure.BUSY)
-        if (d.tileId != tileId) throw OpenFailed(WebTileOpenFailure.BUSY)
+        if (reply.status != 200) {
+            if (recoveryCid != null) {
+                when (packageCheckVerdict(reply.status, reply.bodyText(), tileId, recoveryCid)) {
+                    PackageCheckVerdict.REFUSED -> throw TileAccessRevoked()
+                    PackageCheckVerdict.CLOSED -> throw OpenFailed(WebTileOpenFailure.NOT_AVAILABLE)
+                    PackageCheckVerdict.KEEP -> throw IOException("package unavailable")
+                }
+            }
+            throw OpenFailed(WebTileOpenFailure.fromHttp(reply.status, reply.bodyText()))
+        }
+        val d = WebTileDescriptor.parse(reply.bodyText())
+        if (d == null || d.tileId != tileId) {
+            if (recoveryCid != null) throw IOException("package unreadable")
+            throw OpenFailed(WebTileOpenFailure.BUSY)
+        }
         return d
     }
 
@@ -612,94 +626,110 @@ internal class WebTileSessions(
         close(s, WebTileClose.SILENT, notify = false) { current === s && s.attachment == attachment }
     }
 
-    /**
-     * `TX_READ`: one relayed read, serialised on the session's one client. Returns the `tile_reply`
-     * for the tile, or null when the session is closed (or closes because of this read).
-     */
+    /** Serialize calls, but never hold the lifecycle lock across network I/O. */
     fun relay(s: WebTileSession, envelope: String, generation: Long = s.hostGeneration): String? = synchronized(s.ioLock) {
-        val client = synchronized(lock) {
-            if (s.closed != null || !s.ready || s.hostGeneration != generation) null else s.client
-        } ?: return null
+        fun isCurrent(requireVisible: Boolean = false) = synchronized(lock) {
+            current === s && s.closed == null && s.ready && s.hostGeneration == generation &&
+                s.request.lockEpoch == lockEpoch && (!requireVisible || s.visible)
+        }
+        fun temporary() = if (isCurrent()) WebTileRelay.transportFailure(envelope).tileReply else null
+
+        if (!isCurrent()) return null
         if (WebTileRelay.tooLarge(envelope)) return WebTileRelay.errorReply(envelope, "invalid")
-        var retried = false
-        while (true) {
-            val outcome = try {
-                val sid = synchronized(lock) { s.sessionId.takeIf { s.hostGeneration == generation } } ?: return null
+        val existing = synchronized(lock) { s.client }
+        val recovering = existing == null
+        if (recovering && !isCurrent(requireVisible = true)) return temporary()
+        val client = try {
+            existing ?: connect(s.request.pairing) { !isCurrent(requireVisible = true) }.also { fresh ->
+                val installed = synchronized(lock) {
+                    if (!isCurrent(requireVisible = true)) false else {
+                        s.client = fresh
+                        true
+                    }
+                }
+                if (!installed) {
+                    fresh.closeQuietly()
+                    return temporary()
+                }
+            }
+        } catch (_: TileAccessRevoked) {
+            close(s, WebTileClose.SILENT, notify = true)
+            return null
+        } catch (_: IOException) {
+            return temporary()
+        }
+        try {
+            if (recovering && !validate(s, client, reopen = false)) return null
+            var retried = false
+            while (true) {
+                if (recovering && !isCurrent(requireVisible = true)) throw IOException("tile no longer visible")
+                val sid = synchronized(lock) { s.sessionId.takeIf { isCurrent() } } ?: return null
                 val reply = client.request("POST", WebTileRelay.dataPath(sid), JSON, envelope.encodeToByteArray(), WebTileRelay.MAX_OUT_BYTES)
-                WebTileRelay.outcome(reply.status, reply.bodyText(), envelope)
-            } catch (e: IOException) {
-                if (isClosed(s)) return null
-                log("tile read deferred (${e.javaClass.simpleName})")
-                WebTileRelay.transportFailure(envelope)
-            }
-            if (s.hostGeneration != generation || isClosed(s)) return null
-            when (outcome) {
-                is WebTileRelayOutcome.Reply -> {
-                    outcome.recordPath?.let { handoff(s, it, generation) }
-                    return outcome.tileReply
-                }
-                WebTileRelayOutcome.SessionGone -> {
-                    if (retried) {
-                        close(s, WebTileClose.ENDED, notify = true)
-                        return null
+                if (recovering && !isCurrent(requireVisible = true)) throw IOException("tile no longer visible")
+                if (!isCurrent()) return null
+                when (val outcome = WebTileRelay.outcome(reply.status, reply.bodyText(), envelope)) {
+                    is WebTileRelayOutcome.Reply -> {
+                        outcome.recordPath?.let { handoff(s, it, generation) }
+                        return outcome.tileReply
                     }
-                    when (idleCheck(s, client)) {
-                        WebTileIdleVerdict.REOPEN -> {
-                            synchronized(lock) { s.renewing = false }
-                            retried = true
-                        }
-                        WebTileIdleVerdict.CLOSE_SILENT -> {
-                            try {
-                                close(s, WebTileClose.SILENT, notify = true)
-                            } finally {
-                                synchronized(lock) { s.renewing = false }
-                            }
+                    WebTileRelayOutcome.SessionGone -> {
+                        if (retried) {
+                            close(s, WebTileClose.ENDED, notify = true)
                             return null
                         }
-                        WebTileIdleVerdict.CLOSE_ENDED -> {
-                            try {
-                                close(s, WebTileClose.ENDED, notify = true)
-                            } finally {
-                                synchronized(lock) { s.renewing = false }
-                            }
-                            return null
-                        }
+                        if (!validate(s, client, reopen = true)) return null
+                        retried = true
                     }
                 }
             }
+        } catch (e: IOException) {
+            // The journal may already have applied this call. Only a new call can reconnect.
+            val discard = synchronized(lock) {
+                if (s.client === client) s.client.also { s.client = null } else null
+            }
+            discard?.closeQuietly()
+            log("tile read deferred (${e.javaClass.simpleName})")
+            return temporary()
         }
         @Suppress("UNREACHABLE_CODE")
         null
     }
 
-    /** `session_not_found`: one fresh status read and one descriptor read; an unchanged tile reopens. */
-    private fun idleCheck(s: WebTileSession, client: PlHttpClient): WebTileIdleVerdict {
-        val started = synchronized(lock) {
-            if (s.closed != null || current !== s) false else {
-                s.renewing = true
-                true
-            }
+    /** A dropped connection keeps its session id. Only explicit expiry permits a new one. */
+    private fun validate(s: WebTileSession, client: PlHttpClient, reopen: Boolean): Boolean {
+        synchronized(lock) {
+            if (s.closed != null || current !== s) return false
+            s.renewing = true
         }
-        if (!started) return WebTileIdleVerdict.CLOSE_SILENT
-        return try {
-            runIdleCheck(s, client)
-        } catch (t: Throwable) {
+        try {
+            val verdict = try {
+                checkSession(s, client, reopen)
+            } catch (_: TileAccessRevoked) {
+                WebTileIdleVerdict.CLOSE_SILENT
+            } catch (e: IOException) {
+                if (!reopen) throw e
+                WebTileIdleVerdict.CLOSE_ENDED
+            } catch (_: OpenFailed) {
+                WebTileIdleVerdict.CLOSE_ENDED
+            }
+            when (verdict) {
+                WebTileIdleVerdict.REOPEN -> return true
+                WebTileIdleVerdict.CLOSE_SILENT -> close(s, WebTileClose.SILENT, notify = true)
+                WebTileIdleVerdict.CLOSE_ENDED -> close(s, WebTileClose.ENDED, notify = true)
+            }
+            return false
+        } finally {
             synchronized(lock) { s.renewing = false }
-            throw t
         }
     }
 
-    private fun runIdleCheck(s: WebTileSession, client: PlHttpClient): WebTileIdleVerdict {
-        val status = try {
-            val r = readSystemStatus(client)
-            if (r.status == 200) parseTilesStatus(r.status, r.bodyText()) else null
-        } catch (_: IOException) {
-            null
-        }
+    private fun checkSession(s: WebTileSession, client: PlHttpClient, reopen: Boolean): WebTileIdleVerdict {
+        val r = readSystemStatus(client)
+        val status = parseTilesStatus(r.status, r.bodyText())
         val atOpen = synchronized(lock) {
             if (s.closed != null || current !== s) return WebTileIdleVerdict.CLOSE_SILENT
             // This read bypasses the pins poller. Revoke pending opens before doing any more IO.
-            if (status != null && WebTileLockRule.revokes(s.request.revisionAtOpen, status)) {
+            if (WebTileLockRule.revokes(s.request.revisionAtOpen, status)) {
                 lockEpoch++
                 revokingRead = null
                 lastRevision = status.dashboardLockRevision
@@ -707,24 +737,23 @@ internal class WebTileSessions(
             }
             s.descriptor?.manifestCid
         } ?: return WebTileIdleVerdict.CLOSE_SILENT
-        val descriptor = try { fetchDescriptor(client, s.request.tileId) } catch (_: Exception) { null }
-        val verdict = WebTileLockRule.idleVerdict(s.request.revisionAtOpen, status, atOpen, descriptor)
-        if (verdict != WebTileIdleVerdict.REOPEN) return verdict
-        return try {
-            val (sid, cid, _) = openSession(client, s.request.tileId)
-            val kept = synchronized(lock) {
-                if (s.closed != null || cid != atOpen) false else {
-                    s.sessionId = sid
-                    true
-                }
-            }
-            if (kept) WebTileIdleVerdict.REOPEN else {
-                closeLater(sid)
-                if (isClosed(s)) WebTileIdleVerdict.CLOSE_SILENT else WebTileIdleVerdict.CLOSE_ENDED
-            }
-        } catch (_: Exception) {
-            if (isClosed(s)) WebTileIdleVerdict.CLOSE_SILENT else WebTileIdleVerdict.CLOSE_ENDED
+        if (!reopen) {
+            if (status.availability == TilesAvailability.Unavailable) return WebTileIdleVerdict.CLOSE_SILENT
+            if (status.availability == TilesAvailability.Unknown) throw IOException("status unavailable")
         }
+        val descriptor = fetchDescriptor(client, s.request.tileId, recoveryCid = if (reopen) null else atOpen)
+        val verdict = WebTileLockRule.idleVerdict(s.request.revisionAtOpen, status, atOpen, descriptor)
+        if (!reopen || verdict != WebTileIdleVerdict.REOPEN) return verdict
+        val (sid, cid, _) = openSession(client, s.request.tileId)
+        val kept = synchronized(lock) {
+            if (s.closed != null || current !== s || cid != atOpen) false else {
+                s.sessionId = sid
+                true
+            }
+        }
+        if (kept) return WebTileIdleVerdict.REOPEN
+        closeLater(s, sid)
+        return if (isClosed(s)) WebTileIdleVerdict.CLOSE_SILENT else WebTileIdleVerdict.CLOSE_ENDED
     }
 
     // ---- lock signals ----
@@ -799,7 +828,7 @@ internal class WebTileSessions(
         try {
             val active = synchronized(lock) { current === s && s.closed == null && !s.renewing }
             if (!active) return
-            client = connect()
+            client = connect(s.request.pairing, null)
             val proceed = synchronized(lock) {
                 if (current === s && s.closed == null && !s.renewing) {
                     s.verifyClient = client
@@ -855,7 +884,7 @@ internal class WebTileSessions(
             CloseState(
                 s.sink.also { s.sink = null },
                 was,
-                s.client,
+                s.client.also { s.client = null },
                 s.verifyClient.also { s.verifyClient = null },
                 s.sessionId,
             )
@@ -866,14 +895,14 @@ internal class WebTileSessions(
         client?.closeQuietly()
         verifyClient?.closeQuietly()
         if (wasCurrent) effects.setTileVisible(false)
-        if (sid != null) closeLater(sid)
+        if (sid != null) closeLater(s, sid)
     }
 
     /** Best effort `POST …/close` on a fresh client; the journal's idle TTL ends the session anyway. */
-    private fun closeLater(sid: String) {
+    private fun closeLater(s: WebTileSession, sid: String) {
         worker.execute {
             try {
-                val fresh = connect()
+                val fresh = connect(s.request.pairing, null)
                 try { closeJournalSession(fresh, sid) } finally { fresh.closeQuietly() }
             } catch (_: Exception) {
             }

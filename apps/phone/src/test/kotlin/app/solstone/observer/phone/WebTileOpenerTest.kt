@@ -3,6 +3,7 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.pl.TilesAvailability
 import app.solstone.core.pl.TilesStatus
 import kotlin.test.Test
@@ -11,9 +12,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WebTileOpenerTest {
+    private val pairing = PairingGeneration("journal", "cert")
+    private fun freshRead(seq: Long, status: TilesStatus) = TilesFresh(seq, status, pairing)
     private val tileId = "tl_" + "a".repeat(24)
     private var shortfall: String? = null
-    private var read: () -> TilesFresh? = { TilesFresh(9, TilesStatus(TilesAvailability.On("p"), "off")) }
+    private var read: () -> TilesFresh? = { freshRead(9, TilesStatus(TilesAvailability.On("p"), "off")) }
     private var answerRead = true
     private val pendingReads = mutableListOf<(TilesFresh?) -> Unit>()
     private var deviceLock = false
@@ -68,15 +71,15 @@ class WebTileOpenerTest {
         open()
         delayed.forEach { it() } // the 10 s bound
         assertEquals(WebTileOpenResult.Unavailable("journal_offline"), results.last())
-        pendingReads.single()(TilesFresh(10, TilesStatus(TilesAvailability.On("p"), "off")))
+        pendingReads.single()(freshRead(10, TilesStatus(TilesAvailability.On("p"), "off")))
         assertEquals(3, results.size, "a late read after the bound does nothing")
     }
 
     @Test
     fun tilesOffOrUnavailableShowsTheClosedNotice() {
-        read = { TilesFresh(3, TilesStatus(TilesAvailability.Off)) }
+        read = { freshRead(3, TilesStatus(TilesAvailability.Off)) }
         open()
-        read = { TilesFresh(4, TilesStatus(TilesAvailability.Unavailable)) }
+        read = { freshRead(4, TilesStatus(TilesAvailability.Unavailable)) }
         open()
         assertEquals(List(2) { WebTileNotice.ENDED }, notices)
         assertEquals(
@@ -98,10 +101,10 @@ class WebTileOpenerTest {
         shortfall = null
 
         // 2. Off and Unavailable (403): DASHBOARD gets Unsupported / Unavailable with 0 notices.
-        read = { TilesFresh(10, TilesStatus(TilesAvailability.Off)) }
+        read = { freshRead(10, TilesStatus(TilesAvailability.Off)) }
         open(WebTileEntry.DASHBOARD)
         assertEquals(WebTileOpenResult.Unsupported("not_available"), results.last())
-        read = { TilesFresh(11, TilesStatus(TilesAvailability.Unavailable)) }
+        read = { freshRead(11, TilesStatus(TilesAvailability.Unavailable)) }
         open(WebTileEntry.DASHBOARD)
         assertEquals(WebTileOpenResult.Unavailable("not_available"), results.last())
         assertTrue(notices.isEmpty())
@@ -113,7 +116,7 @@ class WebTileOpenerTest {
         assertTrue(notices.isEmpty())
 
         // 4. openPinPath() == false (sheet not admitted, PIN lock on, no device lock): 0 notices for DASHBOARD.
-        read = { TilesFresh(12, TilesStatus(TilesAvailability.On("p"), "lock-1")) }
+        read = { freshRead(12, TilesStatus(TilesAvailability.On("p"), "lock-1")) }
         admitted = false
         pinOpens = false
         open(WebTileEntry.DASHBOARD)
@@ -137,7 +140,7 @@ class WebTileOpenerTest {
 
     @Test
     fun aJournalPinWithoutTheDeviceLockGoesThroughTheTilesPage() {
-        read = { TilesFresh(5, TilesStatus(TilesAvailability.On("p"), null)) }
+        read = { freshRead(5, TilesStatus(TilesAvailability.On("p"), null)) }
         open()
         assertEquals(1, pinPathCalls)
         assertTrue(begun.isEmpty())
@@ -150,11 +153,11 @@ class WebTileOpenerTest {
 
     @Test
     fun theDashboardIsAdmittedAndAnUnlockedJournalNeedsNoUnlock() {
-        read = { TilesFresh(5, TilesStatus(TilesAvailability.On("p"), "r1")) }
+        read = { freshRead(5, TilesStatus(TilesAvailability.On("p"), "r1")) }
         open(WebTileEntry.DASHBOARD)
         assertEquals(1, begun.size)
         assertEquals(true, begun.last().fromDashboard)
-        read = { TilesFresh(6, TilesStatus(TilesAvailability.Unreadable, "off")) }
+        read = { freshRead(6, TilesStatus(TilesAvailability.Unreadable, "off")) }
         open(WebTileEntry.LINK)
         assertEquals(2, begun.size)
         assertEquals(false, begun.last().fromDashboard)
@@ -170,8 +173,8 @@ class WebTileOpenerTest {
         answerRead = false
         open()
         open()
-        pendingReads[0](TilesFresh(7, TilesStatus(TilesAvailability.On("p"), "off")))
-        pendingReads[1](TilesFresh(8, TilesStatus(TilesAvailability.On("p"), "off")))
+        pendingReads[0](freshRead(7, TilesStatus(TilesAvailability.On("p"), "off")))
+        pendingReads[1](freshRead(8, TilesStatus(TilesAvailability.On("p"), "off")))
         assertEquals(listOf<WebTileOpenResult>(WebTileOpenResult.Unavailable("busy"), WebTileOpenResult.Opened), results)
         assertEquals(8, begun.single().statusSeq)
     }
@@ -181,7 +184,7 @@ class WebTileOpenerTest {
         answerRead = false
         open()
         opener.cancel()
-        pendingReads.removeAt(0)(TilesFresh(7, TilesStatus(TilesAvailability.On("p"), "off")))
+        pendingReads.removeAt(0)(freshRead(7, TilesStatus(TilesAvailability.On("p"), "off")))
         answerRead = true
         deviceLock = true
         open()
@@ -195,13 +198,13 @@ class WebTileOpenerTest {
     @Test
     fun aLinkToAJournalWithoutTilesDoesNothingEvenOnAnOldDevice() {
         shortfall = "android"
-        read = { TilesFresh(3, TilesStatus(TilesAvailability.Off)) }
+        read = { freshRead(3, TilesStatus(TilesAvailability.Off)) }
         open(WebTileEntry.LINK)
         read = { null }
         open(WebTileEntry.LINK)
         assertTrue(notices.isEmpty(), "tiles stay dark: no notice")
         assertTrue(begun.isEmpty())
-        read = { TilesFresh(4, TilesStatus(TilesAvailability.On("p"), "off")) }
+        read = { freshRead(4, TilesStatus(TilesAvailability.On("p"), "off")) }
         open(WebTileEntry.LINK)
         assertEquals(listOf(WebTileNotice.ANDROID), notices, "with tiles on, the gate refuses with its notice")
     }
@@ -231,7 +234,7 @@ class WebTileOpenerTest {
 
     @Test
     fun withOnlyThePinTheDashboardNeedsTheSheetStillOpen() {
-        read = { TilesFresh(9, TilesStatus(TilesAvailability.On("p"), "r3")) }
+        read = { freshRead(9, TilesStatus(TilesAvailability.On("p"), "r3")) }
         open(WebTileEntry.DASHBOARD)
         assertEquals(1, begun.size)
         admitted = false // the sheet closed during the read
@@ -245,7 +248,7 @@ class WebTileOpenerTest {
         answerRead = false
         open()
         epoch++ // screen off fires the app's lock while the read is out
-        pendingReads.single()(TilesFresh(9, TilesStatus(TilesAvailability.On("p"), "off")))
+        pendingReads.single()(freshRead(9, TilesStatus(TilesAvailability.On("p"), "off")))
         assertTrue(begun.isEmpty())
         assertEquals(WebTileOpenResult.Unavailable("not_available"), results.single())
     }
@@ -257,7 +260,7 @@ class WebTileOpenerTest {
             deviceLock = device
             open()
             epoch++
-            pendingReads.last()(TilesFresh(10, TilesStatus(TilesAvailability.On("p"), "r")))
+            pendingReads.last()(freshRead(10, TilesStatus(TilesAvailability.On("p"), "r")))
         }
         assertEquals(0, pinPathCalls)
         assertTrue(unlocks.isEmpty())
