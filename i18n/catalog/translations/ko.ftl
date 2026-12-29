@@ -3244,3 +3244,47 @@ android.status.how.tablet.connects = 태블릿의 연결 방식
 android.addmore.section.this.tablet = 이 태블릿에서
 
 android.addmore.import.from.tablet.sub = 이 태블릿에서 선택
+
+android.folders.software.confirm.action = 가져오기
+
+android.folders.software.confirm.body = 패키지 안에서 선택한 종류와 범위에 맞는 것은 모두 내 저널로 들어갑니다. 파일이 수천 개에 이를 수 있으며, 나중에 이 옵션을 꺼도 그 파일들은 내 저널에 그대로 남습니다.
+
+android.folders.software.confirm.title = 소프트웨어 패키지를 가져오시겠습니까?
+
+android.folders.software.heading = 소프트웨어 패키지
+
+android.folders.software.left.out = 제외된 소프트웨어 패키지
+
+android.folders.software.off.note = 툴킷, 코드 라이브러리, 빌드 결과물은 대개 직접 만든 것이 아니므로, 이 옵션을 켜지 않으면 들어오지 않습니다.
+
+android.folders.software.on.note = 툴킷, 코드 라이브러리, 빌드 결과물도 들어오지만, 선택한 종류와 범위에 맞는 것만 들어옵니다.
+
+android.folders.software.show.all = { $count }개 모두 보기
+
+android.folders.software.stays.note = 이미 내 저널에 있는 것은 그대로 남습니다.
+
+android.folders.software.toggle = 소프트웨어 패키지 가져오기
+
+android.source.switches.unreadable = 저장된 스위치 설정을 읽지 못했습니다
+
+android.status.switches.unreadable.pill = 스위치를 읽을 수 없음
+
+android.switches.unreadable.damaged.body = 저장된 스위치 설정 파일이 손상되어 이 기기의 소스가 꺼져 있습니다. 파일을 교체하려면 "스위치를 끈 상태로 시작"을 선택한 다음, 원하는 소스를 다시 켜세요.
+
+android.switches.unreadable.io.body = 저장된 스위치 설정을 읽지 못해 이 기기의 소스가 꺼져 있습니다. "다시 시도"를 선택하거나, "스위치를 끈 상태로 시작"을 선택한 다음 원하는 소스를 다시 켜세요.
+
+android.switches.unreadable.lead = 저장된 스위치 설정을 읽지 못했습니다
+
+android.switches.unreadable.no.detail = 오류 세부 정보가 없습니다.
+
+android.switches.unreadable.reset = 스위치를 끈 상태로 시작
+
+android.switches.unreadable.reset.body = 읽을 수 없는 스위치 설정 파일을 교체하고, 이 기기의 소스를 꺼진 상태로 시작합니다. 내 저널에 있는 것은 그대로 남고, 이 기기의 파일은 삭제되지 않습니다. 아직 보내지 않은 폴더 변경 사항은 지워지며, 이후에 소스를 다시 켤 수 있습니다.
+
+android.switches.unreadable.reset.failed = 지금은 스위치를 끈 상태로 시작하지 못했습니다.
+
+android.switches.unreadable.reset.title = 스위치를 끈 상태로 시작하시겠습니까?
+
+android.switches.unreadable.trying = 시도하는 중…
+
+android.technical.switches.label = 저장된 스위치 설정
