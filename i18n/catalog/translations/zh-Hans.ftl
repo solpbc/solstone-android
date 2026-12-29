@@ -644,13 +644,9 @@ android.journalmark.disconnecting.phone = 正在断开这台设备的连接…
 
 android.journalmark.does.match.journal = 这和你的 journal 一致吗？
 
-android.journalmark.fallbackjournal = journal
-
 android.journalmark.fallbackmark = 标记
 
 android.journalmark.fallbackunavailable = 不可用
-
-android.journalmark.fallbackyour = 你的
 
 android.journalmark.journal.not.set.up.yet = 你的 journal，还没设置好
 
@@ -679,6 +675,8 @@ android.journalmark.that.doesn.t.match = 不一致
 android.journalmark.notpresented = 未 · 出示
 
 android.journalmark.yes.my.journal = 是的，这是我的 journal
+
+android.journalmark.yourjournal = 你的 · journal
 
 android.licences.agpl30only = AGPL-3.0-only
 

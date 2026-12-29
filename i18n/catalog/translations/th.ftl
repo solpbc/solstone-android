@@ -824,13 +824,9 @@ android.journalmark.disconnecting.phone = กำลังตัดการเ�
 
 android.journalmark.does.match.journal = ตรงกับ journal ของคุณไหม?
 
-android.journalmark.fallbackjournal = journal
-
 android.journalmark.fallbackmark = เครื่องหมาย
 
 android.journalmark.fallbackunavailable = ใช้งานไม่ได้
-
-android.journalmark.fallbackyour = ของคุณ
 
 android.journalmark.journal.not.set.up.yet = journal ของคุณยังไม่ได้ตั้งค่า
 
@@ -859,6 +855,8 @@ android.journalmark.that.doesn.t.match = ไม่ตรงกัน
 android.journalmark.notpresented = ไม่ได้ · แสดง
 
 android.journalmark.yes.my.journal = ใช่ นี่คือ journal ของฉัน
+
+android.journalmark.yourjournal = journal · ของคุณ
 
 android.licences.agpl30only = AGPL-3.0-only
 

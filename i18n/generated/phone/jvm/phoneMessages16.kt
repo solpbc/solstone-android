@@ -2,7 +2,6 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
-    "android.source.device.not.processed.until.connect" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6e6f742e70726f6365737365642e756e74696c2e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device and not processed until you connect a journal."))),
     "android.source.device.restarted.intake.didn.t" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e7265737461727465642e696e74616b652e6469646e2e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device restarted and intake didn't resume on its own"))),
     "android.source.engine.stopped" to PhoneMessage("m616e64726f69642e736f757263652e656e67696e652e73746f70706564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake stopped unexpectedly."))),
     "android.source.firstreceived" to PhoneMessage("m616e64726f69642e736f757263652e66697273747265636569766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "first received"))),
@@ -62,4 +61,5 @@ internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
     "android.source.shared.devices" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e64657669636573", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "from another device", "other" to "from %1\$s other devices"))),
     "android.source.shared.pair" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e70616972", listOf(PhoneArgument("first", "string", ""), PhoneArgument("second", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s"))),
     "android.source.shared.triple" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e747269706c65", listOf(PhoneArgument("first", "string", ""), PhoneArgument("state", "string", ""), PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s · %3\$s"))),
+    "android.source.source.needs.intake.restart" to PhoneMessage("m616e64726f69642e736f757263652e736f757263652e6e656564732e696e74616b652e72657374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this source needs intake to restart"))),
 )

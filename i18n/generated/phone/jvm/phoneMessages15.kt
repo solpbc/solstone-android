@@ -2,7 +2,6 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
-    "android.shelf.microphone.location.camera.android.settings" to PhoneMessage("m616e64726f69642e7368656c662e6d6963726f70686f6e652e6c6f636174696f6e2e63616d6572612e616e64726f69642e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "microphone, location and camera, in android settings"))),
     "android.shelf.more.than.one.app.phone" to PhoneMessage("m616e64726f69642e7368656c662e6d6f72652e7468616e2e6f6e652e6170702e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more than one app on this phone can deliver notifications"))),
     "android.shelf.name" to PhoneMessage("m616e64726f69642e7368656c662e6e616d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "name"))),
     "android.shelf.not.answered" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not answered"))),
@@ -62,4 +61,5 @@ internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
     "android.source.details" to PhoneMessage("m616e64726f69642e736f757263652e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "details"))),
     "android.source.device" to PhoneMessage("m616e64726f69642e736f757263652e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device"))),
     "android.source.device.low.storage.free.up" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6c6f772e73746f726167652e667265652e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device is low on storage. free up space before turning this on again."))),
+    "android.source.device.not.processed.until.connect" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6e6f742e70726f6365737365642e756e74696c2e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device and not processed until you connect a journal."))),
 )

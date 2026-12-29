@@ -645,13 +645,9 @@ android.journalmark.disconnecting.phone = इस डिवाइस का क�
 
 android.journalmark.does.match.journal = क्या यह आपके जर्नल से मेल खाता है?
 
-android.journalmark.fallbackjournal = जर्नल
-
 android.journalmark.fallbackmark = निशान
 
 android.journalmark.fallbackunavailable = उपलब्ध नहीं
-
-android.journalmark.fallbackyour = आपका
 
 android.journalmark.journal.not.set.up.yet = आपका जर्नल, सेटअप अभी बाकी है
 
@@ -680,6 +676,8 @@ android.journalmark.that.doesn.t.match = यह मेल नहीं खात
 android.journalmark.notpresented = दिखाया · नहीं गया
 
 android.journalmark.yes.my.journal = हाँ, यह मेरा जर्नल है
+
+android.journalmark.yourjournal = आपका · जर्नल
 
 android.licences.agpl30only = AGPL-3.0-only
 

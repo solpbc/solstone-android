@@ -1210,13 +1210,9 @@ android.journalmark.disconnecting.phone = このデバイスの接続を解除�
 
 android.journalmark.does.match.journal = ジャーナルと一致していますか？
 
-android.journalmark.fallbackjournal = ジャーナル
-
 android.journalmark.fallbackmark = しるし
 
 android.journalmark.fallbackunavailable = 利用できません
-
-android.journalmark.fallbackyour = 自分の
 
 android.journalmark.journal.not.set.up.yet = ジャーナル、まだセットアップされていません
 
@@ -1245,6 +1241,8 @@ android.journalmark.that.doesn.t.match = 一致しません
 android.journalmark.notpresented = 未 · 提示
 
 android.journalmark.yes.my.journal = はい、自分のジャーナルです
+
+android.journalmark.yourjournal = 自分の · ジャーナル
 
 android.legal.english.notice.support = プライバシーポリシーは英語です。質問がある場合は、{ $url }からお問い合わせください。
 

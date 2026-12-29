@@ -867,13 +867,9 @@ android.journalmark.disconnecting.phone = dieses Gerät wird getrennt…
 
 android.journalmark.does.match.journal = stimmt das mit deinem Journal überein?
 
-android.journalmark.fallbackjournal = Journal
-
 android.journalmark.fallbackmark = mark
 
 android.journalmark.fallbackunavailable = nicht verfügbar
-
-android.journalmark.fallbackyour = dein
 
 android.journalmark.journal.not.set.up.yet = dein Journal, noch nicht eingerichtet
 
@@ -902,6 +898,8 @@ android.journalmark.that.doesn.t.match = das stimmt nicht überein
 android.journalmark.notpresented = nicht · vorgelegt
 
 android.journalmark.yes.my.journal = ja, das ist mein Journal
+
+android.journalmark.yourjournal = dein · Journal
 
 android.licences.agpl30only = AGPL-3.0-only
 

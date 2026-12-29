@@ -1281,13 +1281,9 @@ android.journalmark.disconnecting.phone = desconectando este dispositivo…
 
 android.journalmark.does.match.journal = corresponde ao seu diário?
 
-android.journalmark.fallbackjournal = diário
-
 android.journalmark.fallbackmark = marca
 
 android.journalmark.fallbackunavailable = indisponível
-
-android.journalmark.fallbackyour = seu
 
 android.journalmark.journal.not.set.up.yet = o seu diário, ainda não configurado
 
@@ -1316,6 +1312,8 @@ android.journalmark.that.doesn.t.match = não corresponde
 android.journalmark.notpresented = não · apresentada
 
 android.journalmark.yes.my.journal = sim, este é o meu diário
+
+android.journalmark.yourjournal = seu · diário
 
 android.legal.english.notice.support = a política de privacidade está em inglês. se tiver dúvidas, pergunte em { $url }.
 

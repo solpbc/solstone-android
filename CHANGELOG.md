@@ -21,6 +21,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - if your phone lost its connection to your journal, you sometimes had to close a tile and open it again. you can now try again with the tile still open.
 - the glow guide showed the wrong half to tap for the rear camera. when you start with the front camera and split the view, the guide now shows a tap on the bottom half.
+- in Thai, the words for "your journal" now appear in the right order before you pair your phone.
 - in Burmese, counts, dates, file sizes, and other numbers in the app could show Myanmar digits instead of the 0-9 digits used in the surrounding text. they now use 0-9 digits.
 - in tile names and page titles, some letters in Vietnamese names and words, like the "Đ" in "Đặng", could show in a different typeface from the rest of the word. now the whole word matches.
 - on some phones, saving a file from a page in your journal always failed. it now saves. if a save fails, the app removes the unfinished file it made, but doesn't delete one that already had something in it or has changed since.

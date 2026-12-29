@@ -584,10 +584,8 @@ public final class Select {
             case "android.journalmark.couldntsaveanswer": return "m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e7473617665616e73776572";
             case "android.journalmark.disconnecting.phone": return "m616e64726f69642e6a6f75726e616c6d61726b2e646973636f6e6e656374696e672e70686f6e65";
             case "android.journalmark.does.match.journal": return "m616e64726f69642e6a6f75726e616c6d61726b2e646f65732e6d617463682e6a6f75726e616c";
-            case "android.journalmark.fallbackjournal": return "m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b6a6f75726e616c";
             case "android.journalmark.fallbackmark": return "m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b6d61726b";
             case "android.journalmark.fallbackunavailable": return "m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b756e617661696c61626c65";
-            case "android.journalmark.fallbackyour": return "m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b796f7572";
             case "android.journalmark.journal.not.set.up.yet": return "m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e6e6f742e7365742e75702e796574";
             case "android.journalmark.journal.s.mark.unavailable.right": return "m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e732e6d61726b2e756e617661696c61626c652e7269676874";
             case "android.journalmark.journal.shows.same.mark.its": return "m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e73686f77732e73616d652e6d61726b2e697473";
@@ -602,6 +600,7 @@ public final class Select {
             case "android.journalmark.scan.again": return "m616e64726f69642e6a6f75726e616c6d61726b2e7363616e2e616761696e";
             case "android.journalmark.that.doesn.t.match": return "m616e64726f69642e6a6f75726e616c6d61726b2e746861742e646f65736e2e742e6d61746368";
             case "android.journalmark.yes.my.journal": return "m616e64726f69642e6a6f75726e616c6d61726b2e7965732e6d792e6a6f75726e616c";
+            case "android.journalmark.yourjournal": return "m616e64726f69642e6a6f75726e616c6d61726b2e796f75726a6f75726e616c";
             case "android.legal.english.notice.support": return "m616e64726f69642e6c6567616c2e656e676c6973682e6e6f746963652e737570706f7274";
             case "android.legal.license.agpl.exact": return "m616e64726f69642e6c6567616c2e6c6963656e73652e6167706c2e6578616374";
             case "android.legal.license.lucide": return "m616e64726f69642e6c6567616c2e6c6963656e73652e6c7563696465";
