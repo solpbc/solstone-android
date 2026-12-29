@@ -162,7 +162,9 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         val paint = Paint(header.paint).apply { textSize = fullSize }
         // Letters don't scale exactly with the size, so leave a little over.
         val room = w - 2 * side - panel.paddingLeft - panel.paddingRight - dp(2)
-        val fitted = headlineSize(fullSize, headerSub.textSize, room, longestWord(header.text, paint))
+        // A running time ("10h 5m") keeps to one line, so no number is parted from its unit.
+        val widest = if (lastModel?.headerSub != null) kotlin.math.ceil(paint.measureText(header.text.toString())) else longestWord(header.text, paint)
+        val fitted = headlineSize(fullSize, headerSub.textSize, room, widest)
         if (header.textSize != fitted) header.setTextSize(TypedValue.COMPLEX_UNIT_PX, fitted)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
