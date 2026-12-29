@@ -3285,6 +3285,6 @@ android.switches.unreadable.reset.failed = 지금은 스위치를 끈 상태로 
 
 android.switches.unreadable.reset.title = 스위치를 끈 상태로 시작하시겠습니까?
 
-android.switches.unreadable.trying = 시도하는 중…
+android.switches.unreadable.trying = 시도 중…
 
 android.technical.switches.label = 저장된 스위치 설정
