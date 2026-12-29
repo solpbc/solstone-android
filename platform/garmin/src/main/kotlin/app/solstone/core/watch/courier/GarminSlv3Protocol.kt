@@ -174,7 +174,10 @@ object GarminSlv3Protocol {
         val utcOffsetSeconds: Int,
     )
 
+    internal val parseSlv3CallsForTest = java.util.concurrent.atomic.AtomicLong(0L)
+
     fun parseSlv3(raw: ByteArray): Slv3Slab? {
+        parseSlv3CallsForTest.incrementAndGet()
         if (!isSlv3(raw)) return null
         val bb = ByteBuffer.wrap(raw, 0, HDR_SIZE).order(ByteOrder.BIG_ENDIAN)
         bb.int // magic "SLV3"

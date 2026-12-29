@@ -113,6 +113,9 @@ class GarminSlabSpool(
 
     private val lock = Any()
 
+    internal var readValidatedSlabCountForTest: Long = 0L
+        private set
+
     fun onSlab(deviceId: Long, rawSlab: ByteArray): SlabAction = synchronized(lock) {
         val parsed = GarminSlv3Protocol.parseSlv3(rawSlab)
             ?: return@synchronized SlabAction(-1L, false, false, false, -1, 0, "not_slv3")
@@ -798,51 +801,58 @@ class GarminSlabSpool(
         } catch (e: SpoolIOException) {
             return AdvanceResult(box.current.contiguousAckSeq, 0, e.reason)
         }
-        val slabIndex = HashMap<Long, Pair<File, LoadedSlab>>()
+        // Index slab filenames once without reading already-ACKed slab payloads.
+        // Preserve oldest-first segment directory order for deterministic orphan sealing.
+        val dirSeqs = LinkedHashMap<File, MutableSet<Long>>(segDirs.size)
+        val slabFiles = HashMap<Long, Pair<File, File>>()
         for (segDir in segDirs) {
-            val slabs = try {
-                loadSortedSlabs(segDir)
-            } catch (e: SpoolIOException) {
-                return AdvanceResult(box.current.contiguousAckSeq, 0, e.reason)
-            }
-            for (loaded in slabs) {
-                if (slabIndex.containsKey(loaded.parsed.seq)) {
+            val files = try {
+                segDir.listFiles()
+            } catch (_: SecurityException) {
+                null
+            } ?: return AdvanceResult(box.current.contiguousAckSeq, 0, "storage_read_failed")
+            val seqs = HashSet<Long>(files.size)
+            for (f in files) {
+                val name = f.name
+                if (!name.startsWith("slab_") || !name.endsWith(".bin")) continue
+                val seq = parseSlabSeq(name)
+                    ?: return AdvanceResult(box.current.contiguousAckSeq, 0, "storage_read_failed")
+                if (slabFiles.containsKey(seq)) {
                     return AdvanceResult(box.current.contiguousAckSeq, 0, "storage_read_failed")
                 }
-                slabIndex[loaded.parsed.seq] = segDir to loaded
+                slabFiles[seq] = segDir to f
+                seqs.add(seq)
             }
+            dirSeqs[segDir] = seqs
         }
 
         var cursor = box.current.contiguousAckSeq
         var committed = 0
         while (true) {
             val nextSeq = cursor + 1L
-            val entry = slabIndex[nextSeq] ?: break
-            val (segDir, loaded) = entry
-            val slab = loaded.parsed
-
-            val currentSegDirs = try {
-                segmentDirectories(devDir)
+            val entry = slabFiles[nextSeq] ?: break
+            val (segDir, slabFile) = entry
+            val loaded = try {
+                readValidatedSlab(slabFile, nextSeq, segDir)
             } catch (e: SpoolIOException) {
                 return AdvanceResult(cursor, committed, e.reason)
             }
-            val orphanDirs = currentSegDirs.filter { it.name != segDir.name }
+            val slab = loaded.parsed
+
+            val orphanDirs = dirSeqs.keys.filter { it.name != segDir.name }
             var orphanCommitFailed = false
             for (oldDir in orphanDirs) {
-                val oldSlabs = try {
-                    loadSortedSlabs(oldDir)
-                } catch (e: SpoolIOException) {
-                    return AdvanceResult(cursor, committed, e.reason)
-                }
-                if (oldSlabs.isEmpty()) {
+                val oldSeqs = dirSeqs[oldDir] ?: continue
+                if (oldSeqs.isEmpty()) {
                     try {
                         removeItemIfPresent(oldDir)
                     } catch (e: SpoolIOException) {
                         return AdvanceResult(cursor, committed, e.reason)
                     }
+                    dirSeqs.remove(oldDir)
                     continue
                 }
-                if (oldSlabs.all { it.parsed.seq <= cursor }) {
+                if (oldSeqs.all { it <= cursor }) {
                     when (
                         commitSegmentDir(
                             devDir = devDir,
@@ -855,8 +865,13 @@ class GarminSlabSpool(
                             box = box,
                         )
                     ) {
-                        SegmentCommitStatus.COMMITTED -> committed++
-                        SegmentCommitStatus.SKIPPED -> Unit
+                        SegmentCommitStatus.COMMITTED -> {
+                            committed++
+                            dirSeqs.remove(oldDir)?.forEach { slabFiles.remove(it) }
+                        }
+                        SegmentCommitStatus.SKIPPED -> {
+                            dirSeqs.remove(oldDir)?.forEach { slabFiles.remove(it) }
+                        }
                         SegmentCommitStatus.FAILED -> {
                             orphanCommitFailed = true
                             break
@@ -882,8 +897,13 @@ class GarminSlabSpool(
                         box = box,
                     )
                 ) {
-                    SegmentCommitStatus.COMMITTED -> committed++
-                    SegmentCommitStatus.SKIPPED -> Unit
+                    SegmentCommitStatus.COMMITTED -> {
+                        committed++
+                        dirSeqs.remove(segDir)?.forEach { slabFiles.remove(it) }
+                    }
+                    SegmentCommitStatus.SKIPPED -> {
+                        dirSeqs.remove(segDir)?.forEach { slabFiles.remove(it) }
+                    }
                     SegmentCommitStatus.FAILED -> {
                         // Custody commit failed; do not advance ACK past nextSeq so the watch retries.
                         break
@@ -1321,6 +1341,7 @@ class GarminSlabSpool(
     }
 
     private fun readValidatedSlab(file: File, expectedSeq: Long, segDir: File): LoadedSlab {
+        readValidatedSlabCountForTest++
         try {
             if (!file.isFile) throw SpoolIOException("storage_read_failed")
             val raw = file.readBytes()

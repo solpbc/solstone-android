@@ -100,21 +100,29 @@ class PhoneWatchContactStore(private val rootDir: File) {
         deviceName: String? = null,
         storageFull: Boolean? = null,
         lastEndReason: Int? = null,
+        minTimestampOnlyIntervalMs: Long = 0L,
     ) = synchronized(lock) {
         val previous = read()?.takeIf { it.isGarmin }
-        writeLocked(
-            Contact(
-                at = epochMs,
-                version = version ?: previous?.version,
-                sealedWaiting = waitingSlabs?.takeIf { it >= 0 } ?: previous?.sealedWaiting,
-                platform = WatchPlatform.GARMIN,
-                deviceId = deviceId ?: previous?.deviceId,
-                deviceName = deviceName?.takeIf { it.isNotBlank() } ?: previous?.deviceName,
-                storageFull = storageFull ?: previous?.storageFull ?: false,
-                lastEndReason = lastEndReason ?: previous?.lastEndReason,
-            ),
-            activated = true,
+        val candidate = Contact(
+            at = epochMs,
+            version = version ?: previous?.version,
+            sealedWaiting = waitingSlabs?.takeIf { it >= 0 } ?: previous?.sealedWaiting,
+            platform = WatchPlatform.GARMIN,
+            deviceId = deviceId ?: previous?.deviceId,
+            deviceName = deviceName?.takeIf { it.isNotBlank() } ?: previous?.deviceName,
+            storageFull = storageFull ?: previous?.storageFull ?: false,
+            lastEndReason = lastEndReason ?: previous?.lastEndReason,
         )
+        if (minTimestampOnlyIntervalMs > 0L &&
+            previous != null &&
+            previous.hasWatchContact &&
+            previous.copy(at = candidate.at) == candidate &&
+            epochMs >= previous.at &&
+            (epochMs - previous.at) < minTimestampOnlyIntervalMs
+        ) {
+            return@synchronized
+        }
+        writeLocked(candidate, activated = true)
     }
 
     private fun writeLocked(contact: Contact, activated: Boolean) {

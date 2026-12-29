@@ -310,13 +310,12 @@ object GarminCourierRuntime {
         }
         if (action.rejectedReason != null) return false
 
-        contactStore.recordGarminContact(
+        recordGarminRoutineSlabContact(
+            contactStore = contactStore,
             epochMs = nowMs,
-            version = action.watchProtoVer,
-            waitingSlabs = if (action.queueDrained) 0 else null,
+            action = action,
             deviceId = device.deviceIdentifier,
             deviceName = device.friendlyName,
-            storageFull = if (action.queueDrained) false else null,
         )
 
         if (action.shouldAck && action.ackSeq >= 0L) {
@@ -576,4 +575,24 @@ object GarminCourierRuntime {
             }
         }
     }
+}
+
+internal const val GARMIN_SLAB_CONTACT_PERSIST_INTERVAL_MS = 30_000L
+
+internal fun recordGarminRoutineSlabContact(
+    contactStore: PhoneWatchContactStore,
+    epochMs: Long,
+    action: GarminSlabSpool.SlabAction,
+    deviceId: Long,
+    deviceName: String?,
+) {
+    contactStore.recordGarminContact(
+        epochMs = epochMs,
+        version = action.watchProtoVer,
+        waitingSlabs = if (action.queueDrained) 0 else null,
+        deviceId = deviceId,
+        deviceName = deviceName,
+        storageFull = if (action.queueDrained) false else null,
+        minTimestampOnlyIntervalMs = GARMIN_SLAB_CONTACT_PERSIST_INTERVAL_MS,
+    )
 }
