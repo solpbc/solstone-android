@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
@@ -276,6 +277,8 @@ private val SOLSTONE_TYPOGRAPHY: Typography = run {
         // A tile's or a row's name.
         titleMedium = brand(base.titleMedium).copy(fontSize = 17.sp, lineHeight = 22.sp),
         titleSmall = brand(base.titleSmall),
+        // Button labels. One that wraps stays centred in its button.
+        labelLarge = base.labelLarge.copy(textAlign = TextAlign.Center),
     )
 }
 

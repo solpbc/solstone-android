@@ -2,6 +2,7 @@
 // Copyright (c) 2026 sol pbc
 
 package app.solstone.observer.phone
+import androidx.compose.ui.text.style.TextAlign
 import app.solstone.platform.audio.glowDeviceKey
 
 import android.Manifest
@@ -355,7 +356,7 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
                 if (key == "scene") glow.sceneChanged()
             }, modifier = Modifier.fillMaxWidth()) {
                 RadioButton(selected == value, onClick = null)
-                Text(title, Modifier.padding(start = 12.dp).weight(1f))
+                Text(title, Modifier.padding(start = 12.dp).weight(1f), textAlign = TextAlign.Start)
             }
         }
     }

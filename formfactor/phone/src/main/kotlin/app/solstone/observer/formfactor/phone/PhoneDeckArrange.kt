@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import app.solstone.core.i18n.phoneText
 
@@ -169,20 +170,20 @@ internal fun HomeCardMenu(
         modifier = Modifier.testTag("cardMenu-$key"),
     ) {
         DropdownMenuItem(
-            text = { Text(phoneText("android.deck.tile.menu.earlier")) },
+            text = { Text(phoneText("android.deck.tile.menu.earlier"), textAlign = TextAlign.Start) },
             enabled = moves.canEarlier,
             onClick = { onDismiss(); moves.onEarlier() },
             modifier = Modifier.testTag("cardMenuEarlier-$key"),
         )
         DropdownMenuItem(
-            text = { Text(phoneText("android.deck.tile.menu.later")) },
+            text = { Text(phoneText("android.deck.tile.menu.later"), textAlign = TextAlign.Start) },
             enabled = moves.canLater,
             onClick = { onDismiss(); moves.onLater() },
             modifier = Modifier.testTag("cardMenuLater-$key"),
         )
         moves.onUnpin?.let { unpin ->
             DropdownMenuItem(
-                text = { Text(phoneText("android.deck.tile.menu.unpin")) },
+                text = { Text(phoneText("android.deck.tile.menu.unpin"), textAlign = TextAlign.Start) },
                 onClick = { onDismiss(); unpin() },
                 modifier = Modifier.testTag("cardMenuUnpin-$key"),
             )

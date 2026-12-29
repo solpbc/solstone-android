@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import androidx.compose.ui.text.style.TextAlign
 import app.solstone.core.i18n.messageDigits
 import app.solstone.core.i18n.numberLocale
 import app.solstone.core.i18n.phoneLocale
@@ -814,6 +815,7 @@ private fun ImportStagedReviewRow(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = phoneText("android.import.tile.ready.to.review"),
+                textAlign = TextAlign.Start,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.outline,
             )
@@ -911,6 +913,7 @@ private fun ImportReviewRow(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = badgeText,
+                textAlign = TextAlign.Start,
                 style = MaterialTheme.typography.labelLarge,
                 color = badgeColor,
             )
