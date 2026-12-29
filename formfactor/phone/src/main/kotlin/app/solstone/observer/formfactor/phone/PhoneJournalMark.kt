@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -293,11 +296,15 @@ private fun JournalMarkChip(
             }
         }
         if (isUnavailable) {
-            Text(
-                text = "?",
-                color = JournalMarkTokens.unavailableGlyph,
-                fontSize = (side.value * 0.58f).sp,
-            )
+            // The chip keeps its size under large text, so its question mark is drawn at the usual size.
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density)) {
+                Text(
+                    text = "?",
+                    color = JournalMarkTokens.unavailableGlyph,
+                    fontSize = (side.value * 0.58f).sp,
+                    lineHeight = side.value.sp,
+                )
+            }
         }
     }
 }
