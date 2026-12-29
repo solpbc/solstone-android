@@ -124,7 +124,7 @@ android.addmore.used.on = { $devices } वर वापरले जाते
 
 android.agesignal.openplay = Google Play उघडा
 
-android.agesignal.parentapproval = solstone ची ही आवृत्ती पुढे वापरण्यापूर्वी आई-वडील किंवा पालकांनी तिला मंजुरी देणे आवश्यक आहे.
+android.agesignal.parentapproval = solstone ची ही आवृत्ती पुढे वापरण्यापूर्वी आई-वडिलांनी किंवा पालकांनी तिला मंजुरी देणे आवश्यक आहे.
 
 android.agesignal.playverification = तुम्ही solstone वापरण्यापूर्वी Google Play ला तुमचे वय निश्चित करणे आवश्यक आहे.
 
@@ -146,7 +146,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal =
        *[other] { $total } पैकी { $done } जर्नलमध्ये आणत आहे
     }
 
-android.calendar.calendar.brings.events.phone.can = या डिव्हाइसवर वाचता येणारे कॅलेंडर इव्हेंट जर्नलमध्ये येतात, ज्यात नोट्स, ठिकाणे, आमंत्रित, सुट्ट्या आणि वाढदिवस यांचा समावेश आहे. ते तुमच्या जर्नलमध्ये जातात.
+android.calendar.calendar.brings.events.phone.can = कॅलेंडर या डिव्हाइसवर वाचता येणारे इव्हेंट आणते, ज्यात नोट्स, ठिकाणे, आमंत्रित, सुट्ट्या आणि वाढदिवस यांचा समावेश आहे. ते तुमच्या जर्नलमध्ये जातात.
 
 android.calendar.check.now = आता तपासा
 
@@ -219,7 +219,7 @@ android.dashboard.unlock = अनलॉक करा
 android.deck.running.quietly =
     { $count ->
         [one] पार्श्वभूमीत सुरू आहे (1)
-       *[other] पार्श्वभूमीत सुरू आहे ({ $count })
+       *[other] पार्श्वभूमीत सुरू आहेत ({ $count })
     }
 
 android.deck.running.quietly.collapsed = दुमडलेले
@@ -246,7 +246,7 @@ android.deck.tile.origin.record = @{ $handle } कडून
 
 android.deck.tile.origin.record.nohandle = सार्वजनिक टाइल
 
-android.export.notify.channel = जर्नलची कॉपी सेव्ह करत आहे
+android.export.notify.channel = जर्नलची कॉपी सेव्ह करणे
 
 android.export.notify.checking = { $filename } · फाइल तपासत आहे
 
@@ -330,7 +330,7 @@ android.folders.facet.setup.help = या फोल्डरमधील प्�
 
 android.folders.facet.unpaired = पैलू निवडण्यासाठी जर्नल कनेक्ट करा.
 
-android.folders.fact.other.off = फक्त तुम्ही निवडलेले प्रकार तुमच्या जर्नलमध्ये जातात. वाचता न येणाऱ्या ट्रान्सक्रिप्टसारख्या, ॲप ओळखू शकत नसलेल्या फाइल ते वगळते. तुम्ही निवडलेल्या प्रकारातील एखादी फाइल खूप मोठी असल्यास किंवा तुमचे जर्नल तिचा मजकूर वाचू शकत नसल्यास, फोल्डरच्या अपडेटमध्ये फक्त तिचे नाव आणि तपशील येतात.
+android.folders.fact.other.off = फक्त तुम्ही निवडलेले प्रकार तुमच्या जर्नलमध्ये जातात. वाचता न येणाऱ्या ट्रान्सक्रिप्टसारख्या, ओळखता न येणाऱ्या फाइल ॲप वगळते. तुम्ही निवडलेल्या प्रकारातील एखादी फाइल खूप मोठी असल्यास किंवा तुमचे जर्नल तिचा मजकूर वाचू शकत नसल्यास, फोल्डरच्या अपडेटमध्ये फक्त तिचे नाव आणि तपशील येतात.
 
 android.folders.fact.other.on = तुम्ही न निवडलेल्या किंवा ॲप ओळखू शकत नसलेल्या फाइल प्रकारांसाठी, फक्त नावे आणि तपशील तुमच्या जर्नलमध्ये जातात. एखादी फाइल खूप मोठी असल्यास किंवा तुमचे जर्नल तिचा मजकूर वाचू शकत नसल्यास, फोल्डरच्या अपडेटमध्ये फक्त तिचे नाव आणि तपशील येतात.
 
@@ -358,7 +358,7 @@ android.folders.kind.notes.desc = Markdown आणि मजकूर नोट�
 
 android.folders.kind.other = इतर फाइल (फक्त नावे आणि तपशील)
 
-android.folders.kind.other.desc = इंस्टॉलर, ऑडिओ, व्हिडिओ आणि इतर फाइल. फक्त नावे, आकार आणि फाइलचा तपशील येतो, फाइलचा मजकूर कधीही नाही.
+android.folders.kind.other.desc = इंस्टॉलर, ऑडिओ, व्हिडिओ आणि इतर फाइल. फक्त नावे, आकार आणि फाइलचा तपशील येतात, फाइलचा मजकूर कधीही नाही.
 
 android.folders.kind.photos = फोटो
 
@@ -390,11 +390,11 @@ android.folders.open.folder = { $folder } उघडा
 
 android.folders.overlap.body = दोन्ही ठिकाणी असलेल्या फाइल तुमच्या जर्नलमध्ये दोनदा येऊ शकतात. तुम्ही दुसरे फोल्डर निवडू शकता किंवा तरीही हेच वापरू शकता.
 
-android.folders.overlap.fact = { $other } शी ओव्हरलॅप होते.
+android.folders.overlap.fact = ओव्हरलॅप: { $other }
 
 android.folders.overlap.folder = तुमचे { $name } फोल्डर
 
-android.folders.overlap.heading = हे फोल्डर { $other } शी ओव्हरलॅप होते.
+android.folders.overlap.heading = हे फोल्डर आणि { $other } ओव्हरलॅप होतात.
 
 android.folders.overlap.obsidian = तुमचा Obsidian vault ({ $name })
 
@@ -416,7 +416,7 @@ android.folders.pausedcount =
        *[other] { $count } पॉज केले
     }
 
-android.folders.photos.attention.access = solstone ॲप आत्ता { $folder } मधील फोटो वाचू शकत नाही. पुन्हा सुरू करण्यासाठी फोल्डर पुन्हा निवडा.
+android.folders.photos.attention.access = solstone ॲप आत्ता { $folder } मधील फोटो वाचू शकत नाही. सुरू ठेवण्यासाठी फोल्डर पुन्हा निवडा.
 
 android.folders.photos.attention.check = { $folder } मधील फोटो तपासणे पूर्ण करता आले नाही. पुन्हा प्रयत्न करण्यासाठी आता तपासा.
 
@@ -446,13 +446,13 @@ android.folders.photos.include.older.count =
        *[other] निवडलेले { $count } फोटो
     }
 
-android.folders.photos.include.older.heading = किती मागच्या दिवसांपर्यंतचे फोटो शोधायचे
+android.folders.photos.include.older.heading = किती मागेपर्यंतचे फोटो शोधायचे
 
 android.folders.photos.include.older.none = या श्रेणीमध्ये कोणतेही निवडलेले फोटो नाहीत.
 
 android.folders.photos.interpretation = हे कोणत्या प्रकारचे फोल्डर आहे
 
-android.folders.photos.interpretation.note = वैयक्तिक फोटो संग्रहामुळे तुमचे जर्नल या फोल्डरमधील तारीख असलेल्या फोटोंमधून निवड करू शकते. मिश्र फोल्डरमधील फोटो तारीख असलेले आणि कॅमेरा फोल्डरमधील नसतील, किंवा त्यांना तारीख आणि सकारात्मक रेटिंग, कॅप्शन किंवा कीवर्ड नसतील, तर ते वगळले जातात. तुमच्या जर्नलमध्ये, तुम्ही वगळलेले फोटो पाहू शकता आणि पात्र फोटो समाविष्ट करू शकता. स्क्रीनशॉट फोटो निवडीच्या बाहेर राहतात.
+android.folders.photos.interpretation.note = वैयक्तिक फोटो संग्रहामुळे तुमचे जर्नल या फोल्डरमधील तारीख असलेल्या फोटोंमधून निवड करू शकते. मिश्र फोल्डरमधून फक्त हे फोटो निवडले जातात: तारीख असलेले आणि कॅमेरा फोल्डरमधील, किंवा तारीख असलेले आणि सकारात्मक रेटिंग, कॅप्शन किंवा कीवर्ड असलेले. बाकीचे फोटो वगळले जातात. तुमच्या जर्नलमध्ये, तुम्ही वगळलेले फोटो पाहू शकता आणि पात्र फोटो समाविष्ट करू शकता. स्क्रीनशॉट फोटो निवडीच्या बाहेर राहतात.
 
 android.folders.photos.keep.originals = पूर्ण आकाराच्या फोटो फाइल ठेवा
 
@@ -470,19 +470,19 @@ android.folders.photos.locations.heading = फोटोंची स्थान
 
 android.folders.photos.locations.open.settings = ॲप सेटिंग्ज उघडा
 
-android.folders.photos.locations.prompt.body = फोटो तुमच्या जर्नलमध्ये येताना ते कुठे काढले गेले हे ठेवण्यासाठी, android परवानगी मागते. पुढील प्रश्न फोटो आणि व्हिडिओच्या ॲक्सेससाठी विचारतो, आणि "सर्व अनुमती द्या" निवडल्याने फोटोंची स्थाने राहतात. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
+android.folders.photos.locations.prompt.body = फोटो तुमच्या जर्नलमध्ये येताना ते कुठे काढले गेले हे ठेवण्यासाठी, android परवानगी मागते. पुढच्या प्रश्नात फोटो आणि व्हिडिओच्या ॲक्सेसची परवानगी मागितली जाते, आणि "सर्वांना अनुमती द्या" निवडल्याने फोटोंची स्थाने राहतात. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
 
-android.folders.photos.locations.prompt.body.allow = फोटो तुमच्या जर्नलमध्ये येताना ते कुठे काढले गेले हे ठेवण्यासाठी, android परवानगी मागते. पुढील प्रश्न फोटो आणि व्हिडिओच्या ॲक्सेससाठी विचारतो, आणि "अनुमती द्या" निवडल्याने फोटोंची स्थाने राहतात. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
+android.folders.photos.locations.prompt.body.allow = फोटो तुमच्या जर्नलमध्ये येताना ते कुठे काढले गेले हे ठेवण्यासाठी, android परवानगी मागते. पुढच्या प्रश्नात फोटो आणि व्हिडिओच्या ॲक्सेसची परवानगी मागितली जाते, आणि "अनुमती द्या" निवडल्याने फोटोंची स्थाने राहतात. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
 
-android.folders.photos.locations.prompt.body.photos.media = फोटो तुमच्या जर्नलमध्ये येताना ते कुठे काढले गेले हे ठेवण्यासाठी, android परवानगी मागते. पुढील प्रश्न फोटो आणि मीडियाच्या ॲक्सेससाठी विचारतो, आणि "अनुमती द्या" निवडल्याने फोटोंची स्थाने राहतात. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
+android.folders.photos.locations.prompt.body.photos.media = फोटो तुमच्या जर्नलमध्ये येताना ते कुठे काढले गेले हे ठेवण्यासाठी, android परवानगी मागते. पुढच्या प्रश्नात फोटो आणि मीडियाच्या ॲक्सेसची परवानगी मागितली जाते, आणि "अनुमती द्या" निवडल्याने फोटोंची स्थाने राहतात. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
 
 android.folders.photos.locations.prompt.title = फोटोंची स्थाने ठेवायची का?
 
-android.folders.photos.locations.settings.desc = स्थानांशिवायही फोटो येतात. ॲप सेटिंग्जमध्ये परवानग्या, नंतर फोटो आणि व्हिडिओ उघडा आणि ते कुठे काढले गेले हे ठेवण्यासाठी "नेहमी सर्वांना अनुमती द्या" निवडा. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
+android.folders.photos.locations.settings.desc = स्थानांशिवायही फोटो येतात. ॲप सेटिंग्जमध्ये परवानग्या, नंतर फोटो आणि व्हिडिओ उघडा आणि ते कुठे काढले गेले हे ठेवण्यासाठी "सर्वांना नेहमी अनुमती द्या" निवडा. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
 
 android.folders.photos.locations.settings.desc.allow = फोटो अजूनही येतात, पण android स्थाने वगळू शकते. ॲप सेटिंग्जमध्ये परवानग्या, नंतर फोटो आणि व्हिडिओ उघडा आणि ते कुठे काढले गेले हे ठेवण्यासाठी "अनुमती द्या" निवडा. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
 
-android.folders.photos.locations.settings.desc.files.media = फोटो अजूनही येतात, पण android स्थाने वगळू शकते. ॲप सेटिंग्जमध्ये परवानग्या, नंतर फाइल आणि मीडिया उघडा आणि ते कुठे काढले गेले हे ठेवण्यासाठी "फक्त मीडियाचा ॲक्सेस द्या" निवडा. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
+android.folders.photos.locations.settings.desc.files.media = फोटो अजूनही येतात, पण android स्थाने वगळू शकते. ॲप सेटिंग्जमध्ये परवानग्या, नंतर फाइल आणि मीडिया उघडा आणि ते कुठे काढले गेले हे ठेवण्यासाठी "फक्त मीडिया ॲक्सेस करण्यासाठी अनुमती द्या" निवडा. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
 
 android.folders.photos.locations.settings.desc.storage = फोटो अजूनही येतात, पण android स्थाने वगळू शकते. ॲप सेटिंग्जमध्ये परवानग्या, नंतर स्टोरेज उघडा आणि ते कुठे काढले गेले हे ठेवण्यासाठी "अनुमती द्या" निवडा. solstone ॲप अजूनही फक्त तुम्ही निवडलेली फोल्डरच वाचते.
 
@@ -750,7 +750,7 @@ android.glow.guide.footer.android = टाइप केल्याने मा
 
 android.glow.guide.footer.cameras.off = कॅमेरा चालू झाल्यावर, तो हलवण्यासाठी कॅमेरा प्रीव्ह्यू ड्रॅग करा, किंवा बंद करण्यासाठी पिंच करून बंद करा.
 
-android.glow.guide.footer.shortcuts.android = ग्लो उघडण्यासाठी तुम्ही solstone आयकनवर स्पर्श करून धरून ठेवू शकता, किंवा ग्लो Quick Settings टाइल जोडू शकता.
+android.glow.guide.footer.shortcuts.android = ग्लो उघडण्यासाठी तुम्ही solstone आयकनवर स्पर्श करून धरून ठेवू शकता, किंवा ग्लोची क्विक सेटिंग्ज टाइल जोडू शकता.
 
 android.glow.guide.mobile.body.both = व्हॉइस मोडमध्ये तुमचा मायक्रोफोन चालू असतो, आणि ग्लो उघडा असताना दोन्ही कॅमेरे चालू असतात. तुम्ही जे शेअर करता ते थेट तुमच्या जर्नलमध्ये जाते. ग्लो तुमच्या जर्नलला तुमचा स्वतःचा आवाज आणि चेहराही शिकवतात.
 
@@ -780,9 +780,9 @@ android.glow.guide.tile.camera.resize.caption = आकार बदलण्य�
 
 android.glow.guide.tile.camera.resize.title = आकार बदला किंवा बंद करा
 
-android.glow.guide.tile.camera.switch.caption.dual = वेगळे करण्यासाठी एकावर टॅप · निवडण्यासाठी अर्ध्यावर
+android.glow.guide.tile.camera.switch.caption.dual = दोन भाग करण्यासाठी एकावर टॅप · निवडण्यासाठी एका भागावर
 
-android.glow.guide.tile.camera.switch.caption.single = पुढचा किंवा मागचा बदलण्यासाठी टॅप करा
+android.glow.guide.tile.camera.switch.caption.single = पुढचा किंवा मागचा निवडण्यासाठी टॅप करा
 
 android.glow.guide.tile.camera.switch.title = कॅमेरे बदला
 
@@ -790,11 +790,11 @@ android.glow.guide.tile.finish.caption.android = वर स्वाइप क�
 
 android.glow.guide.tile.finish.title = पूर्ण करा
 
-android.glow.guide.tile.mode.caption.android = टाइपसाठी मध्ये टॅप करा · आवाजासाठी कडेला
+android.glow.guide.tile.mode.caption.android = टाइप करण्यासाठी मध्यभागी टॅप करा · आवाजासाठी कडेला
 
 android.glow.guide.tile.mode.title = बोला किंवा टाइप करा
 
-android.glow.guide.tile.open.caption.android = होमवर स्टेटस बारखाली खाली स्वाइप करा
+android.glow.guide.tile.open.caption.android = होमवर स्टेटस बारखालून खाली स्वाइप करा
 
 android.glow.guide.tile.open.title = ग्लो उघडा
 
@@ -802,9 +802,9 @@ android.glow.home.action.a11y = ग्लो उघडा
 
 android.glow.home.action.hint.mobile = बोलण्यासाठी, कॅमेरे वापरण्यासाठी किंवा तुमच्या जर्नलमध्ये टाइप करण्यासाठी खाजगी जागा उघडते
 
-android.glow.mode.type.a11y = टाइपिंगवर जा
+android.glow.mode.type.a11y = टाइपिंगवर स्विच करा
 
-android.glow.mode.voice.a11y = व्हॉइसवर जा
+android.glow.mode.voice.a11y = व्हॉइसवर स्विच करा
 
 android.glow.remove.body = हे केल्याने तो या डिव्हाइसवरून हटवला जातो, त्यामुळे तो तुमच्या जर्नलपर्यंत पोहोचणार नाही. हे पूर्ववत करता येत नाही.
 
@@ -854,7 +854,7 @@ android.glow.settings.scene.stars = तारे
 
 android.glow.settings.sensitivity.heading = आवाजाची संवेदनशीलता
 
-android.glow.settings.sensitivity.help = हळू आवाजावर दृश्य किती तीव्र प्रतिसाद देते.
+android.glow.settings.sensitivity.help = हळू आवाजाला दृश्य किती तीव्र प्रतिसाद देते.
 
 android.glow.settings.sensitivity.reset = 3x वर रीसेट करा
 
@@ -880,7 +880,7 @@ android.glow.state.mic.denied.desktop = मायक्रोफोन बंद
 
 android.glow.state.mic.denied.mobile = मायक्रोफोन बंद आहे · टाइपिंग मोड
 
-android.glow.state.mic.lost = मायक्रोफोन डिस्कनेक्ट झाला · टाइपिंगवर बदलले
+android.glow.state.mic.lost = मायक्रोफोन डिस्कनेक्ट झाला · टाइपिंगवर स्विच झाले
 
 android.glow.state.mic.selected.missing = निवडलेला मायक्रोफोन कनेक्ट केलेला नाही · फक्त टाइपिंग
 
@@ -916,7 +916,7 @@ android.import.add.journal = तुमच्या जर्नलमध्य�
 
 android.import.add.journal.n2 = तुमच्या जर्नलमध्ये जोडा
 
-android.import.adds.pdfs.audio.images.text = तुम्ही इथे निवडलेली किंवा इतर ॲप्समधून शेअर केलेली कोणतीही फाइल जोडते. ती काय आहे हे तुमचे जर्नल ठरवते.
+android.import.adds.pdfs.audio.images.text = तुम्ही इथे निवडलेली किंवा इतर ॲप्समधून शेअर केलेली कोणतीही फाइल जोडली जाते. ती काय आहे हे तुमचे जर्नल ठरवते.
 
 android.import.cancel.row.name = { $name } रद्द करा
 
@@ -938,7 +938,7 @@ android.import.device.not.paired.with.journal = हे डिव्हाइस 
 
 android.import.done = पूर्ण झाले
 
-android.import.error.expired = खूप वेळ प्रतीक्षेत राहिल्यामुळे या अपूर्ण इंपोर्टची मुदत संपली. पुन्हा सुरुवात करण्यासाठी पुन्हा प्रयत्न करा.
+android.import.error.expired = खूप वेळ प्रतीक्षेत राहिल्यामुळे या अपूर्ण इंपोर्टची मुदत संपली. नव्याने सुरुवात करण्यासाठी पुन्हा प्रयत्न करा.
 
 android.import.error.integrity = फाइल अखंड पोहोचली नाही. ती पुन्हा पाठवण्याचा प्रयत्न करा.
 
@@ -976,7 +976,7 @@ android.import.note.incomplete = या नोटमधील संलग्न
 
 android.import.note.update = ही नोट या डिव्हाइसवर सेव्ह केली आहे. तिच्या संलग्न फाइलसह ती इंपोर्ट करण्यासाठी तुमचे जर्नल अपडेट करा.
 
-android.import.notgoingjournalright = आत्ता तुमच्या जर्नलमध्ये जात नाही. प्रत्येक गोष्ट त्याचे कारण सांगते.
+android.import.notgoingjournalright = आत्ता तुमच्या जर्नलमध्ये जात नाही. प्रत्येक आयटम कारण सांगतो.
 
 android.import.nothing.changed.may.have.moved = काहीही बदलले नाही. ते कदाचित पुढे गेले असेल; सूची तपासा.
 
@@ -984,7 +984,7 @@ android.import.nothing.yet = अजून काही नाही.
 
 android.import.nothingwassaved = या डिव्हाइसवर काहीही सेव्ह केले नाही.
 
-android.import.notify.channel = इंपोर्ट पाठवत आहे
+android.import.notify.channel = इंपोर्ट पाठवणे
 
 android.import.notify.checking = { $filename } · फाइल तपासत आहे
 
@@ -1006,11 +1006,11 @@ android.import.recent.all.history = तुमच्या जर्नलमध�
 
 android.import.recent.arrived.a11y = { $name }, तुमच्या जर्नलमध्ये पोहोचले, { $relative }.
 
-android.import.recent.complete = इंपोर्ट पूर्ण झाले · { $relative }
+android.import.recent.complete = इंपोर्ट पूर्ण झाला · { $relative }
 
-android.import.recent.complete.a11y = { $name }, इंपोर्ट पूर्ण झाले, { $relative }.
+android.import.recent.complete.a11y = { $name }, इंपोर्ट पूर्ण झाला, { $relative }.
 
-android.import.recent.complete.open.a11y = { $name }, इंपोर्ट पूर्ण झाले, { $relative }. तुमच्या जर्नलमध्ये उघडा.
+android.import.recent.complete.open.a11y = { $name }, इंपोर्ट पूर्ण झाला, { $relative }. तुमच्या जर्नलमध्ये उघडा.
 
 android.import.recent.failed = इंपोर्ट अयशस्वी · { $relative }
 
@@ -1078,7 +1078,7 @@ android.import.s.already.gone.from.device = ते या डिव्हाइ�
 
 android.import.s.already.journal = ते आधीच तुमच्या जर्नलमध्ये आहे.
 
-android.import.s.larger.than.journal.takes = ते तुमचे जर्नल स्वीकारते त्यापेक्षा मोठे आहे
+android.import.s.larger.than.journal.takes = ते तुमच्या जर्नलच्या मर्यादेपेक्षा मोठे आहे
 
 android.import.s.sending.now.so.nothing = ते आत्ता पाठवत आहे, त्यामुळे काहीही बदलले नाही.
 
@@ -1100,7 +1100,7 @@ android.import.sending.journal = तुमच्या जर्नलमध्�
 
 android.import.setupscreenshots = स्क्रीनशॉट सेट अप करा
 
-android.import.something.were.adding.didn.t = तुम्ही जोडत असलेली कोणतीतरी गोष्ट सेव्ह होणे पूर्ण झाले नाही. ती पुन्हा जोडा.
+android.import.something.were.adding.didn.t = तुम्ही जोडत असलेली कोणतीतरी गोष्ट पूर्णपणे सेव्ह झाली नाही. ती पुन्हा जोडा.
 
 android.import.state.items.size.share.sheet =
     { $count ->
@@ -1364,9 +1364,9 @@ android.journalmark.scan.again = पुन्हा स्कॅन करा
 
 android.journalmark.that.doesn.t.match = जुळत नाही
 
-android.journalmark.wordnot = नाही
+android.journalmark.wordnot = न
 
-android.journalmark.wordpresented = दाखवली
+android.journalmark.wordpresented = दाखवलेली
 
 android.journalmark.yes.my.journal = हो, हे माझे जर्नल आहे
 
@@ -1388,9 +1388,9 @@ android.licences.lucide = Lucide
 
 android.licences.markuses = तुमच्या जर्नलच्या खुणेमध्ये Lucide मधील आयकन आणि EFF long wordlist मधील शब्द वापरले आहेत.
 
-android.migration.anything.waiting.send.stays.device = पाठवण्याच्या प्रतीक्षेत असलेले काहीही तयार होईपर्यंत या डिव्हाइसवरच राहते.
+android.migration.anything.waiting.send.stays.device = पाठवण्याच्या प्रतीक्षेत असलेले सर्व काही तयार होईपर्यंत या डिव्हाइसवरच राहते.
 
-android.migration.anything.waiting.send.stays.device.n2 = पाठवण्याच्या प्रतीक्षेत असलेले काहीही या डिव्हाइसवरच राहते. तुमच्या जर्नलशी संपर्क झाल्यावर पुन्हा प्रयत्न करा.
+android.migration.anything.waiting.send.stays.device.n2 = पाठवण्याच्या प्रतीक्षेत असलेले सर्व काही या डिव्हाइसवरच राहते. तुमच्या जर्नलशी संपर्क झाल्यावर पुन्हा प्रयत्न करा.
 
 android.migration.can.keep.both.or.choose = तुम्ही दोन्ही ठेवू शकता, किंवा या डिव्हाइसने ज्याची जागा घ्यावी ते डिव्हाइस निवडू शकता.
 
@@ -1404,11 +1404,11 @@ android.migration.choice.needs.attention = निवडीकडे लक्ष
 
 android.migration.choose.device = डिव्हाइस निवडा
 
-android.migration.couldn.t.load.devices.journal = तुमच्या जर्नलमधील डिव्हाइस लोड करता आले नाहीत. तुमच्या जर्नलशी संपर्क झाल्यावर पुन्हा प्रयत्न करा.
+android.migration.couldn.t.load.devices.journal = तुमच्या जर्नलमधील डिव्हाइस लोड करता आली नाहीत. तुमच्या जर्नलशी संपर्क झाल्यावर पुन्हा प्रयत्न करा.
 
 android.migration.device.continues.its.name.history = हे डिव्हाइस निवडलेल्या डिव्हाइसचे नाव आणि तुमच्या जर्नलमधील इतिहास पुढे चालवते. निवडलेल्या डिव्हाइसचा तुमच्या जर्नलवरील ॲक्सेस जाईल.
 
-android.migration.device.couldn.t.open.its = या डिव्हाइसला तुमच्या जर्नलचे सेव्ह केलेले कनेक्शन उघडता आले नाही. पाठवण्याच्या प्रतीक्षेत असलेले काहीही येथेच आहे. पुन्हा कनेक्ट करण्यासाठी पुन्हा पेअर करा.
+android.migration.device.couldn.t.open.its = या डिव्हाइसला तुमच्या जर्नलचे सेव्ह केलेले कनेक्शन उघडता आले नाही. पाठवण्याच्या प्रतीक्षेत असलेले सर्व काही येथेच आहे. कनेक्ट करण्यासाठी पुन्हा पेअर करा.
 
 android.migration.device.couldn.t.read.its = या डिव्हाइसला त्याचे सेव्ह केलेले कनेक्शन वाचता आले नाही. पाठवण्याच्या प्रतीक्षेत असलेले काहीही काढून टाकलेले नाही.
 
@@ -1424,7 +1424,7 @@ android.migration.getting.device.ready = हे डिव्हाइस तय�
 
 android.migration.journal.couldn.t.apply.choice = तुमच्या जर्नलला ही निवड लागू करता आली नाही. तुमचे सध्याचे कनेक्शन अजून सुरू आहे.
 
-android.migration.journal.doesn.t.support.move = तुमच्या जर्नलमध्ये अजून या बदलासाठी सपोर्ट नाही. पाठवण्याच्या प्रतीक्षेत असलेले काहीही या डिव्हाइसवरच राहते. तुमचे जर्नल अपडेट करा, मग पुन्हा प्रयत्न करा.
+android.migration.journal.doesn.t.support.move = तुमच्या जर्नलमध्ये अजून या बदलासाठी सपोर्ट नाही. पाठवण्याच्या प्रतीक्षेत असलेले सर्व काही या डिव्हाइसवरच राहते. तुमचे जर्नल अपडेट करा, मग पुन्हा प्रयत्न करा.
 
 android.migration.journal.hasn.t.confirmed.result = तुमच्या जर्नलने निकालाची अजून पुष्टी केलेली नाही.
 
@@ -1502,7 +1502,7 @@ android.obsidian.choosefolder = फोल्डर निवडा
 
 android.obsidian.choosevaultagain = vault पुन्हा निवडा
 
-android.obsidian.choosevaultdevicestorage = डिव्हाइस स्टोरेजमधील vault निवडा. फक्त Obsidian च्या आत ठेवलेले vault येथे उपलब्ध नाहीत.
+android.obsidian.choosevaultdevicestorage = डिव्हाइस स्टोरेजमधील vault निवडा. Obsidian च्या आतच ठेवलेले vault येथे उपलब्ध नाहीत.
 
 android.obsidian.continue = पुढे सुरू ठेवा
 
@@ -1592,7 +1592,7 @@ android.pairing.approval.endedbody = तुमच्या जर्नलशी
 
 android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
 
-android.pairing.approval.held = तुम्ही तुमच्या जर्नलच्या खुणेची पुष्टी करण्याची प्रतीक्षा
+android.pairing.approval.held = तुम्ही तुमच्या जर्नलच्या खुणेची पुष्टी करण्याच्या प्रतीक्षेत
 
 android.pairing.approval.insecure = ही लिंक HTTPS शिवाय रिले पत्ता वापरते. तुमच्या जर्नलमधून नवीन पेअरिंग लिंक घ्या.
 
@@ -1616,7 +1616,7 @@ android.pairing.approval.no = जुळत नाही
 
 android.pairing.approval.pending = तुमची प्रगती या डिव्हाइसवर आहे. पेअरिंग पूर्ण करण्यासाठी पुन्हा प्रयत्न करा.
 
-android.pairing.approval.queue = अजून प्रतीक्षेत असलेले काहीही तुम्ही पुढे पेअर कराल त्या जर्नलमध्ये जाते.
+android.pairing.approval.queue = अजून प्रतीक्षेत असलेले सर्व काही तुम्ही पुढे पेअर कराल त्या जर्नलमध्ये जाते.
 
 android.pairing.approval.replace = हे डिव्हाइस आधीच पेअर केलेले आहे. नवीन पेअर करण्यासाठी आधी तुमचे सध्याचे जर्नल विसरा. तुमचे सध्याचे पेअरिंग बदललेले नाही.
 
@@ -1646,15 +1646,15 @@ android.pairing.couldn.t.find.journal.at = { $endpointhost } वर तुमच
 
 android.pairing.couldn.t.reach.journal.at = { $outcome } वर तुमच्या जर्नलशी संपर्क झाला नाही. ते सुरू असल्याची खात्री करा, मग पुन्हा प्रयत्न करा.
 
-android.pairing.couldn.t.reach.journal.at.n2 = { $outcome } वर तुमच्या जर्नलशी संपर्क झाला नाही. ते सुरू असल्याची आणि त्याच Wi-Fi वर असल्याची खात्री करा, मग पुन्हा प्रयत्न करा. काही नेटवर्क डिव्हाइसना थेट कनेक्ट होण्यापासून रोखतात. कुठूनही पेअर करण्यासाठी तुम्ही तुमचे जर्नल खाजगी नेटवर्कवरही बदलू शकता.
+android.pairing.couldn.t.reach.journal.at.n2 = { $outcome } वर तुमच्या जर्नलशी संपर्क झाला नाही. ते सुरू असल्याची आणि त्याच Wi-Fi वर असल्याची खात्री करा, मग पुन्हा प्रयत्न करा. काही नेटवर्क डिव्हाइसना थेट कनेक्ट होण्यापासून रोखतात. कुठूनही पेअर करण्यासाठी तुम्ही तुमचे जर्नल खाजगी नेटवर्कवरही स्विच करू शकता.
 
 android.pairing.device.isn.t.network.get = हे डिव्हाइस नेटवर्कवर नाही. नेटवर्कवर परत या आणि पुन्हा प्रयत्न करा. solstone ॲपने जे घेतले आहे ते या डिव्हाइसवर आहे, आणि संपर्क होताच ते तुमच्या जर्नलमध्ये जाते.
 
-android.pairing.different.journal.while.unreachable = तो कोड दुसऱ्या जर्नलसाठी आहे, आणि तुमच्या सध्याच्या जर्नलशी संपर्क झाला नाही, त्यामुळे काहीही बदलले नाही. तुमच्या सध्याच्या जर्नलमधील नवीन कोडसह पुन्हा प्रयत्न करा, किंवा दुसरे जर्नल कनेक्ट करण्यासाठी ते सेटिंग्जमध्ये विसरा.
+android.pairing.different.journal.while.unreachable = तो कोड दुसऱ्या जर्नलसाठी आहे, आणि तुमच्या सध्याच्या जर्नलशी संपर्क झाला नाही, त्यामुळे काहीही बदलले नाही. तुमच्या सध्याच्या जर्नलमधील नवीन कोडसह पुन्हा प्रयत्न करा, किंवा दुसरे जर्नल कनेक्ट करण्यासाठी सेटिंग्जमध्ये सध्याचे जर्नल विसरा.
 
 android.pairing.enter.valid.pairing.link.from = तुमच्या जर्नलमधील वैध पेअरिंग लिंक टाका.
 
-android.pairing.journal.s.computer.open.network = तुमच्या जर्नलच्या कॉम्प्युटरवर "{ $networklabel }" उघडा आणि "{ $pairadevice }" निवडा. मग तो दाखवणारा कोड स्कॅन करा.
+android.pairing.journal.s.computer.open.network = तुमच्या जर्नलच्या कॉम्प्युटरवर "{ $networklabel }" उघडा आणि "{ $pairadevice }" निवडा. मग तिथे दिसणारा कोड स्कॅन करा.
 
 android.pairing.looking.code = कोड शोधत आहे
 
@@ -1674,7 +1674,7 @@ android.pairing.phone.already.connected.working.journal = हे डिव्ह
 
 android.pairing.scan.code = कोड स्कॅन करा
 
-android.pairing.scan.guidance = तुमचे जर्नल ज्या कॉम्प्युटरवर चालते त्यावर किंवा त्याच्याशी आधीच पेअर केलेल्या कोणत्याही डिव्हाइसवर तुमच्या जर्नलचा डॅशबोर्ड उघडा. नेटवर्क व्ह्यूमध्ये डिव्हाइसपर्यंत स्क्रोल करा आणि डिव्हाइस पेअर करा निवडा, मग तो दाखवणारा कोड स्कॅन करा.
+android.pairing.scan.guidance = तुमचे जर्नल ज्या कॉम्प्युटरवर चालते त्यावर किंवा त्याच्याशी आधीच पेअर केलेल्या कोणत्याही डिव्हाइसवर तुमच्या जर्नलचा डॅशबोर्ड उघडा. नेटवर्क व्ह्यूमध्ये डिव्हाइसपर्यंत स्क्रोल करा आणि डिव्हाइस पेअर करा निवडा, मग तिथे दिसणारा कोड स्कॅन करा.
 
 android.pairing.solstone.app.using.camera.right = solstone ॲप आत्ता कॅमेरा वापरत आहे. पुन्हा प्रयत्न करा, किंवा स्कॅन करण्यासाठी कॅमेरा स्रोत बंद करा.
 
@@ -1756,7 +1756,7 @@ android.phone.notice.local.toggle = तुमच्या जर्नलकड�
 
 android.phone.notice.perm.cta = android सेटिंग्ज उघडा
 
-android.phone.notice.perm.denied = solstone साठी android नोटिफिकेशन बंद केले आहेत.
+android.phone.notice.perm.denied = solstone साठी android नोटिफिकेशन बंद केली आहेत.
 
 android.phone.notice.test.failed = चाचणी नोटिफिकेशन पाठवता आले नाही.
 
@@ -1766,7 +1766,7 @@ android.phone.notice.test.sent.tablet = या टॅबलेटसाठी �
 
 android.phone.notice.up.choose = पोहोचवणारे ॲप निवडा
 
-android.phone.notice.up.insecure = हा पोहोचण्याचा पत्ता HTTPS वापरत नाही. तुमच्या पोहोचवणाऱ्या ॲपमध्ये सुरक्षित सर्व्हर निवडा.
+android.phone.notice.up.insecure = हा पोहोचवण्याचा पत्ता HTTPS वापरत नाही. तुमच्या पोहोचवणाऱ्या ॲपमध्ये सुरक्षित सर्व्हर निवडा.
 
 android.phone.notice.up.missing.phone = या फोनवर बॅकग्राउंड अलर्ट मिळवण्यासाठी ntfy सारखे UnifiedPush पोहोचवणारे ॲप इंस्टॉल करा.
 
@@ -1877,7 +1877,7 @@ android.screenshots.choosefolder = { $foldername } फोल्डर निव�
 
 android.screenshots.choosefolder2 = फोल्डर निवडा
 
-android.screenshots.choosehowfarback = किती मागच्या दिवसांपर्यंतपासून सुरू करायचे ते निवडा, मग ते आणा.
+android.screenshots.choosehowfarback = किती मागच्या दिवसांपासून सुरू करायचे ते निवडा, मग ते आणा.
 
 android.screenshots.couldntcountscreenshots = तुमचे स्क्रीनशॉट मोजता आले नाहीत.
 
@@ -2139,7 +2139,7 @@ android.shelf.unpair.device = हे डिव्हाइस अनपेअर
 
 android.shelf.when.there.s.something.worth = जेव्हा पाहण्यासारखे काही असेल तेव्हा
 
-android.shellactivity.confirmjournalsmark = रोखून ठेवलेला डेटा पाठवण्यासाठी तुमच्या जर्नलच्या खुणेची पुष्टी करा.
+android.shellactivity.confirmjournalsmark = प्रतीक्षेत असलेला डेटा पाठवण्यासाठी तुमच्या जर्नलच्या खुणेची पुष्टी करा.
 
 android.shellactivity.connectagain = पुन्हा कनेक्ट करा
 
@@ -2153,9 +2153,9 @@ android.shellactivity.journaldeliverywaitingcheck = जर्नलमध्य�
 
 android.shellactivity.journallinkisnt = ही जर्नल लिंक वैध नाही.
 
-android.shellactivity.journalnolongeraccepts = तुमचे जर्नल आता हा फोन स्वीकारत नाही. तो पुन्हा कनेक्ट करा आणि जर्नलच्या खुणेची पुष्टी करा. रोखून ठेवलेला डेटा तुमच्या डिव्हाइसवरच राहतो.
+android.shellactivity.journalnolongeraccepts = तुमचे जर्नल आता हा फोन स्वीकारत नाही. तो पुन्हा कनेक्ट करा आणि जर्नलच्या खुणेची पुष्टी करा. प्रतीक्षेत असलेला डेटा तुमच्या डिव्हाइसवरच राहतो.
 
-android.shellactivity.norecentcontactkeep = अलीकडे संपर्क झाला नाही. वॉच आणि फोन कनेक्ट ठेवा आणि तुमच्या वॉचवर solstone उघडा. रोखून ठेवलेला डेटा तुमच्या डिव्हाइसवरच राहतो.
+android.shellactivity.norecentcontactkeep = अलीकडे संपर्क झाला नाही. वॉच आणि फोन कनेक्ट ठेवा आणि तुमच्या वॉचवर solstone उघडा. प्रतीक्षेत असलेला डेटा तुमच्या डिव्हाइसवरच राहतो.
 
 android.shellactivity.openjournal = जर्नल उघडा
 
@@ -2181,9 +2181,9 @@ android.source.about.solstone = solstone विषयी
 
 android.source.access.journal.was.revoked = तुमच्या जर्नलचा ॲक्सेस काढून घेतला गेला
 
-android.source.android.asks.each.time.turn = तुम्ही हे चालू करता प्रत्येक वेळी android विचारते. ऑडिओ आणि कॅमेरासाठी स्वतंत्र स्विच आहेत.
+android.source.android.asks.each.time.turn = तुम्ही हे प्रत्येक वेळी चालू करता तेव्हा android विचारते. ऑडिओ आणि कॅमेऱ्यासाठी स्वतंत्र स्विच आहेत.
 
-android.source.another.app.has.microphone.or = दुसऱ्या ॲपकडे मायक्रोफोन आहे, किंवा ॲक्सेस बंद आहे. मायक्रोफोन मोकळा झाल्यावर किंवा मायक्रोफोनचा ॲक्सेस पुन्हा चालू झाल्यावर ऑडिओ आपोआप पुन्हा सुरू होईल.
+android.source.another.app.has.microphone.or = दुसऱ्या ॲपकडे मायक्रोफोन आहे, किंवा ॲक्सेस बंद आहे. मायक्रोफोन मोकळा झाल्यावर किंवा मायक्रोफोनचा ॲक्सेस चालू झाल्यावर ऑडिओ आपोआप पुन्हा सुरू होईल.
 
 android.source.audio.intake.may.resume.after = रीस्टार्टनंतर ऑडिओ डेटा घेणे पुन्हा सुरू होऊ शकते
 
@@ -2197,7 +2197,7 @@ android.source.choice.unsaved.retrying = तुमची निवड अजू�
 
 android.source.connected = कनेक्ट झाले
 
-android.source.couldn.t.confirm.stop.was = थांबवलेले सेव्ह झाल्याची पुष्टी करता आली नाही
+android.source.couldn.t.confirm.stop.was = थांबवल्याची नोंद सेव्ह झाली याची पुष्टी करता आली नाही
 
 android.source.couldn.t.save.journal.access = या डिव्हाइसवर जर्नलचा ॲक्सेस सेव्ह करता आला नाही
 
@@ -2231,7 +2231,7 @@ android.source.garmin.heldminutes =
 
 android.source.garmin.hop = ऑडिओ तुमच्या वॉचवरून या फोनवरील Garmin Connect मार्गे तुमच्या जर्नलमध्ये जातो.
 
-android.source.garmin.norecent = अलीकडे संपर्क झाला नाही. Garmin Connect सुरू ठेवून तुमचे वॉच या फोनच्या जवळ ठेवा आणि तुमच्या वॉचवर solstone उघडा. रोखून ठेवलेला डेटा तुमच्या डिव्हाइसवरच राहतो.
+android.source.garmin.norecent = अलीकडे संपर्क झाला नाही. Garmin Connect सुरू ठेवून तुमचे वॉच या फोनच्या जवळ ठेवा आणि तुमच्या वॉचवर solstone उघडा. प्रतीक्षेत असलेला डेटा तुमच्या डिव्हाइसवरच राहतो.
 
 android.source.garmin.notpaired = पाठवणे पुढे सुरू ठेवण्यासाठी Garmin Connect मध्ये साइन इन करा आणि तिथे तुमचे वॉच पेअर करा.
 
@@ -2301,7 +2301,7 @@ android.source.other.sources.stopped.unexpectedly = इतर स्रोत �
 
 android.source.paused = पॉज केले
 
-android.source.paused.resume.start.intake.again = तुम्ही हे पॉज केले आहे. पुन्हा डेटा घेण्यासाठी पुन्हा सुरू करा.
+android.source.paused.resume.start.intake.again = तुम्ही हे पॉज केले आहे. डेटा घेण्यासाठी पुन्हा सुरू करा.
 
 android.source.permissions.needed = परवानग्या आवश्यक आहेत
 
@@ -2323,7 +2323,7 @@ android.source.sessioncontrolswatchphone = सेशन नियंत्रण
 
 android.source.setting = तुमची सेटिंग
 
-android.source.shared.also = यावरही आहे
+android.source.shared.also = इतरत्रही आहे
 
 android.source.shared.devices =
     { $count ->
@@ -2353,7 +2353,7 @@ android.source.subline.location = तुम्ही कुठे जाता �
 
 android.source.subline.screen = तुमच्या स्क्रीनवर जे आहे ते
 
-android.source.taking = घेत आहे
+android.source.taking = डेटा घेणे
 
 android.source.taking.tile.off.home.does = होमवरून टाइल काढल्याने स्रोत बंद होत नाही. यामुळे होमवर फक्त तुम्ही प्रत्यक्षात पाहता त्या टाइल राहतात.
 
@@ -2375,7 +2375,7 @@ android.source.while.solstone.app.takes.video = हे चालू असता
 
 android.status.all.caught.up = सर्व अद्ययावत आहे
 
-android.status.anythingwaitingstayshere = तुम्ही पुन्हा पेअर करेपर्यंत प्रतीक्षेत असलेले काहीही इथेच राहते.
+android.status.anythingwaitingstayshere = तुम्ही पुन्हा पेअर करेपर्यंत प्रतीक्षेत असलेले सर्व काही इथेच राहते.
 
 android.status.calendar.notes.stay.phone.until = तुमचे जर्नल घेऊ शकेपर्यंत कॅलेंडर इव्हेंट या डिव्हाइसवरच राहतात.
 
@@ -2447,7 +2447,7 @@ android.status.pill.syncing = सिंक होत आहे
 
 android.status.reading.version.last.known =
     { $freshness ->
-         [last-known] { $version } (शेवटची माहिती असलेली)
+         [last-known] { $version } (शेवटची ज्ञात)
         *[current] { $version }
     }
 
@@ -2465,7 +2465,7 @@ android.status.ready.to.review.pill =
 
 android.status.syncing.journal = तुमच्या जर्नलमध्ये सिंक होत आहे…
 
-android.status.waiting.confirm.journal.s.mark = तुम्ही तुमच्या जर्नलच्या खुणेची पुष्टी करण्याची प्रतीक्षा
+android.status.waiting.confirm.journal.s.mark = तुम्ही तुमच्या जर्नलच्या खुणेची पुष्टी करण्याच्या प्रतीक्षेत
 
 android.status.waiting.sync = सिंक होण्याच्या प्रतीक्षेत
 
@@ -2501,7 +2501,7 @@ android.unknownjournal.viewdetails = तपशील पहा
 
 android.unknownjournal.whatanswered = कशाने उत्तर दिले
 
-android.wear.allow.microphone.access.in.settings.then.start.again = सेटिंग्जमध्ये मायक्रोफोनला ॲक्सेस द्या, मग पुन्हा सुरू करा.
+android.wear.allow.microphone.access.in.settings.then.start.again = सेटिंग्जमध्ये मायक्रोफोनचा ॲक्सेस द्या, मग पुन्हा सुरू करा.
 
 android.wear.another.app.may.be.using.the.microphone.this.session.keeps.trying.until.you.stop.it = दुसरे ॲप मायक्रोफोन वापरत असू शकते. तुम्ही थांबवेपर्यंत हे सेशन प्रयत्न करत राहील.
 
@@ -2539,15 +2539,15 @@ android.wear.glow.full = स्टोरेज भरल्यामुळे �
 
 android.wear.glow.guide = व्हॉइस मोडमध्ये तुमचा मायक्रोफोन चालू असतो. तुम्ही जे शेअर करता ते तुमच्या जर्नलमध्ये जाते. ग्लो तुमच्या जर्नलला तुमचा स्वतःचा आवाजही शिकवतात.
 
-android.wear.glow.help = मायक्रोफोन बंद करून त्याऐवजी नोट्स निवडण्यासाठी मध्ये टॅप करा.
+android.wear.glow.help = मायक्रोफोन बंद करून त्याऐवजी नोट्स निवडण्यासाठी मध्यभागी टॅप करा.
 
-android.wear.glow.lost = मायक्रोफोन थांबला · टॅपिंगवर बदलले
+android.wear.glow.lost = मायक्रोफोन थांबला · टॅपिंगवर स्विच झाले
 
 android.wear.glow.mute = मायक्रोफोन उपलब्ध नाही · फक्त टॅपिंग
 
 android.wear.glow.note.a.crowd = गर्दी
 
-android.wear.glow.note.a.date = डेट
+android.wear.glow.note.a.date = तारीख
 
 android.wear.glow.note.a.deadline = अंतिम मुदत
 
@@ -2589,7 +2589,7 @@ android.wear.glow.note.a.small.win = छोटे यश
 
 android.wear.glow.note.a.small.win.just.now = आत्ताच एक छोटे यश
 
-android.wear.glow.note.a.snack = खाणे
+android.wear.glow.note.a.snack = थोडे खाणे
 
 android.wear.glow.note.a.turning.point = कलाटणी देणारा क्षण
 
@@ -2609,7 +2609,7 @@ android.wear.glow.note.bad.dreams = वाईट स्वप्ने
 
 android.wear.glow.note.bad.news = वाईट बातमी
 
-android.wear.glow.note.badly = वाईट रीतीने
+android.wear.glow.note.badly = नीट नाही
 
 android.wear.glow.note.beautiful = सुंदर
 
@@ -2633,7 +2633,7 @@ android.wear.glow.note.calm = शांत
 
 android.wear.glow.note.clear = स्पष्ट
 
-android.wear.glow.note.cold.or.flu = सर्दी किंवा ताप
+android.wear.glow.note.cold.or.flu = सर्दी किंवा फ्लू
 
 android.wear.glow.note.come.back.to = यावर परत यायचे आहे…
 
@@ -2669,7 +2669,7 @@ android.wear.glow.note.funny = गमतीदार
 
 android.wear.glow.note.going.to.bed = झोपायला जात आहे
 
-android.wear.glow.note.gone = निघून गेले
+android.wear.glow.note.gone = संपली
 
 android.wear.glow.note.good = चांगले…
 
@@ -2703,7 +2703,7 @@ android.wear.glow.note.i.decided = मी निर्णय घेतला…
 
 android.wear.glow.note.i.didn.t.sleep.enough = माझी झोप पुरेशी झाली नाही
 
-android.wear.glow.note.i.don.t.know.what.i.feel = मला काय वाटते ते समजत नाही आहे
+android.wear.glow.note.i.don.t.know.what.i.feel = मला काय वाटते ते समजत नाही
 
 android.wear.glow.note.i.drank.water = मी पाणी घेतले
 
@@ -2791,7 +2791,7 @@ android.wear.glow.note.i.just.had.a.nap = आत्ताच थोडी झो
 
 android.wear.glow.note.i.just.had.a.scare = आत्ताच खूप भीती वाटली
 
-android.wear.glow.note.i.just.had.a.snack = आत्ताच थोडे खाणे घेतले
+android.wear.glow.note.i.just.had.a.snack = आत्ताच थोडे काहीतरी खाल्ले
 
 android.wear.glow.note.i.just.had.an.argument = आत्ताच वाद झाला
 
@@ -2825,7 +2825,7 @@ android.wear.glow.note.i.just.woke.up = आत्ताच जाग आली
 
 android.wear.glow.note.i.just.worked.out = आत्ताच वर्कआउट झाले
 
-android.wear.glow.note.i.m.at = या ठिकाणी आहे…
+android.wear.glow.note.i.m.at = मी … येथे आहे
 
 android.wear.glow.note.i.m.at.home = मी घरी आहे
 
@@ -2861,7 +2861,7 @@ android.wear.glow.note.i.m.starting.work = काम सुरू करत आ�
 
 android.wear.glow.note.i.m.stuck = अडकल्यासारखे आहे…
 
-android.wear.glow.note.i.m.stuck.in.a.feeling = मी एका भावनेत अडकल्यासारखे वाटत आहे
+android.wear.glow.note.i.m.stuck.in.a.feeling = मला एका भावनेत अडकल्यासारखे वाटत आहे
 
 android.wear.glow.note.i.m.stuck.on.a.decision = एका निर्णयावर अडकल्यासारखे आहे
 
@@ -2891,7 +2891,7 @@ android.wear.glow.note.i.m.thinking.about.work = मी कामाविषय
 
 android.wear.glow.note.i.m.tired = मला थकवा आला आहे
 
-android.wear.glow.note.i.m.with = सोबत आहे…
+android.wear.glow.note.i.m.with = मी … सोबत आहे
 
 android.wear.glow.note.i.m.with.a.friend = मी मैत्रीतील एका व्यक्तीसोबत आहे
 
@@ -2943,7 +2943,7 @@ android.wear.glow.note.i.slept.badly = माझी झोप नीट झा�
 
 android.wear.glow.note.i.slept.well = माझी झोप छान झाली
 
-android.wear.glow.note.i.think.i.have.a.cold.or.the.flu = मला सर्दी किंवा ताप आल्यासारखे वाटत आहे
+android.wear.glow.note.i.think.i.have.a.cold.or.the.flu = मला सर्दी किंवा फ्लू झाल्यासारखे वाटत आहे
 
 android.wear.glow.note.i.took.my.medicine = मी माझे औषध घेतले
 
@@ -2957,7 +2957,7 @@ android.wear.glow.note.let.down = निराश
 
 android.wear.glow.note.lonely = एकटे
 
-android.wear.glow.note.loved = प्रेमळपणा
+android.wear.glow.note.loved = प्रेम
 
 android.wear.glow.note.low = कमी
 
@@ -3007,7 +3007,7 @@ android.wear.glow.note.my.period = माझी मासिक पाळी…
 
 android.wear.glow.note.my.period.ended = माझी मासिक पाळी संपली
 
-android.wear.glow.note.my.period.is.heavy.today = माझी मासिक पाळी आज जास्त आहे
+android.wear.glow.note.my.period.is.heavy.today = आज मासिक पाळीचा रक्तस्राव जास्त आहे
 
 android.wear.glow.note.my.period.started = माझी मासिक पाळी सुरू झाली
 
@@ -3143,7 +3143,7 @@ android.wear.glow.note.walk = चालणे
 
 android.wear.glow.note.wandering = भटकत आहे
 
-android.wear.glow.note.well = चांगले
+android.wear.glow.note.well = छान
 
 android.wear.glow.note.what.s.next = पुढे काय
 
@@ -3179,9 +3179,9 @@ android.wear.glow.save = ग्लो या डिव्हाइसवर स�
 
 android.wear.glow.setup = या वॉचवर ग्लो अजून तयार नाही. सेटअप पूर्ण करण्यासाठी तुमच्या फोनवर solstone उघडा.
 
-android.wear.glow.switch = व्हॉइसवर जा
+android.wear.glow.switch = व्हॉइसवर स्विच करा
 
-android.wear.glow.tap = टॅपिंगवर जा
+android.wear.glow.tap = टॅपिंगवर स्विच करा
 
 android.wear.glow.title = ग्लो कसा काम करतो
 
@@ -3231,7 +3231,7 @@ android.wear.next.steps = { $session }{ $gap }{ $delivery }
 
 android.wear.not.yet = अजून नाही
 
-android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = नोटिफिकेशन बंद आहेत, त्यामुळे solstone सुरू असताना ते तुमच्या वॉच फेसवर दिसणार नाही.
+android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = नोटिफिकेशन बंद आहेत, त्यामुळे solstone सुरू असताना ते तुमच्या वॉच फेसवर कदाचित दिसणार नाही.
 
 android.wear.open = उघडा
 
