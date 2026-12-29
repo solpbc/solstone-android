@@ -39,7 +39,6 @@ class ObserverActivity : ComponentActivity() {
             controller = container.controller,
             permissionRequester = { requestPermissions(spec.permissions(Build.VERSION.SDK_INT), PERMISSION_REQUEST) },
             asyncLoad = container.asyncLoad,
-            previewHeightPx = spec.previewHeightPx,
             qrBackend = spec.qrBackend,
             qrThreadLabel = spec.deviceLabel.substringAfterLast(' '),
             onEvidenceLoaded = { ObserverHarnessRuntime.hooks?.onEvidenceLoadComplete?.invoke() },

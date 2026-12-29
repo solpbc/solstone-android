@@ -158,11 +158,6 @@ internal class PhoneIntakeController(
         wasForegroundLive = ObserverForegroundService.heldCaptureForegroundTypes != null
         widgetCoordinator.resetDedupe()
         (container as? ObserverAppContainer)?.let { appContainer ->
-            appContainer.managesServiceNotification = false
-            appContainer.ownerStoppedProvider = { ownerStopped.ownerStopped() }
-            appContainer.onScreenOwnerStart = { ownerStopped.clear() }
-            appContainer.onScreenEndedHook = { onScreenSessionEnded(appContainer) }
-            appContainer.phoneResumeHandler = { handlePhoneResume(appContainer) }
             appContainer.sources.onStoreReadAgain = { onStoreReadAgain(appContainer) }
         }
         container.controller.onEffectiveCaptureEmpty = {
@@ -419,7 +414,7 @@ internal class PhoneIntakeController(
         onNotifyTiles()
     }
 
-    fun beginSource(sourceId: String, container: ObserverAppContainer) {
+    fun beginSource(sourceId: String, container: ObserverRuntimeContainer) {
         if (sourceId == PHONE_WIDGET_AUDIO_SOURCE_ID) {
             audioOffNotices.clear()
             widgetStartOutcomes.clear()
@@ -483,7 +478,7 @@ internal class PhoneIntakeController(
         applyEffectiveCapture(ownerTurnedSourceOff = true)
     }
 
-    fun onScreenSessionEnded(container: ObserverAppContainer) {
+    fun onScreenSessionEnded(container: ObserverRuntimeContainer) {
         screenEnded(
             sources = container.sources,
             controller = container.controller,
@@ -507,7 +502,7 @@ internal class PhoneIntakeController(
      * Returns `true` if a newly granted source called [beginSource] (`ensureObserving`).
      */
     fun onCapturePermissionResult(
-        container: ObserverAppContainer,
+        container: ObserverRuntimeContainer,
         sourceId: String,
         priorWish: PriorSourceWish,
         allGranted: Boolean,
@@ -535,7 +530,7 @@ internal class PhoneIntakeController(
     }
 
     /** Runs off-main from `ObserverAppContainer.onOwnerResumed()`. */
-    fun handlePhoneResume(container: ObserverAppContainer) {
+    fun handlePhoneResume(container: ObserverRuntimeContainer) {
         container.sources.tryReadStoreAgain()
         container.controller.refreshPermissions()
         val awaiting = permissionRequests.readAwaiting()

@@ -71,7 +71,6 @@ class ScanPairReticleHierarchyTest {
                     controller = failingController(),
                     permissionRequester = {},
                     asyncLoad = waitForObserverContainer().asyncLoad,
-                    previewHeightPx = 1,
                     qrBackend = QrBackend.Camera2,
                     qrThreadLabel = "phone-test",
                 )
@@ -112,7 +111,6 @@ class ScanPairReticleHierarchyTest {
                     controller = failingController(),
                     permissionRequester = {},
                     asyncLoad = waitForObserverContainer().asyncLoad,
-                    previewHeightPx = 1,
                     qrBackend = QrBackend.Camera2,
                     qrThreadLabel = "phone-test",
                 )

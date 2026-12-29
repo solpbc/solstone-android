@@ -32,22 +32,12 @@ fun captureSourceIdentities(): List<CaptureSourceIdentity> = listOf(
 fun createCaptureSetup(
     context: Context,
     cameraLock: CameraLock,
-    registerScreenSource: Boolean = false,
-    registerCalendarSource: Boolean = false,
-    calendarNeedsAttention: () -> Boolean = { false },
-    registerObsidianSource: Boolean = false,
-    obsidianNeedsAttention: () -> Boolean = { false },
-    obsidianHasAccess: () -> Boolean = { false },
-    obsidianPaused: () -> Boolean = { false },
-    registerScreenshotsSource: Boolean = false,
-    screenshotsHasAccess: () -> Boolean = { false },
-    screenshotsPaused: () -> Boolean = { false },
-    registerFoldersSource: Boolean = false,
-    foldersNeedsAttention: () -> Boolean = { false },
-    foldersHasAccess: () -> Boolean = { true },
-    foldersPaused: () -> Boolean = { false },
+    capabilities: ObserverSourceCapabilities = ObserverSourceCapabilities.None,
+    hostHooks: ObserverHostHooks = ObserverHostHooks.NoOp,
     gapListener: (String, String, String, String) -> Unit = { _, _, _, _ -> },
 ): CaptureSetup {
+    // Mock flavor omits :platform:screen and intentionally does not register a screen source
+    // even when capabilities.screen is true.
     val audio = FakeContinuousSource(
         sourceId = "audio",
         stream = MAIN_STREAM,
@@ -69,7 +59,9 @@ fun createCaptureSetup(
         "location" to (location to { p: app.solstone.platform.fgs.PermissionStatus -> p.locationGranted }),
     )
     val calendarStorage = StorageStatus(FileUsableSpaceProvider(context.filesDir), 50L * 1024L * 1024L)
-    val calendar = if (registerCalendarSource) PassiveSourceEngine(calendarStorage::isStorageOk, calendarNeedsAttention) else null
+    val calendar = if (capabilities.calendar) {
+        PassiveSourceEngine(calendarStorage::isStorageOk, hostHooks::calendarNeedsAttention)
+    } else null
     return CaptureSetup(
         registrations = captureSourceIdentities().map { identity ->
             val (engine, permCheck) = engines.getValue(identity.sourceId)
@@ -94,31 +86,45 @@ fun createCaptureSetup(
                 )
             },
         ) + listOfNotNull(
-            if (registerObsidianSource) {
-                val notes = PassiveSourceEngine(calendarStorage::isStorageOk, obsidianNeedsAttention, obsidianPaused)
-                SourceRegistration(app.solstone.core.sources.OBSIDIAN_STREAM, notes,
-                    requiredPermissionsGranted = { obsidianHasAccess() }, captureForegroundType = null,
-                    reasonWhenOff = notes::reasonWhenOff, runsWithoutObserver = true, pauseWithObserver = false)
+            if (capabilities.obsidian) {
+                val notes = PassiveSourceEngine(
+                    calendarStorage::isStorageOk,
+                    hostHooks::obsidianNeedsAttention,
+                    hostHooks::obsidianPaused,
+                )
+                SourceRegistration(
+                    app.solstone.core.sources.OBSIDIAN_STREAM,
+                    notes,
+                    requiredPermissionsGranted = { hostHooks.obsidianHasAccess() },
+                    captureForegroundType = null,
+                    reasonWhenOff = notes::reasonWhenOff,
+                    runsWithoutObserver = true,
+                    pauseWithObserver = false,
+                )
             } else null,
         ) + listOfNotNull(
-            if (registerScreenshotsSource) {
-                val shots = PassiveSourceEngine(calendarStorage::isStorageOk, paused = screenshotsPaused)
+            if (capabilities.screenshots) {
+                val shots = PassiveSourceEngine(calendarStorage::isStorageOk, paused = hostHooks::screenshotsPaused)
                 SourceRegistration(
                     sourceId = app.solstone.core.sources.SCREENSHOTS_STREAM,
                     engine = shots,
-                    requiredPermissionsGranted = { screenshotsHasAccess() },
+                    requiredPermissionsGranted = { hostHooks.screenshotsHasAccess() },
                     captureForegroundType = null,
                     reasonWhenOff = shots::reasonWhenOff,
                     runsWithoutObserver = true,
                 )
             } else null,
         ) + listOfNotNull(
-            if (registerFoldersSource) {
-                val folders = PassiveSourceEngine(calendarStorage::isStorageOk, foldersNeedsAttention, foldersPaused)
+            if (capabilities.folders) {
+                val folders = PassiveSourceEngine(
+                    calendarStorage::isStorageOk,
+                    hostHooks::foldersNeedsAttention,
+                    hostHooks::foldersPaused,
+                )
                 SourceRegistration(
                     sourceId = app.solstone.core.sources.FOLDERS_SOURCE_ID,
                     engine = folders,
-                    requiredPermissionsGranted = { foldersHasAccess() },
+                    requiredPermissionsGranted = { hostHooks.foldersHasAccess() },
                     captureForegroundType = null,
                     reasonWhenOff = folders::reasonWhenOff,
                     runsWithoutObserver = true,

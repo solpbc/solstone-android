@@ -41,9 +41,7 @@ fun buildObserverFlavor(
     database: SolstonePersistenceDatabase,
     spoolDir: Path,
     visibleCaptureAuthority: VisibleCaptureAuthority,
-    obsidianCapability: () -> Boolean? = { null },
-    screenshotsCapability: () -> Boolean? = { null },
-    pendingFolders: () -> Int = { 0 },
+    hostHooks: ObserverHostHooks = ObserverHostHooks.NoOp,
 ): SharedObserverFlavor {
     val stores = syncStores(context)
     val external = (context.getExternalFilesDir(null) ?: context.filesDir.resolve("exports-external")).toPath()
@@ -61,7 +59,7 @@ fun buildObserverFlavor(
                 journalVersion = version,
             )
         },
-        pendingFolders = pendingFolders,
+        pendingFolders = hostHooks::foldersPending,
         pendingGlows = { glowHost?.pendingGlows() ?: 0 },
     )
     val syncEnqueue = RealSyncEnqueue(context, spec.stream)
@@ -93,9 +91,7 @@ fun buildObserverFlavor(
         publisher = stores.publisher,
         confirmation = stores.journalConfirmationStore,
     )
-    val reconcileExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "solstone-import-reconcile").apply { isDaemon = true }
-    }
+    val reconcileExecutor = ReconcileExecutor()
     val importStoreForProbe = app.solstone.platform.persistence.room.ImportCustodyStore(
         app.solstone.platform.work.importStoreRoot(context).toPath(),
         database.importDao(),
@@ -116,31 +112,39 @@ fun buildObserverFlavor(
                 identity.instanceId,
                 identity.clientCertFingerprint,
             )
-            reconcileExecutor.execute {
-                val confirmed = app.solstone.core.identity.confirmedFor(
-                    app.solstone.core.identity.JournalConfirmationPolicy.consults,
-                    stores.journalConfirmationStore,
-                    identity.clientCertFingerprint,
-                )
-                val refused = stores.pairingRefusalStore?.refusedFor(snapshotPairing) == true
-                if (!confirmed || refused) return@execute
-                importStoreForProbe.resetReviewItemsForInstanceChange(identity.instanceId)
-                importStoreForProbe.resetUploadSessionsForInstanceChange(identity.instanceId)
-                if (importStoreForProbe.reviewCandidates(identity.instanceId).isEmpty()) return@execute
+            reconcileExecutor.submit {
                 runCatching {
+                    val confirmed = app.solstone.core.identity.confirmedFor(
+                        app.solstone.core.identity.JournalConfirmationPolicy.consults,
+                        stores.journalConfirmationStore,
+                        identity.clientCertFingerprint,
+                    )
+                    val refused = stores.pairingRefusalStore?.refusedFor(snapshotPairing) == true
+                    if (!confirmed || refused || reconcileExecutor.isClosed) return@runCatching
+                    importStoreForProbe.resetReviewItemsForInstanceChange(identity.instanceId)
+                    importStoreForProbe.resetUploadSessionsForInstanceChange(identity.instanceId)
+                    if (reconcileExecutor.isClosed) return@runCatching
+                    if (importStoreForProbe.reviewCandidates(identity.instanceId).isEmpty()) return@runCatching
                     val client = openClient()
                     try {
                         val outcome = app.solstone.platform.work.reconcileReadyToReviewImports(
                             http = client,
                             store = importStoreForProbe,
                             instanceId = identity.instanceId,
-                            pairingCurrent = { stores.identityMutator.currentPairingGeneration() == snapshotPairing },
+                            pairingCurrent = {
+                                !reconcileExecutor.isClosed &&
+                                    stores.identityMutator.currentPairingGeneration() == snapshotPairing
+                            },
                         )
                         if (outcome == app.solstone.platform.work.ImportReconcileOutcome.AUTH_STOP) {
                             stores.pairingRefusalStore?.markRefused(snapshotPairing)
                         }
                     } finally {
                         (client as? java.io.Closeable)?.close()
+                    }
+                }.onFailure { error ->
+                    if (!reconcileExecutor.isClosed) {
+                        android.util.Log.w("ImportReconcile", "reconcile failed: ${error.javaClass.simpleName}")
                     }
                 }
             }
@@ -193,9 +197,9 @@ fun buildObserverFlavor(
         calendarCapability = { instanceId, caFingerprint ->
             database.calendarDao().capability(instanceId, caFingerprint)?.calendarNotes
         },
-        obsidianCapability = obsidianCapability,
-        screenshotsCapability = screenshotsCapability,
-        pendingFolders = pendingFolders,
+        obsidianCapability = hostHooks::obsidianCapability,
+        screenshotsCapability = hostHooks::screenshotsCapability,
+        pendingFolders = hostHooks::foldersPending,
         pendingGlows = { glowHost?.pendingGlows() ?: 0 },
         glowsHeld = { glowHost?.glowsHeldForJournal() == true },
         activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
@@ -208,11 +212,12 @@ fun buildObserverFlavor(
     )
     return SharedObserverFlavor(
         controller = controller,
-        opportunisticSync = opportunisticSync,
         backlogStatus = backlogStatus,
+        opportunisticSync = opportunisticSync,
         journalConfirmation = stores.journalConfirmationStore,
         committedJournalId = { stores.confirmedJournalId() },
         observePairingChanges = { onChange -> stores.observeAuthorizedPairing(onChange) },
+        onClose = reconcileExecutor::close,
     )
 }
 

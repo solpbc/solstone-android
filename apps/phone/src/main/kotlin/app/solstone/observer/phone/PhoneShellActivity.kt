@@ -3596,7 +3596,6 @@ class PhoneShellActivity : ComponentActivity() {
                     controller = container.controller,
                     stores = stores,
                     pairingViewModel = pairingViewModel,
-                    onPairingCommitted = { container.applyPairedJournal() },
                 )
                 }
                 }

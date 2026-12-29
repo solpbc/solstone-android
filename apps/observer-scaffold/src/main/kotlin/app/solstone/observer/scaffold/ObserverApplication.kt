@@ -31,6 +31,9 @@ open class ObserverApplication(
     /** Phone overrides this for the networkless `:tile` process. Watch stays on the default. */
     protected open fun isIsolatedSecondaryProcess(): Boolean = false
 
+    /** Host-provided intake and passive-source hooks installed when [ObserverAppContainer] is built. */
+    protected open fun hostHooks(): ObserverHostHooks = ObserverHostHooks.NoOp
+
     /**
      * Process-shared persistence database for background couriers, workers, and [ObserverAppContainer].
      * Does not initialize [ObserverAppContainer] or start observer polling/source sessions.
@@ -83,6 +86,7 @@ open class ObserverApplication(
                     gapListener = gapListener,
                     database = persistenceDatabase(),
                     ownsDatabase = false,
+                    hostHooks = hostHooks(),
                 )
             },
             releaseDatabaseForTest = ::releaseSharedPersistenceDatabaseForTest,

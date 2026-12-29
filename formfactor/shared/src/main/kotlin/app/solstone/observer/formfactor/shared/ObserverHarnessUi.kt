@@ -30,7 +30,6 @@ class ObserverHarnessUi(
     private val controller: HarnessController,
     private val permissionRequester: () -> Unit,
     private val asyncLoad: AsyncLoad,
-    private val previewHeightPx: Int,
     private val qrBackend: QrBackend,
     private val qrThreadLabel: String,
     private val onEvidenceLoaded: () -> Unit = {},
@@ -131,8 +130,8 @@ class ObserverHarnessUi(
     /**
      * The scanner is a VIEWFINDER, so the preview is the screen and the status line sits on it.
      *
-     * 🔴 **It used to be a letterboxed box.** `previewHeightPx` is a fixed pixel height (480 on the
-     * phone — about a fifth of a 2340px display), inset another 16dp on every side by the
+     * 🔴 **It used to be a letterboxed box.** A fixed 480px preview height on the phone — about a
+     * fifth of a 2340px display — inset another 16dp on every side by the
      * owner-task margin, with the status stacked above it as a separate row and two thirds of the
      * screen left empty cream. On the app's main call to action.
      *
@@ -143,9 +142,6 @@ class ObserverHarnessUi(
      * `ScrollView(LinearLayout VERTICAL)`, which can neither fill nor stack — a viewfinder needs a
      * z-stack and has nothing to scroll. ⛔ Do not "fix" this by giving the preview a large fixed
      * height inside the scrolling column; that is the defect with a bigger number.
-     *
-     * ⚠ `previewHeightPx` is still the constructor contract for the watch and for tests; it is
-     * only the phone's owner-facing scanner that stops treating it as a height.
      */
     fun showScanPairQr() {
         setFullBleedScreen {

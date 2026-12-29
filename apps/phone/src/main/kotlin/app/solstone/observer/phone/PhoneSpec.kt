@@ -13,19 +13,8 @@ import app.solstone.observer.formfactor.phone.phoneOwnerTextStyle
 import app.solstone.observer.formfactor.phone.PairingMismatchResult
 import app.solstone.observer.formfactor.shared.QrBackend
 import app.solstone.observer.scaffold.FormFactorSpec
-import app.solstone.core.identity.GraphMutationResult
-import app.solstone.core.identity.PairingGraphSnapshot
-import app.solstone.platform.work.confirmCurrentJournal
-import app.solstone.platform.work.SyncScheduler
-import app.solstone.platform.work.forgetPushAfterCleared
-import app.solstone.platform.work.revokeThisDeviceOnJournal
+import app.solstone.observer.scaffold.ObserverSourceCapabilities
 import app.solstone.platform.work.syncStores
-import kotlinx.coroutines.Dispatchers
-
-import app.solstone.core.identity.PairingLease
-import app.solstone.core.pl.DirectEndpoint as PlDirectEndpoint
-import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedClient
-import app.solstone.platform.pl.transport.conscrypt.openRelaySyncClient
 
 val PHONE_DECLARED_CAPTURE_FOREGROUND_TYPES = setOf("microphone", "location", "camera", "mediaProjection")
 
@@ -35,16 +24,17 @@ val phoneSpec = FormFactorSpec(
     currentDeviceLabel = { phoneText("android.phone.solstone.phone") },
     handlesPairLinks = true,
     qrBackend = QrBackend.Camera2,
-    previewHeightPx = 480,
     ownerButtonStyle = ::phoneOwnerButtonStyle,
     ownerTextStyle = ::phoneOwnerTextStyle,
     declaredCaptureForegroundTypes = PHONE_DECLARED_CAPTURE_FOREGROUND_TYPES,
-    matchForegroundTypesToWishes = true,
-    registerScreenSource = true,
-    registerCalendarSource = true,
-    registerObsidianSource = true,
-    registerScreenshotsSource = true,
-    registerFoldersSource = true,
+    sourceCapabilities = ObserverSourceCapabilities(
+        matchForegroundTypesToWishes = true,
+        screen = true,
+        calendar = true,
+        obsidian = true,
+        screenshots = true,
+        folders = true,
+    ),
     permissionAskedElsewhere = ::glowAskedForSource,
     permissions = { sdkInt ->
         if (sdkInt >= 33) {

@@ -75,9 +75,7 @@ import app.solstone.observer.formfactor.phone.solstonePrimaryButtonColors
 import app.solstone.observer.formfactor.phone.solstoneWarmTextButtonColors
 import app.solstone.observer.formfactor.shared.CAMERA_OFF_FOR_SCAN
 import app.solstone.observer.formfactor.shared.Camera2QrPreviewView
-import app.solstone.observer.formfactor.shared.LegacyQrPreviewView
 import app.solstone.observer.formfactor.shared.OPEN_ANDROID_SETTINGS
-import app.solstone.observer.formfactor.shared.QrBackend
 import app.solstone.observer.formfactor.shared.pairLinkDispatchText
 import app.solstone.observer.harness.HarnessController
 import app.solstone.observer.harness.PairLinkDispatchResult
@@ -97,7 +95,6 @@ internal fun PhonePairingOverlay(
     controller: HarnessController,
     stores: SyncStores,
     pairingViewModel: PhonePairingViewModel,
-    onPairingCommitted: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val session = state.session
@@ -126,7 +123,6 @@ internal fun PhonePairingOverlay(
                     onScannerNeedsCamera = onScannerNeedsCamera,
                     dispatch = dispatch,
                     controller = controller,
-                    onPairingCommitted = onPairingCommitted,
                 )
             }
             is PhonePairingSession.Entry -> {
@@ -231,7 +227,6 @@ internal fun PhonePairingScanning(
     onScannerNeedsCamera: () -> Unit,
     dispatch: (PhonePairingEvent) -> Unit,
     controller: HarnessController,
-    onPairingCommitted: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val entry = scanEntry(hasCamera, cameraAsk)
@@ -376,23 +371,13 @@ internal fun PhonePairingScanning(
             Box(Modifier.fillMaxSize()) {
                 AndroidView(
                     factory = { ctx ->
-                        when (phoneSpec.qrBackend) {
-                            QrBackend.Camera2 -> Camera2QrPreviewView(
-                                context = ctx,
-                                controller = controller,
-                                threadLabel = "phone",
-                                onDecoded = onDecoded,
-                                status = { scannerStatus = it },
-                            )
-                            QrBackend.Legacy -> LegacyQrPreviewView(
-                                context = ctx,
-                                controller = controller,
-                                threadLabel = "phone",
-                                onPairingCommitted = onPairingCommitted,
-                                onDecoded = onDecoded,
-                                status = { scannerStatus = it },
-                            )
-                        }
+                        Camera2QrPreviewView(
+                            context = ctx,
+                            controller = controller,
+                            threadLabel = "phone",
+                            onDecoded = onDecoded,
+                            status = { scannerStatus = it },
+                        )
                     },
                     modifier = Modifier.fillMaxSize(),
                 )

@@ -26,6 +26,7 @@ import app.solstone.platform.fgs.CaptureForegroundType
 import app.solstone.platform.location.AndroidLocationSource
 import app.solstone.platform.location.LocationContinuousSourceEngine
 import app.solstone.platform.persistence.room.RoomSealedSegmentSink
+import app.solstone.platform.persistence.room.SegmentDao
 import app.solstone.platform.persistence.room.occupiedDirSegments
 import app.solstone.platform.power.FileUsableSpaceProvider
 import app.solstone.platform.power.StorageStatus
@@ -38,6 +39,7 @@ import app.solstone.platform.screen.ScreenRecoveryManager
 import app.solstone.platform.screen.ScreenSessionHolder
 import app.solstone.platform.fgs.ObserverForegroundService
 import java.nio.file.Files
+import java.nio.file.Path
 
 fun captureSourceIdentities(): List<CaptureSourceIdentity> = listOf(
     CaptureSourceIdentity(
@@ -57,20 +59,8 @@ fun captureSourceIdentities(): List<CaptureSourceIdentity> = listOf(
 fun createCaptureSetup(
     context: Context,
     cameraLock: CameraLock,
-    registerScreenSource: Boolean = false,
-    registerCalendarSource: Boolean = false,
-    calendarNeedsAttention: () -> Boolean = { false },
-    registerObsidianSource: Boolean = false,
-    obsidianNeedsAttention: () -> Boolean = { false },
-    obsidianHasAccess: () -> Boolean = { false },
-    obsidianPaused: () -> Boolean = { false },
-    registerScreenshotsSource: Boolean = false,
-    screenshotsHasAccess: () -> Boolean = { false },
-    screenshotsPaused: () -> Boolean = { false },
-    registerFoldersSource: Boolean = false,
-    foldersNeedsAttention: () -> Boolean = { false },
-    foldersHasAccess: () -> Boolean = { true },
-    foldersPaused: () -> Boolean = { false },
+    capabilities: ObserverSourceCapabilities = ObserverSourceCapabilities.None,
+    hostHooks: ObserverHostHooks = ObserverHostHooks.NoOp,
     gapListener: (String, String, String, String) -> Unit = { _, _, _, _ -> },
 ): CaptureSetup {
     val storageStatus = StorageStatus(FileUsableSpaceProvider(context.filesDir), MIN_FREE_BYTES)
@@ -92,11 +82,11 @@ fun createCaptureSetup(
         stillCamera = selectStillCamera(context),
         cameraLock = cameraLock,
     )
-    val screenStorageStatus = if (registerScreenSource) {
+    val screenStorageStatus = if (capabilities.screen) {
         StorageStatus(FileUsableSpaceProvider(context.filesDir), SCREEN_MIN_FREE_BYTES)
     } else null
 
-    val screenSessionHolder = if (registerScreenSource) {
+    val screenSessionHolder = if (capabilities.screen) {
         val projManager = AndroidScreenProjectionManager(context)
         ScreenSessionHolder(
             projectionManager = projManager,
@@ -130,8 +120,8 @@ fun createCaptureSetup(
     } else null
 
     val screenDiag: (String) -> Unit = { android.util.Log.i("ScreenSource", it) }
-    val screenRemuxer = if (registerScreenSource) AndroidScreenRemuxer(screenDiag) else null
-    val screen = if (registerScreenSource && screenSessionHolder != null && screenRemuxer != null && screenStorageStatus != null) {
+    val screenRemuxer = if (capabilities.screen) AndroidScreenRemuxer(screenDiag) else null
+    val screen = if (capabilities.screen && screenSessionHolder != null && screenRemuxer != null && screenStorageStatus != null) {
         ScreenContinuousSourceEngine(
             outputDirectory = context.filesDir.resolve("screen-source"),
             storageStatus = screenStorageStatus,
@@ -166,8 +156,8 @@ fun createCaptureSetup(
                 },
             )
         } + listOfNotNull(
-            if (registerCalendarSource) {
-                val calendar = PassiveSourceEngine(storageStatus::isStorageOk, calendarNeedsAttention)
+            if (capabilities.calendar) {
+                val calendar = PassiveSourceEngine(storageStatus::isStorageOk, hostHooks::calendarNeedsAttention)
                 SourceRegistration(
                     sourceId = "calendar",
                     engine = calendar,
@@ -182,35 +172,43 @@ fun createCaptureSetup(
             } else {
                 null
             },
-            if (registerObsidianSource) {
-                val notes = PassiveSourceEngine(storageStatus::isStorageOk, obsidianNeedsAttention, obsidianPaused)
+            if (capabilities.obsidian) {
+                val notes = PassiveSourceEngine(
+                    storageStatus::isStorageOk,
+                    hostHooks::obsidianNeedsAttention,
+                    hostHooks::obsidianPaused,
+                )
                 SourceRegistration(
                     sourceId = app.solstone.core.sources.OBSIDIAN_STREAM,
                     pauseWithObserver = false,
                     engine = notes,
-                    requiredPermissionsGranted = { obsidianHasAccess() },
+                    requiredPermissionsGranted = { hostHooks.obsidianHasAccess() },
                     captureForegroundType = null,
                     reasonWhenOff = notes::reasonWhenOff,
                     runsWithoutObserver = true,
                 )
             } else null,
-            if (registerScreenshotsSource) {
-                val shots = PassiveSourceEngine(storageStatus::isStorageOk, paused = screenshotsPaused)
+            if (capabilities.screenshots) {
+                val shots = PassiveSourceEngine(storageStatus::isStorageOk, paused = hostHooks::screenshotsPaused)
                 SourceRegistration(
                     sourceId = app.solstone.core.sources.SCREENSHOTS_STREAM,
                     engine = shots,
-                    requiredPermissionsGranted = { screenshotsHasAccess() },
+                    requiredPermissionsGranted = { hostHooks.screenshotsHasAccess() },
                     captureForegroundType = null,
                     reasonWhenOff = shots::reasonWhenOff,
                     runsWithoutObserver = true,
                 )
             } else null,
-            if (registerFoldersSource) {
-                val folders = PassiveSourceEngine(storageStatus::isStorageOk, foldersNeedsAttention, foldersPaused)
+            if (capabilities.folders) {
+                val folders = PassiveSourceEngine(
+                    storageStatus::isStorageOk,
+                    hostHooks::foldersNeedsAttention,
+                    hostHooks::foldersPaused,
+                )
                 SourceRegistration(
                     sourceId = app.solstone.core.sources.FOLDERS_SOURCE_ID,
                     engine = folders,
-                    requiredPermissionsGranted = { foldersHasAccess() },
+                    requiredPermissionsGranted = { hostHooks.foldersHasAccess() },
                     captureForegroundType = null,
                     reasonWhenOff = folders::reasonWhenOff,
                     runsWithoutObserver = true,
@@ -276,79 +274,37 @@ fun createCaptureSetup(
         inFlightAudioIds = audio::inFlightRecordingIds,
         gaps = gaps,
         recoverAudio = { spoolDir, dao, inFlightIds ->
-            val lookup = object : AudioSpoolLookup {
-                override fun findStatus(
-                    sha256: String,
-                    captureStartEpochMs: Long,
-                    captureEndEpochMs: Long,
-                    sourceId: String,
-                    name: String,
-                    day: String,
-                    stream: String,
-                    segmentLeaf: String,
-                ): AudioCommitStatus {
-                    val wireId = "$day/$stream/$segmentLeaf"
-                    val rows = (dao.duplicateBySha256(sha256) + dao.filesBySegmentId(wireId)).distinctBy { it.rowId }
-                    val facts = rows.mapNotNull { fileRow ->
-                        val segmentRow = dao.segmentById(fileRow.segmentId) ?: return@mapNotNull null
-                        val spoolPayload = spoolDir.resolve(segmentRow.day).resolve(segmentRow.stream).resolve(segmentRow.dirSegment).resolve(fileRow.name)
-                        val exists = Files.isRegularFile(spoolPayload)
-                        val matches = exists && runCatching { app.solstone.core.segment.sha256(spoolPayload) == fileRow.sha256 }.getOrDefault(false)
-                        AudioSpoolFact(
-                            segmentId = fileRow.segmentId,
-                            sha256 = fileRow.sha256,
-                            captureStartEpochMs = fileRow.captureStartEpochMs,
-                            captureEndEpochMs = fileRow.captureEndEpochMs,
-                            sourceId = fileRow.sourceId,
-                            name = fileRow.name,
-                            spoolPayloadExists = exists,
-                            spoolPayloadShaMatches = matches,
-                            spoolCustodyDurable = matches && app.solstone.core.spool.confirmDurableSpoolCustody(spoolDir, spoolPayload.parent),
-                            confirmedUploaded = segmentRow.state == app.solstone.core.model.QueueState.UPLOADED ||
-                                segmentRow.state == app.solstone.core.model.QueueState.EVICTED,
+            val lookup = spoolLookup(spoolDir, dao) { sha256 ->
+                val rows = dao.duplicateBySha256(sha256)
+                val facts = rows.mapNotNull { fileRow ->
+                    val segmentRow = dao.segmentById(fileRow.segmentId) ?: return@mapNotNull null
+                    val segDir = spoolDir.resolve(segmentRow.day).resolve(segmentRow.stream).resolve(segmentRow.dirSegment)
+                    val manifestPath = segDir.resolve("manifest")
+                    if (!Files.isRegularFile(manifestPath)) return@mapNotNull null
+                    val parsed = runCatching {
+                        app.solstone.core.spool.parseManifest(
+                            String(Files.readAllBytes(manifestPath), java.nio.charset.StandardCharsets.UTF_8),
                         )
-                    }
-                    return classifyAudioAttempt(
+                    }.getOrNull() ?: return@mapNotNull null
+                    if (parsed.zoneId.isBlank()) return@mapNotNull null
+                    val manifestFile = parsed.manifest.files.firstOrNull { it.sha256 == sha256 } ?: return@mapNotNull null
+                    val spoolPayload = segDir.resolve(manifestFile.name)
+                    if (!Files.isRegularFile(spoolPayload)) return@mapNotNull null
+                    val matches = runCatching { app.solstone.core.segment.sha256(spoolPayload) == sha256 }.getOrDefault(false)
+                    AudioSpoolFact(
+                        segmentId = fileRow.segmentId,
                         sha256 = sha256,
-                        captureStartEpochMs = captureStartEpochMs,
-                        captureEndEpochMs = captureEndEpochMs,
-                        sourceId = sourceId,
-                        name = name,
-                        day = day,
-                        stream = stream,
-                        segmentLeaf = segmentLeaf,
-                        facts = facts,
+                        captureStartEpochMs = manifestFile.captureStartEpochMs,
+                        captureEndEpochMs = manifestFile.captureEndEpochMs,
+                        sourceId = manifestFile.sourceId,
+                        name = manifestFile.name,
+                        spoolPayloadExists = true,
+                        spoolPayloadShaMatches = matches,
+                        zoneId = parsed.zoneId,
+                        spoolCustodyDurable = matches && app.solstone.core.spool.confirmDurableSpoolCustody(spoolDir, segDir),
                     )
                 }
-
-                override fun legacyManifestCoordinatesMatch(sha256: String): Boolean {
-                    val rows = dao.duplicateBySha256(sha256)
-                    val facts = rows.mapNotNull { fileRow ->
-                        val segmentRow = dao.segmentById(fileRow.segmentId) ?: return@mapNotNull null
-                        val segDir = spoolDir.resolve(segmentRow.day).resolve(segmentRow.stream).resolve(segmentRow.dirSegment)
-                        val manifestPath = segDir.resolve("manifest")
-                        if (!Files.isRegularFile(manifestPath)) return@mapNotNull null
-                        val parsed = runCatching { app.solstone.core.spool.parseManifest(String(Files.readAllBytes(manifestPath), java.nio.charset.StandardCharsets.UTF_8)) }.getOrNull() ?: return@mapNotNull null
-                        if (parsed.zoneId.isBlank()) return@mapNotNull null
-                        val manifestFile = parsed.manifest.files.firstOrNull { it.sha256 == sha256 } ?: return@mapNotNull null
-                        val spoolPayload = segDir.resolve(manifestFile.name)
-                        if (!Files.isRegularFile(spoolPayload)) return@mapNotNull null
-                        val matches = runCatching { app.solstone.core.segment.sha256(spoolPayload) == sha256 }.getOrDefault(false)
-                        AudioSpoolFact(
-                            segmentId = fileRow.segmentId,
-                            sha256 = sha256,
-                            captureStartEpochMs = manifestFile.captureStartEpochMs,
-                            captureEndEpochMs = manifestFile.captureEndEpochMs,
-                            sourceId = manifestFile.sourceId,
-                            name = manifestFile.name,
-                            spoolPayloadExists = true,
-                            spoolPayloadShaMatches = matches,
-                            zoneId = parsed.zoneId,
-                            spoolCustodyDurable = matches && app.solstone.core.spool.confirmDurableSpoolCustody(spoolDir, segDir),
-                        )
-                    }
-                    return app.solstone.platform.audio.legacyCacheAlreadyDelivered(sha256, facts)
-                }
+                app.solstone.platform.audio.legacyCacheAlreadyDelivered(sha256, facts)
             }
             val manager = AudioRecoveryManager(
                 audioSourceDir = context.filesDir.resolve("audio-source"),
@@ -365,63 +321,17 @@ fun createCaptureSetup(
         inFlightScreenIds = { screen?.inFlightRecordingIds() ?: emptySet() },
         recoverScreen = { spoolDir, dao, inFlightIds ->
             if (screenRemuxer != null) {
-                val factsFunction = { day: String, stream: String, segmentLeaf: String, sha256: String ->
-                    val wireId = "$day/$stream/$segmentLeaf"
-                    val rows = (dao.duplicateBySha256(sha256) + dao.filesBySegmentId(wireId)).distinctBy { it.rowId }
-                    rows.mapNotNull { fileRow ->
-                        val segmentRow = dao.segmentById(fileRow.segmentId) ?: return@mapNotNull null
-                        val spoolPayload = spoolDir.resolve(segmentRow.day).resolve(segmentRow.stream).resolve(segmentRow.dirSegment).resolve(fileRow.name)
-                        val exists = Files.isRegularFile(spoolPayload)
-                        val matches = exists && runCatching { app.solstone.core.segment.sha256(spoolPayload) == fileRow.sha256 }.getOrDefault(false)
-                        AudioSpoolFact(
-                            segmentId = fileRow.segmentId,
-                            sha256 = fileRow.sha256,
-                            captureStartEpochMs = fileRow.captureStartEpochMs,
-                            captureEndEpochMs = fileRow.captureEndEpochMs,
-                            sourceId = fileRow.sourceId,
-                            name = fileRow.name,
-                            spoolPayloadExists = exists,
-                            spoolPayloadShaMatches = matches,
-                            spoolCustodyDurable = matches && app.solstone.core.spool.confirmDurableSpoolCustody(spoolDir, spoolPayload.parent),
-                            confirmedUploaded = segmentRow.state == app.solstone.core.model.QueueState.UPLOADED ||
-                                segmentRow.state == app.solstone.core.model.QueueState.EVICTED,
-                        )
-                    }
-                }
-                val lookup = object : AudioSpoolLookup {
-                    override fun findStatus(
-                        sha256: String,
-                        captureStartEpochMs: Long,
-                        captureEndEpochMs: Long,
-                        sourceId: String,
-                        name: String,
-                        day: String,
-                        stream: String,
-                        segmentLeaf: String,
-                    ): AudioCommitStatus {
-                        val facts = factsFunction(day, stream, segmentLeaf, sha256)
-                        return classifyAudioAttempt(
-                            sha256 = sha256,
-                            captureStartEpochMs = captureStartEpochMs,
-                            captureEndEpochMs = captureEndEpochMs,
-                            sourceId = sourceId,
-                            name = name,
-                            day = day,
-                            stream = stream,
-                            segmentLeaf = segmentLeaf,
-                            facts = facts,
-                        )
-                    }
-                }
                 val manager = ScreenRecoveryManager(
                     screenSourceDir = context.filesDir.resolve("screen-source"),
                     spoolDir = spoolDir,
                     occupiedLeaves = dao::occupiedDirSegments,
-                    lookup = lookup,
+                    lookup = spoolLookup(spoolDir, dao),
                     sealedSink = RoomSealedSegmentSink(dao),
                     gaps = gaps,
                     remuxer = screenRemuxer,
-                    factsProvider = factsFunction,
+                    factsProvider = { day, stream, segmentLeaf, sha256 ->
+                        lookupSpoolFacts(spoolDir, dao, day, stream, segmentLeaf, sha256)
+                    },
                 )
                 manager.recover(inFlightIds)
             }
@@ -429,6 +339,67 @@ fun createCaptureSetup(
         recordScreenStorageBlocked = { screen?.recordStorageBlocked() },
         dismissScreenFailure = { screen?.dismissFailure() },
     )
+}
+
+private fun lookupSpoolFacts(
+    spoolDir: Path,
+    dao: SegmentDao,
+    day: String,
+    stream: String,
+    segmentLeaf: String,
+    sha256: String,
+): List<AudioSpoolFact> {
+    val wireId = "$day/$stream/$segmentLeaf"
+    val rows = (dao.duplicateBySha256(sha256) + dao.filesBySegmentId(wireId)).distinctBy { it.rowId }
+    return rows.mapNotNull { fileRow ->
+        val segmentRow = dao.segmentById(fileRow.segmentId) ?: return@mapNotNull null
+        val spoolPayload = spoolDir.resolve(segmentRow.day).resolve(segmentRow.stream).resolve(segmentRow.dirSegment).resolve(fileRow.name)
+        val exists = Files.isRegularFile(spoolPayload)
+        val matches = exists && runCatching { app.solstone.core.segment.sha256(spoolPayload) == fileRow.sha256 }.getOrDefault(false)
+        AudioSpoolFact(
+            segmentId = fileRow.segmentId,
+            sha256 = fileRow.sha256,
+            captureStartEpochMs = fileRow.captureStartEpochMs,
+            captureEndEpochMs = fileRow.captureEndEpochMs,
+            sourceId = fileRow.sourceId,
+            name = fileRow.name,
+            spoolPayloadExists = exists,
+            spoolPayloadShaMatches = matches,
+            spoolCustodyDurable = matches && app.solstone.core.spool.confirmDurableSpoolCustody(spoolDir, spoolPayload.parent),
+            confirmedUploaded = segmentRow.state == app.solstone.core.model.QueueState.UPLOADED ||
+                segmentRow.state == app.solstone.core.model.QueueState.EVICTED,
+        )
+    }
+}
+
+private fun spoolLookup(
+    spoolDir: Path,
+    dao: SegmentDao,
+    legacyCoordinatesMatch: ((String) -> Boolean)? = null,
+): AudioSpoolLookup = object : AudioSpoolLookup {
+    override fun findStatus(
+        sha256: String,
+        captureStartEpochMs: Long,
+        captureEndEpochMs: Long,
+        sourceId: String,
+        name: String,
+        day: String,
+        stream: String,
+        segmentLeaf: String,
+    ): AudioCommitStatus = classifyAudioAttempt(
+        sha256 = sha256,
+        captureStartEpochMs = captureStartEpochMs,
+        captureEndEpochMs = captureEndEpochMs,
+        sourceId = sourceId,
+        name = name,
+        day = day,
+        stream = stream,
+        segmentLeaf = segmentLeaf,
+        facts = lookupSpoolFacts(spoolDir, dao, day, stream, segmentLeaf, sha256),
+    )
+
+    override fun legacyManifestCoordinatesMatch(sha256: String): Boolean =
+        legacyCoordinatesMatch?.invoke(sha256) ?: false
 }
 
 private fun selectStillCamera(context: Context): StillCamera =

@@ -7,25 +7,17 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.ImageFormat
 import android.hardware.Camera
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.Looper
 import android.util.Log
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import android.view.Surface
 import app.solstone.core.pl.looksLikePairLink
 import app.solstone.observer.harness.HarnessController
-import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
-import java.util.Collections
-import java.util.EnumMap
-import java.util.concurrent.atomic.AtomicBoolean
 
 @Suppress("DEPRECATION")
 class LegacyQrPreviewView(
@@ -35,120 +27,183 @@ class LegacyQrPreviewView(
     private val onPairingCommitted: () -> Unit = {},
     private val onDecoded: ((String) -> Unit)? = null,
     private val status: (String) -> Unit,
-) : SurfaceView(context), SurfaceHolder.Callback, Camera.PreviewCallback {
-    private val reader = MultiFormatReader()
-    private val decoding = AtomicBoolean(false)
+) : SurfaceView(context), SurfaceHolder.Callback {
     private val threadName = "solstone-$threadLabel-qr"
-    private var scanSessionHeld = false
-    private var cameraThread: HandlerThread? = null
-    private var cameraHandler: Handler? = null
-    private var camera: Camera? = null
+    private val testWorkerLock = Any()
+    private var testWorker: QrHandlerWorker? = null
     private var viewWidth = 0
     private var viewHeight = 0
-    private var bufferWidth = 0
-    private var bufferHeight = 0
-    @Volatile private var closed = false
+
+    private class LegacySessionResources(
+        val reader: MultiFormatReader,
+    ) {
+        @Volatile var camera: Camera? = null
+        @Volatile var bufferWidth: Int = 0
+        @Volatile var bufferHeight: Int = 0
+
+        fun release() {
+            val activeCamera = camera
+            camera = null
+            bufferWidth = 0
+            bufferHeight = 0
+            runCatching { activeCamera?.setPreviewCallback(null) }
+            runCatching { activeCamera?.stopPreview() }
+            runCatching { activeCamera?.release() }
+        }
+    }
+
+    private val coordinator = QrPreviewSessionCoordinator<QrHandlerWorker, LegacySessionResources>(
+        beginScanToken = controller::beginScanSessionToken,
+        endScanToken = controller::endScanSession,
+        isOnWorkerThread = { it.isCurrentThread() },
+        postToWorker = { worker, runnable -> worker.handler.post(runnable) },
+        postDelayedToWorker = { worker, delayMs, runnable -> worker.handler.postDelayed(runnable, delayMs) },
+        releaseResources = { it.release() },
+        quitWorker = { it.quitSafely() },
+    )
 
     init {
         holder.addCallback(this)
-        val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java)
-        hints[DecodeHintType.POSSIBLE_FORMATS] = Collections.singletonList(BarcodeFormat.QR_CODE)
-        hints[DecodeHintType.TRY_HARDER] = true
-        reader.setHints(hints)
     }
 
     @SuppressLint("MissingPermission")
     override fun surfaceCreated(holder: SurfaceHolder) {
-        closed = false
-        if (!controller.beginScanSession()) {
+        val session = try {
+            coordinator.openSurfaceSession(
+                createWorker = { QrHandlerWorker.start(threadName) },
+                createResources = { LegacySessionResources(newQrCodeReader()) },
+            )
+        } catch (e: Exception) {
+            reportCameraFailure(null, e.toString())
+            return
+        }
+        if (session == null) {
             status(CAMERA_IN_USE_BY_THIS_APP)
             return
         }
-        scanSessionHeld = true
-        cameraThread = HandlerThread(threadName).also { it.start() }
-        cameraHandler = Handler(cameraThread!!.looper)
-        cameraHandler?.post {
-            try {
-                val opened = Camera.open()
-                if (closed) {
-                    opened.release()
-                    return@post
+        val posted = session.worker.handler.post {
+            val proceeded = coordinator.awaitPriorReleaseAndRun(session) {
+                try {
+                    val opened = Camera.open()
+                    val attached = coordinator.guardOpenedResource(
+                        session = session,
+                        resource = opened,
+                        closeResource = { it.release() },
+                        attachResource = { session.resources.camera = it },
+                    )
+                    if (!attached) return@awaitPriorReleaseAndRun
+                    opened.setPreviewDisplay(holder)
+                    val params = opened.parameters
+                    params.previewFormat = ImageFormat.NV21
+                    val size = params.previewSize
+                    session.resources.bufferWidth = size.width
+                    session.resources.bufferHeight = size.height
+                    schedulePreviewTransform(session)
+                    opened.parameters = params
+                    opened.setPreviewCallback { data, cam ->
+                        val width = session.resources.bufferWidth
+                        val height = session.resources.bufferHeight
+                        if (!coordinator.canDispatchLegacyFrame(
+                                session = session,
+                                cameraMatches = session.resources.camera === cam,
+                                bufferWidth = width,
+                                bufferHeight = height,
+                            )
+                        ) {
+                            return@setPreviewCallback
+                        }
+                        if (session.decoding.get()) return@setPreviewCallback
+                        val frame = data.copyOf()
+                        coordinator.tryDispatchDecode(session) {
+                            val text = decode(session.resources.reader, frame, width, height)
+                            if (text != null) handleDecodedText(text, session)
+                        }
+                    }
+                    opened.startPreview()
+                    if (!session.isClosed()) {
+                        report(session, SCANNER_LOOKING)
+                    }
+                } catch (e: Exception) {
+                    if (!session.isClosed()) {
+                        reportCameraFailure(session, e.toString())
+                        coordinator.closeSession(session)
+                    }
                 }
-                camera = opened
-                opened.setPreviewDisplay(holder)
-                val params = opened.parameters
-                params.previewFormat = ImageFormat.NV21
-                val size = params.previewSize
-                bufferWidth = size.width
-                bufferHeight = size.height
-                schedulePreviewTransform()
-                opened.parameters = params
-                opened.setPreviewCallback(this)
-                opened.startPreview()
-                report(SCANNER_LOOKING)
-            } catch (e: Exception) {
-                reportCameraFailure(e.toString())
-                releaseCamera()
             }
+            if (!proceeded && !session.isClosed()) {
+                reportCameraFailure(session, "prior camera release timed out")
+                coordinator.closeSession(session)
+            }
+        }
+        if (!posted && !session.isClosed()) {
+            reportCameraFailure(session, "camera thread unavailable")
+            coordinator.closeSession(session)
         }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         viewWidth = width
         viewHeight = height
-        schedulePreviewTransform()
+        coordinator.currentOrNull()?.let { schedulePreviewTransform(it) }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        releaseCamera()
+        coordinator.closeCurrentSession()
     }
 
-    override fun onPreviewFrame(data: ByteArray, camera: Camera) {
-        val handler = cameraHandler ?: return
-        if (!decoding.compareAndSet(false, true)) return
-        val frame = data.copyOf()
-        handler.post {
-            try {
-                if (closed) return@post
-                val text = decode(frame, bufferWidth, bufferHeight)
-                if (text != null) handleDecodedText(text)
-            } finally {
-                decoding.set(false)
-            }
-        }
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        quitTestWorker()
     }
 
     fun submitDecodedTextForTest(rawText: String) {
-        closed = false
-        val handler = ensureQrHandler()
-        handler.post { handleDecodedText(rawText) }
+        val worker = ensureTestWorker()
+        worker.handler.post { handleDecodedText(rawText, session = null) }
     }
 
-    private fun handleDecodedText(text: String) {
-        if (closed) return
+    private fun handleDecodedText(
+        text: String,
+        session: QrPreviewSession<QrHandlerWorker, LegacySessionResources>?,
+    ) {
+        if (session != null && session.isClosed()) return
         if (onDecoded != null) {
             onDecoded.invoke(text)
             return
         }
         if (looksLikePairLink(text)) {
             val outcome = controller.onScannedPairLinkClassified(text)
-            report(pairStatusText(outcome))
+            report(session, pairStatusText(outcome))
             if (outcome.isSuccessfulPair()) {
-                releaseCamera()
+                if (session != null) {
+                    coordinator.closeSession(session)
+                } else {
+                    coordinator.closeCurrentSession()
+                }
                 post { onPairingCommitted() }
             }
         }
     }
 
-    private fun ensureQrHandler(): Handler {
-        cameraHandler?.let { return it }
-        val thread = HandlerThread(threadName).also { it.start() }
-        cameraThread = thread
-        return Handler(thread.looper).also { cameraHandler = it }
+    private fun ensureTestWorker(): QrHandlerWorker = synchronized(testWorkerLock) {
+        testWorker?.takeIf { it.thread.isAlive } ?: QrHandlerWorker.start("$threadName-test").also {
+            testWorker = it
+        }
     }
 
-    private fun schedulePreviewTransform() {
+    private fun quitTestWorker() {
+        val worker = synchronized(testWorkerLock) {
+            testWorker.also { testWorker = null }
+        }
+        worker?.quitSafely()
+    }
+
+    private fun schedulePreviewTransform(
+        session: QrPreviewSession<QrHandlerWorker, LegacySessionResources>,
+    ) {
         post {
+            if (session.isClosed() || !coordinator.isCurrent(session)) return@post
+            val bufferWidth = session.resources.bufferWidth
+            val bufferHeight = session.resources.bufferHeight
             if (viewWidth <= 0 || viewHeight <= 0 || bufferWidth <= 0 || bufferHeight <= 0) return@post
             val transform = qrPreviewTransform(
                 viewWidth = viewWidth,
@@ -172,7 +227,7 @@ class LegacyQrPreviewView(
             else -> 0
         }
 
-    private fun decode(data: ByteArray, width: Int, height: Int): String? =
+    private fun decode(reader: MultiFormatReader, data: ByteArray, width: Int, height: Int): String? =
         try {
             val source = PlanarYUVLuminanceSource(data, width, height, 0, 0, width, height, false)
             val bitmap = BinaryBitmap(HybridBinarizer(source))
@@ -183,42 +238,24 @@ class LegacyQrPreviewView(
             reader.reset()
         }
 
-    @Synchronized
-    private fun releaseCamera() {
-        closed = true
-        val handler = cameraHandler
-        if (handler != null && Looper.myLooper() != handler.looper) {
-            handler.post { releaseCameraOnCameraThread() }
-        } else {
-            releaseCameraOnCameraThread()
-        }
-    }
-
-    private fun releaseCameraOnCameraThread() {
-        closed = true
-        camera?.setPreviewCallback(null)
-        runCatching { camera?.stopPreview() }
-        runCatching { camera?.release() }
-        camera = null
-        bufferWidth = 0
-        bufferHeight = 0
-        val thread = cameraThread
-        cameraThread = null
-        cameraHandler = null
-        thread?.quitSafely()
-        if (scanSessionHeld) {
-            scanSessionHeld = false
-            controller.endScanSession()
-        }
-    }
-
-    private fun reportCameraFailure(detail: String) {
+    private fun reportCameraFailure(
+        session: QrPreviewSession<QrHandlerWorker, LegacySessionResources>?,
+        detail: String,
+    ) {
         Log.w(TAG, "scanner camera failed: $detail")
-        report(CAMERA_COULD_NOT_START)
+        report(session, CAMERA_COULD_NOT_START)
     }
 
-    private fun report(message: String) {
-        post { if (!closed || message != SCANNER_LOOKING) status(message) }
+    private fun report(
+        session: QrPreviewSession<QrHandlerWorker, LegacySessionResources>?,
+        message: String,
+    ) {
+        val isLooking = message == SCANNER_LOOKING
+        post {
+            if (coordinator.shouldDeliverStatus(session, isLooking)) {
+                status(message)
+            }
+        }
     }
 
     private companion object {

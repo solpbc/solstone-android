@@ -115,9 +115,6 @@ class HarnessController(
     var lastPairProbe: HarnessPairProbeResult? = null
         private set
 
-    var lastPlStatus: HarnessPlStatus = HarnessPlStatus.NotPaired
-        private set
-
     var lastStartRefused: Boolean = false
         private set
 
@@ -126,7 +123,12 @@ class HarnessController(
     var restartStoppedEngines: (() -> Unit)? = null
     var onEffectiveCaptureEmpty: (() -> Unit)? = null
 
-    private var scanSessionHeld = false
+    private val cameraStateLock = Any()
+    private var nextScanToken = 0L
+    private var activeScanToken: Long? = null
+    private var legacyScanToken: Long? = null
+    private var pairLockHeld = false
+    private var cameraLockHeldByController = false
     private var reconcileInFlight = false
     private var reconcileRerunRequested = false
 
@@ -329,26 +331,68 @@ class HarnessController(
     }
 
     fun withScanSession(block: () -> Unit): Boolean {
-        if (!beginScanSession()) return false
+        val token = beginScanSessionToken() ?: return false
         try {
             block()
             return true
         } finally {
-            endScanSession()
+            endScanSession(token)
         }
     }
 
-    fun beginScanSession(): Boolean {
-        if (scanSessionHeld) return true
-        if (!cameraLock.tryAcquire()) return false
-        scanSessionHeld = true
-        return true
+    fun beginScanSessionToken(replacingToken: Long? = null): Long? = synchronized(cameraStateLock) {
+        val current = activeScanToken
+        if (current != null) {
+            if (replacingToken == null || replacingToken != current) return null
+            val next = ++nextScanToken
+            activeScanToken = next
+            if (legacyScanToken == current) legacyScanToken = null
+            return next
+        }
+        if (pairLockHeld) return null
+        if (!cameraLockHeldByController) {
+            if (!cameraLock.tryAcquire()) return null
+            cameraLockHeldByController = true
+        }
+        val next = ++nextScanToken
+        activeScanToken = next
+        next
+    }
+
+    fun endScanSession(token: Long) {
+        synchronized(cameraStateLock) {
+            if (activeScanToken != token) return
+            activeScanToken = null
+            if (legacyScanToken == token) legacyScanToken = null
+            releaseControllerCameraLockIfUnusedLocked()
+        }
+    }
+
+    fun beginScanSession(): Boolean = synchronized(cameraStateLock) {
+        val currentLegacy = legacyScanToken
+        if (currentLegacy != null && activeScanToken == currentLegacy) return true
+        if (activeScanToken != null) return false
+        val token = beginScanSessionToken() ?: return false
+        legacyScanToken = token
+        true
     }
 
     fun endScanSession() {
-        if (!scanSessionHeld) return
-        scanSessionHeld = false
-        cameraLock.release()
+        synchronized(cameraStateLock) {
+            val token = legacyScanToken ?: return
+            legacyScanToken = null
+            if (activeScanToken == token) {
+                activeScanToken = null
+                releaseControllerCameraLockIfUnusedLocked()
+            }
+        }
+    }
+
+    private fun releaseControllerCameraLockIfUnusedLocked() {
+        if (cameraLockHeldByController && activeScanToken == null && !pairLockHeld) {
+            cameraLockHeldByController = false
+            cameraLock.release()
+        }
     }
 
     private class PinnedJournalIdentity(
@@ -412,34 +456,52 @@ class HarnessController(
     private fun isHttpPairSuccess(outcome: PairAttemptOutcome): Boolean =
         outcome is PairAttemptOutcome.Linked && isHttpPairSuccess(outcome.result)
 
-    fun onScannedPairLink(rawText: String): HarnessPairProbeResult? {
-        if (!looksLikePairLink(rawText)) return null
-        val link = parsePairLink(rawText)
+    private fun <T> executeScannedPairLink(
+        link: PairLink,
+        onBlocked: (PairAttemptOutcome) -> T,
+        onMismatchWhileUnreachable: (restored: Boolean) -> T,
+        isHttpSuccess: (T) -> Boolean,
+        runProbe: (PairLink) -> T,
+    ): T? {
         val attempt = withPairLock {
             when (val preflight = replacementPreflight(link)) {
-                is ReplacementPreflight.Block -> null
+                is ReplacementPreflight.Block -> AttemptResult(onBlocked(preflight.outcome), accepted = false, restored = true)
                 is ReplacementPreflight.Proceed -> {
                     val required = preflight.requiredSameJournal
                     val run = restoringPriorUnless({
-                        isHttpPairSuccess(it) && (required == null || committedMatchesPinnedJournal(required))
+                        isHttpSuccess(it) && (required == null || committedMatchesPinnedJournal(required))
                     }) {
-                        when (link) {
-                            is DirectPairLink -> runPairProbe(rawText)
-                            is RelayPairLink -> runRelayPairProbe(link)
-                        }
+                        runProbe(link)
                     }
-                    if (!run.accepted && required != null && isHttpPairSuccess(run.value)) {
-                        null
+                    if (!run.accepted && required != null && isHttpSuccess(run.value)) {
+                        AttemptResult(onMismatchWhileUnreachable(run.restored), accepted = false, restored = run.restored)
                     } else {
                         run
                     }
                 }
             }
-        }
-        if (attempt != null && attempt.accepted) {
+        } ?: return null
+        if (attempt.accepted) {
             notePairingCommitted()
         }
-        return attempt?.value
+        return attempt.value
+    }
+
+    fun onScannedPairLink(rawText: String): HarnessPairProbeResult? {
+        if (!looksLikePairLink(rawText)) return null
+        val link = parsePairLink(rawText)
+        return executeScannedPairLink<HarnessPairProbeResult?>(
+            link = link,
+            onBlocked = { null },
+            onMismatchWhileUnreachable = { null },
+            isHttpSuccess = { it != null && isHttpPairSuccess(it) },
+            runProbe = { parsed ->
+                when (parsed) {
+                    is DirectPairLink -> runPairProbe(rawText)
+                    is RelayPairLink -> runRelayPairProbe(parsed)
+                }
+            },
+        )
     }
 
     fun onScannedPairLinkClassified(rawText: String): PairAttemptOutcome {
@@ -449,47 +511,35 @@ class HarnessController(
         } catch (e: IllegalArgumentException) {
             return PairAttemptOutcome.OtherFailure(e.javaClass.simpleName, null)
         }
-        val attempt = withPairLock {
-            when (val preflight = replacementPreflight(link)) {
-                is ReplacementPreflight.Block -> AttemptResult(preflight.outcome, accepted = false, restored = true)
-                is ReplacementPreflight.Proceed -> {
-                    val required = preflight.requiredSameJournal
-                    val run = restoringPriorUnless({
-                        isHttpPairSuccess(it) && (required == null || committedMatchesPinnedJournal(required))
-                    }) {
-                        when (link) {
-                            is RelayPairLink -> try {
-                                PairAttemptOutcome.Linked(runRelayPairProbe(link))
-                            } catch (e: Throwable) {
-                                val endpoint = runCatching { relayPairEndpoint(link) }
-                                    .getOrElse { DirectEndpoint("", 443) }
-                                classifyPairException(e, endpoint.host, endpoint.port, PairRoute.RELAY, isUsableNetworkPresent)
-                            }
-                            is DirectPairLink -> try {
-                                PairAttemptOutcome.Linked(runPairProbe(rawText))
-                            } catch (e: Throwable) {
-                                val endpoint = link.endpoint()
-                                classifyPairException(e, endpoint.host, endpoint.port, PairRoute.DIRECT, isUsableNetworkPresent)
-                            }
-                        }
+        return executeScannedPairLink(
+            link = link,
+            onBlocked = { it },
+            onMismatchWhileUnreachable = { restored ->
+                if (restored) {
+                    PairAttemptOutcome.DifferentJournalWhileUnreachable
+                } else {
+                    PairAttemptOutcome.OtherFailure("RestorePriorFailed", null)
+                }
+            },
+            isHttpSuccess = ::isHttpPairSuccess,
+            runProbe = { parsed ->
+                when (parsed) {
+                    is RelayPairLink -> try {
+                        PairAttemptOutcome.Linked(runRelayPairProbe(parsed))
+                    } catch (e: Throwable) {
+                        val endpoint = runCatching { relayPairEndpoint(parsed) }
+                            .getOrElse { DirectEndpoint("", 443) }
+                        classifyPairException(e, endpoint.host, endpoint.port, PairRoute.RELAY, isUsableNetworkPresent)
                     }
-                    if (!run.accepted && required != null && isHttpPairSuccess(run.value)) {
-                        val rejected = if (run.restored) {
-                            PairAttemptOutcome.DifferentJournalWhileUnreachable
-                        } else {
-                            PairAttemptOutcome.OtherFailure("RestorePriorFailed", null)
-                        }
-                        AttemptResult(rejected, accepted = false, restored = run.restored)
-                    } else {
-                        run
+                    is DirectPairLink -> try {
+                        PairAttemptOutcome.Linked(runPairProbe(rawText))
+                    } catch (e: Throwable) {
+                        val endpoint = parsed.endpoint()
+                        classifyPairException(e, endpoint.host, endpoint.port, PairRoute.DIRECT, isUsableNetworkPresent)
                     }
                 }
-            }
-        } ?: return PairAttemptOutcome.Retry
-        if (attempt.accepted) {
-            notePairingCommitted()
-        }
-        return attempt.value
+            },
+        ) ?: PairAttemptOutcome.Retry
     }
 
     /**
@@ -603,7 +653,6 @@ class HarnessController(
         val startedAt = realtimeMs()
         val status = plStatusProbe.probe()
         val finishedAwake = awakeMs()
-        lastPlStatus = status
         routineProbe = RoutineProbe(key, startedAt, realtimeMs(), finishedAwake, status)
         synchronized(connection) {
             val finishedAt = connectionNow()
@@ -858,17 +907,31 @@ class HarnessController(
     }
 
     private fun <T> withPairLock(block: () -> T): T? {
-        val acquiredCamera = !scanSessionHeld
-        if (acquiredCamera && !cameraLock.tryAcquire()) return null
+        val entered = synchronized(cameraStateLock) {
+            if (pairLockHeld) return null
+            if (!cameraLockHeldByController) {
+                if (!cameraLock.tryAcquire()) return null
+                cameraLockHeldByController = true
+            }
+            pairLockHeld = true
+            true
+        }
+        if (!entered) return null
         if (!SyncDrainGate.tryAcquire()) {
-            if (acquiredCamera) cameraLock.release()
+            synchronized(cameraStateLock) {
+                pairLockHeld = false
+                releaseControllerCameraLockIfUnusedLocked()
+            }
             return null
         }
         return try {
             block()
         } finally {
             SyncDrainGate.release()
-            if (acquiredCamera) cameraLock.release()
+            synchronized(cameraStateLock) {
+                pairLockHeld = false
+                releaseControllerCameraLockIfUnusedLocked()
+            }
         }
     }
 

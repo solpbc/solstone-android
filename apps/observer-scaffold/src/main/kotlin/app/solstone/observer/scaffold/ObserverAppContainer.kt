@@ -32,7 +32,6 @@ import app.solstone.observer.harness.JournalCacheCoordinator
 import app.solstone.observer.harness.ObserverLifecycle
 import app.solstone.observer.harness.ObserverStartMode
 import app.solstone.observer.harness.FileSourceWishStore
-import app.solstone.observer.harness.RealBacklogStatusReader
 import app.solstone.observer.harness.SourceRegistry
 import app.solstone.observer.harness.SourceRuntimeSnapshot
 import app.solstone.observer.harness.SourceToggleResult
@@ -115,38 +114,15 @@ class ObserverAppContainer(
     private val gapListener: (String, String, String, String) -> Unit = { _, _, _, _ -> },
     private val database: SolstonePersistenceDatabase = openSolstonePersistenceDatabase(context),
     private val ownsDatabase: Boolean = true,
+    private val hostHooks: ObserverHostHooks = ObserverHostHooks.NoOp,
 ) : ObserverRuntimeContainer {
     override val cameraLock = SingleHolderCameraLock()
     override val captureAuthority = VisibleCaptureOwnerRegistry()
-    @Volatile var calendarNeedsAttention: () -> Boolean = { false }
-    @Volatile var obsidianNeedsAttention: () -> Boolean = { false }
-    @Volatile var obsidianHasAccess: () -> Boolean = { false }
-    @Volatile var obsidianPaused: () -> Boolean = { false }
-    @Volatile var obsidianCapability: () -> Boolean? = { null }
-    @Volatile var screenshotsHasAccess: () -> Boolean = { false }
-    @Volatile var screenshotsPaused: () -> Boolean = { false }
-    @Volatile var screenshotsCapability: () -> Boolean? = { null }
-    @Volatile var foldersNeedsAttention: () -> Boolean = { false }
-    @Volatile var foldersHasAccess: () -> Boolean = { true }
-    @Volatile var foldersPaused: () -> Boolean = { false }
-    @Volatile var foldersPending: () -> Int = { 0 }
     internal val captureSetup = createCaptureSetup(
-        context,
-        cameraLock,
-        spec.registerScreenSource,
-        spec.registerCalendarSource,
-        { calendarNeedsAttention() },
-        registerObsidianSource = spec.registerObsidianSource,
-        obsidianNeedsAttention = { obsidianNeedsAttention() },
-        obsidianHasAccess = { obsidianHasAccess() },
-        obsidianPaused = { obsidianPaused() },
-        registerScreenshotsSource = spec.registerScreenshotsSource,
-        screenshotsHasAccess = { screenshotsHasAccess() },
-        screenshotsPaused = { screenshotsPaused() },
-        registerFoldersSource = spec.registerFoldersSource,
-        foldersNeedsAttention = { foldersNeedsAttention() },
-        foldersHasAccess = { foldersHasAccess() },
-        foldersPaused = { foldersPaused() },
+        context = context,
+        cameraLock = cameraLock,
+        capabilities = spec.sourceCapabilities,
+        hostHooks = hostHooks,
         gapListener = gapListener,
     )
     private val spoolDir = context.filesDir.toPath().resolve("spool")
@@ -197,13 +173,6 @@ class ObserverAppContainer(
     @Volatile private var activePipeline: CapturePipeline? = null
     @Volatile private var backgroundStatusRefreshListener: (() -> Unit)? = null
 
-    /**
-     * Set by an app that has a stop control, so its sources read `paused` rather than
-     * `setting up` after the owner stops intake. ⛔ Never a proxy for "the observer is off": the
-     * window between launch and the pipeline coming up is genuinely `setting up`.
-     */
-    @Volatile var ownerStoppedProvider: () -> Boolean = { false }
-    @Volatile var phoneResumeHandler: (() -> Unit)? = null
     private val destroyLock = Object()
     private val destroyWaitSeam = ServiceDestroyWaitSeam { timeoutMs ->
         synchronized(destroyLock) {
@@ -257,34 +226,17 @@ class ObserverAppContainer(
         database = database,
         spoolDir = spoolDir,
         visibleCaptureAuthority = captureAuthority,
-        obsidianCapability = { obsidianCapability() },
-        screenshotsCapability = { screenshotsCapability() },
-        pendingFolders = { foldersPending() },
+        hostHooks = hostHooks,
     )
 
     override val controller: HarnessController = flavor.controller
-    override val backlogStatus: BacklogStatusReader =
-        flavor.backlogStatus ?: RealBacklogStatusReader(
-            dao = database.segmentDao(),
-            plStatus = controller::currentPlStatus,
-            calendarCapability = { instanceId, caFingerprint ->
-                database.calendarDao().capability(instanceId, caFingerprint)?.calendarNotes
-            },
-            obsidianCapability = { obsidianCapability() },
-            screenshotsCapability = { screenshotsCapability() },
-            pendingFolders = { foldersPending() },
-            activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
-            present = controller::presentConnection,
-        )
+    override val backlogStatus: BacklogStatusReader = flavor.backlogStatus
     override val sources = SourceRegistry(
         controller = controller,
         registrations = captureSetup.registrations,
         main = { task -> mainHandler.post { task() } },
         wishStore = FileSourceWishStore(context.filesDir.resolve("source-wishes")),
-        // ⚠ Read through the property so the app can install it after construction — the container
-        // is shared with surfaces that have no stop control, and the phone's own store is the only
-        // thing that knows the difference between *never asked* and *asked to stop*.
-        ownerStopped = { ownerStoppedProvider() },
+        ownerStopped = hostHooks::isOwnerStopped,
         permissionAskedElsewhere = { sourceId -> spec.permissionAskedElsewhere(context, sourceId) },
     )
     @Volatile override var recoveryCompleted: Boolean = false
@@ -294,10 +246,6 @@ class ObserverAppContainer(
         get() = captureSetup.inFlightAudioIds()
     val inFlightScreenIds: Set<String>
         get() = captureSetup.inFlightScreenIds()
-    @Volatile var onScreenOwnerStart: (() -> Unit)? = null
-    @Volatile var onScreenEndedHook: (() -> Unit)? = null
-    /** False when the host app owns Notification 101 refreshes (e.g. phone intake controller). */
-    @Volatile var managesServiceNotification: Boolean = true
     private val deferredStart: DeferredStart = DeferredStart(
         ready = { recoveryCompleted },
         later = { task -> background.execute(task) },
@@ -436,7 +384,7 @@ class ObserverAppContainer(
                         val current = controller.diagnostics()
                         backgroundStatusRefreshListener?.invoke()
                         sources.refreshSubscribersIfChanged()
-                        if (managesServiceNotification) refreshServiceNotification(current)
+                        if (hostHooks.managesServiceNotification) refreshServiceNotification(current)
                     }
                     scheduleConnectionChange()
                 }
@@ -452,7 +400,7 @@ class ObserverAppContainer(
     init {
         flavor.opportunisticSync?.diagnosticReporter = syncFailureReporter
         controller.restartStoppedEngines = { sources.restartStoppedEngines() }
-        if (spec.matchForegroundTypesToWishes) {
+        if (spec.sourceCapabilities.matchForegroundTypesToWishes) {
             controller.mediaProjectionPromotable = { ObserverForegroundService.isSessionPromotable() }
             controller.blockStartWhenEffectiveEmpty = {
                 val permissions = controller.permissionStatus
@@ -474,21 +422,18 @@ class ObserverAppContainer(
                 plan.endSession
             }
         }
-        if (spec.registerScreenSource) {
+        if (spec.sourceCapabilities.screen) {
             ObserverForegroundService.onScreenSessionStarted = {
                 val outcome = sources.setWish("screen", SourceWish.On)
                 if (outcome is app.solstone.observer.harness.SourceToggleResult.NotSaved) {
                     ObserverForegroundService.screenSessionStopper?.invoke()
                 } else {
-                    onScreenOwnerStart?.invoke()
+                    hostHooks.onScreenOwnerStart()
                     controller.ensureObserving()
                 }
             }
             fun endScreen() {
-                val hook = onScreenEndedHook
-                if (hook != null) {
-                    hook()
-                } else {
+                hostHooks.onScreenEnded(this) {
                     screenEnded(sources, controller, later = { step -> mainHandler.post { step() } }) {
                         ObserverForegroundService.refreshRunningCaptureTypes(context)
                     }
@@ -603,6 +548,7 @@ class ObserverAppContainer(
         mainHandler.removeCallbacks(connectionChangeRunnable)
         checks.shutdownNow()
         runCatching { controller.stop() }
+        runCatching { flavor.close() }
         background.shutdown()
         runCatching { background.awaitTermination(2, TimeUnit.SECONDS) }
         if (ownsDatabase) database.close()
@@ -624,10 +570,7 @@ class ObserverAppContainer(
      */
     fun onOwnerResumed() {
         background.execute {
-            val phoneHandler = phoneResumeHandler
-            if (phoneHandler != null) {
-                phoneHandler.invoke()
-            } else {
+            hostHooks.onOwnerResumed(this) {
                 val before = sources.snapshot().sources.count { it.wishExpressed }
                 runCatching { sources.onPermissionStatus(controller.refreshPermissions()) }
                 // ⚠ A Settings grant that newly expresses a source is the owner asking for intake, so it

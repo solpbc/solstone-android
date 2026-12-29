@@ -28,6 +28,7 @@ import app.solstone.observer.harness.SourcesReadModel
 import app.solstone.observer.harness.WishStoreState
 import app.solstone.observer.scaffold.ObserverAppContainer
 import app.solstone.observer.scaffold.ObserverApplication
+import app.solstone.observer.scaffold.ObserverHostHooks
 import app.solstone.observer.scaffold.ObserverRuntimeContainer
 import app.solstone.platform.calendar.CalendarRuntimes
 import app.solstone.platform.calendar.CalendarSession
@@ -267,6 +268,68 @@ class PhoneApplication : ObserverApplication(
 
     override fun isIsolatedSecondaryProcess(): Boolean = TileProcessSupport.isTileProcess(this)
 
+    private val phoneHostHooks = object : ObserverHostHooks {
+        override val managesServiceNotification: Boolean = false
+
+        override fun isOwnerStopped(): Boolean = ::intake.isInitialized && intake.isOwnerStopped()
+
+        override fun onScreenOwnerStart() {
+            if (::intake.isInitialized) intake.ownerStopped.clear()
+        }
+
+        override fun onScreenEnded(container: ObserverRuntimeContainer, defaultEndScreen: () -> Unit) {
+            if (::intake.isInitialized) intake.onScreenSessionEnded(container) else defaultEndScreen()
+        }
+
+        override fun onOwnerResumed(container: ObserverRuntimeContainer, defaultResume: () -> Unit) {
+            if (::intake.isInitialized) intake.handlePhoneResume(container) else defaultResume()
+        }
+
+        override fun calendarNeedsAttention(): Boolean =
+            CalendarRuntimes.current?.ui?.readFailed == true
+
+        override fun obsidianNeedsAttention(): Boolean {
+            val ui = app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui
+            return ui != null && (
+                ui.isChoiceUnsaved ||
+                    app.solstone.platform.obsidian.isObsidianAttentionFault(ui.fault, enabled = ui.enabled) ||
+                    (ui.enabled && ui.persistedReadFailure)
+                )
+        }
+
+        override fun obsidianHasAccess(): Boolean =
+            app.solstone.platform.obsidian.ObsidianRuntimes.current?.hasAccess() == true
+
+        override fun obsidianPaused(): Boolean =
+            app.solstone.platform.obsidian.ObsidianRuntimes.current?.isPaused() == true
+
+        override fun obsidianCapability(): Boolean? =
+            app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.capability
+
+        override fun screenshotsHasAccess(): Boolean =
+            app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.hasAccess() == true
+
+        override fun screenshotsPaused(): Boolean =
+            app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.isPaused() == true
+
+        override fun screenshotsCapability(): Boolean? =
+            app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.ui?.capability
+
+        override fun foldersNeedsAttention(): Boolean =
+            app.solstone.platform.folders.FoldersRuntimes.current?.registryStatus()?.anyNeedsAttention == true
+
+        override fun foldersHasAccess(): Boolean =
+            app.solstone.platform.folders.FoldersRuntimes.current?.registryStatus()?.allAccessOk != false
+
+        override fun foldersPaused(): Boolean =
+            app.solstone.platform.folders.FoldersRuntimes.current?.registryStatus()?.allPaused == true
+
+        override fun foldersPending(): Int =
+            app.solstone.platform.folders.FoldersRuntimes.current?.sealedPendingCount() ?: 0
+    }
+
+    override fun hostHooks(): ObserverHostHooks = phoneHostHooks
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         if (isIsolatedSecondaryProcess()) {
             super.onConfigurationChanged(newConfig)
@@ -446,17 +509,6 @@ class PhoneApplication : ObserverApplication(
     private var obsidianStopObservation: AutoCloseable? = null
     private fun startObsidianSession(container: ObserverAppContainer) {
         if (app.solstone.platform.obsidian.ObsidianRuntimes.current != null) return
-        container.obsidianNeedsAttention = {
-            val ui = app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui
-            ui != null && (
-                ui.isChoiceUnsaved ||
-                    app.solstone.platform.obsidian.isObsidianAttentionFault(ui.fault, enabled = ui.enabled) ||
-                    (ui.enabled && ui.persistedReadFailure)
-                )
-        }
-        container.obsidianHasAccess = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.hasAccess() == true }
-        container.obsidianPaused = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.isPaused() == true }
-        container.obsidianCapability = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.capability }
         app.solstone.platform.obsidian.ObsidianSession(
             mayReleaseTree = this::mayReleaseTree,
             currentJournalId = { syncStores(this).segmentDestination(this, loadOffline = true).instanceId },
@@ -480,9 +532,6 @@ class PhoneApplication : ObserverApplication(
     private var screenshotsStopObservation: AutoCloseable? = null
     private fun startScreenshotsSession(container: ObserverAppContainer) {
         if (app.solstone.platform.screenshots.ScreenshotsRuntimes.current != null) return
-        container.screenshotsHasAccess = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.hasAccess() == true }
-        container.screenshotsPaused = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.isPaused() == true }
-        container.screenshotsCapability = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.ui?.capability }
         app.solstone.platform.screenshots.ScreenshotSession(
             currentJournalId = { syncStores(this).segmentDestination(this, loadOffline = true).instanceId },
             context = this,
@@ -514,18 +563,6 @@ class PhoneApplication : ObserverApplication(
     private var foldersStopObservation: AutoCloseable? = null
     private fun startFoldersSession(container: ObserverAppContainer) {
         if (app.solstone.platform.folders.FoldersRuntimes.current != null) return
-        container.foldersNeedsAttention = {
-            app.solstone.platform.folders.FoldersRuntimes.current?.registryStatus()?.anyNeedsAttention == true
-        }
-        container.foldersHasAccess = {
-            app.solstone.platform.folders.FoldersRuntimes.current?.registryStatus()?.allAccessOk != false
-        }
-        container.foldersPaused = {
-            app.solstone.platform.folders.FoldersRuntimes.current?.registryStatus()?.allPaused == true
-        }
-        container.foldersPending = {
-            app.solstone.platform.folders.FoldersRuntimes.current?.sealedPendingCount() ?: 0
-        }
         val stores = syncStores(this)
         app.solstone.platform.folders.FoldersSession(
             mayReleaseTree = this::mayReleaseTree,
@@ -589,9 +626,6 @@ class PhoneApplication : ObserverApplication(
     private var calendarStopObservation: AutoCloseable? = null
     private fun startCalendarSession(container: ObserverAppContainer) {
         if (CalendarRuntimes.current != null) return
-        container.calendarNeedsAttention = {
-            CalendarRuntimes.current?.ui?.readFailed == true
-        }
         CalendarSession(
             context = this,
             database = container.persistenceDatabase(),

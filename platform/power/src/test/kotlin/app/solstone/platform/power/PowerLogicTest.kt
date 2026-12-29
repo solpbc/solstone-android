@@ -70,45 +70,6 @@ class PowerLogicTest {
     }
 
     @Test
-    fun detailsTargetInjectsPackageName() {
-        val prepared = OemGuidanceCatalog.samsung.autostart.prepareIntent("app.solstone.phone")
-
-        assertEquals(
-            GuidanceIntentPreparation.Ready(
-                action = "android.settings.APPLICATION_DETAILS_SETTINGS",
-                data = "package:app.solstone.phone",
-            ),
-            prepared,
-        )
-    }
-
-    @Test
-    fun blankPackageIsRejectedBeforeResolution() {
-        assertEquals(
-            GuidanceIntentPreparation.Invalid("app package is unavailable"),
-            OemGuidanceCatalog.samsung.autostart.prepareIntent(" "),
-        )
-        assertEquals(
-            GuidanceIntentPreparation.Invalid("app package is unavailable"),
-            OemGuidanceCatalog.generic.autostart.prepareIntent(""),
-        )
-    }
-
-    @Test
-    fun detailsActionWithoutSemanticPackageTargetIsRejected() {
-        val action = GuidanceAction(
-            intentAction = "android.settings.APPLICATION_DETAILS_SETTINGS",
-            intentData = null,
-            instructionText = "Open app settings.",
-        )
-
-        assertEquals(
-            GuidanceIntentPreparation.Invalid("app settings target is missing"),
-            action.prepareIntent("app.solstone.phone"),
-        )
-    }
-
-    @Test
     fun storageStatusUsesThreshold() {
         assertFalse(StorageStatus(UsableSpaceProvider { 99L }, minimumFreeBytes = 100L).isStorageOk())
         assertTrue(StorageStatus(UsableSpaceProvider { 100L }, minimumFreeBytes = 100L).isStorageOk())

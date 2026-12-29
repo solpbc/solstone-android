@@ -48,9 +48,7 @@ fun buildObserverFlavor(
     database: SolstonePersistenceDatabase,
     spoolDir: Path,
     visibleCaptureAuthority: VisibleCaptureAuthority,
-    obsidianCapability: () -> Boolean? = { null },
-    screenshotsCapability: () -> Boolean? = { null },
-    pendingFolders: () -> Int = { 0 },
+    hostHooks: ObserverHostHooks = ObserverHostHooks.NoOp,
 ): SharedObserverFlavor {
     val endpointStore = MemoryEndpointStore()
     val credentialStore = MemoryCredentialStore()
@@ -61,7 +59,7 @@ fun buildObserverFlavor(
     val sync = MockSyncEnqueue()
     val evidenceReader = RealEvidenceReader(
         dao = database.segmentDao(),
-        pendingFolders = pendingFolders,
+        pendingFolders = hostHooks::foldersPending,
     )
     val opportunisticSync = OpportunisticSync(evidenceReader, sync, NoopNetworkAvailability)
     val controller = HarnessController(
@@ -132,17 +130,17 @@ fun buildObserverFlavor(
         calendarCapability = { instanceId, caFingerprint ->
             database.calendarDao().capability(instanceId, caFingerprint)?.calendarNotes
         },
-        obsidianCapability = obsidianCapability,
-        screenshotsCapability = screenshotsCapability,
-        pendingFolders = pendingFolders,
+        obsidianCapability = hostHooks::obsidianCapability,
+        screenshotsCapability = hostHooks::screenshotsCapability,
+        pendingFolders = hostHooks::foldersPending,
         activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
     )
     return SharedObserverFlavor(
         controller = controller,
+        backlogStatus = backlogStatus,
         heartbeatControl = heartbeat,
         syncControl = sync,
         opportunisticSync = opportunisticSync,
-        backlogStatus = backlogStatus,
     )
 }
 

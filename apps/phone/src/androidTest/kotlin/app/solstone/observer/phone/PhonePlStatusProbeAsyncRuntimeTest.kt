@@ -140,7 +140,6 @@ class PhonePlStatusProbeAsyncRuntimeTest {
                         controller = controller,
                         permissionRequester = {},
                         asyncLoad = container.asyncLoad,
-                        previewHeightPx = 1,
                         qrBackend = QrBackend.Camera2,
                         qrThreadLabel = "phone-test",
                     )

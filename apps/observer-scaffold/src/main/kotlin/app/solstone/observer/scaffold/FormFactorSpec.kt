@@ -9,12 +9,29 @@ import android.widget.TextView
 import android.view.View
 import app.solstone.observer.formfactor.shared.QrBackend
 
+/**
+ * Optional source wiring enabled beyond the base capture engines (audio, location, camera).
+ * Defaults to all disabled for minimal form factors.
+ */
+data class ObserverSourceCapabilities(
+    val matchForegroundTypesToWishes: Boolean = false,
+    val screen: Boolean = false,
+    val calendar: Boolean = false,
+    val obsidian: Boolean = false,
+    val screenshots: Boolean = false,
+    val folders: Boolean = false,
+) {
+    companion object {
+        val None = ObserverSourceCapabilities()
+    }
+}
+
 data class FormFactorSpec(
     val stream: String,
     val deviceLabel: String,
     val handlesPairLinks: Boolean,
     val qrBackend: QrBackend,
-    val previewHeightPx: Int,
+    val previewHeightPx: Int = 0,
     val declaredCaptureForegroundTypes: Set<String>,
     val permissions: (sdkInt: Int) -> Array<String>,
     /** The accessory must call [onConfirmed] before the pairing screen offers its exit. */
@@ -22,12 +39,7 @@ data class FormFactorSpec(
     /** How owner-facing harness controls and text are dressed; null keeps the platform default. */
     val ownerButtonStyle: ((Button) -> Unit)? = null,
     val ownerTextStyle: ((TextView) -> Unit)? = null,
-    val matchForegroundTypesToWishes: Boolean = false,
-    val registerScreenSource: Boolean = false,
-    val registerCalendarSource: Boolean = false,
-    val registerObsidianSource: Boolean = false,
-    val registerScreenshotsSource: Boolean = false,
-    val registerFoldersSource: Boolean = false,
+    val sourceCapabilities: ObserverSourceCapabilities = ObserverSourceCapabilities.None,
     val currentDeviceLabel: () -> String = { deviceLabel },
     /** Whether something other than the source itself asked for this source's capture permission. */
     val permissionAskedElsewhere: (context: Context, sourceId: String) -> Boolean = { _, _ -> false },

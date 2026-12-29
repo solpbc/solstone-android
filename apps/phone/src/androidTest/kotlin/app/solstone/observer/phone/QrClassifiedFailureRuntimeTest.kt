@@ -96,7 +96,6 @@ class QrClassifiedFailureRuntimeTest {
                     controller = failingController(),
                     permissionRequester = {},
                     asyncLoad = waitForObserverContainer().asyncLoad,
-                    previewHeightPx = 1,
                     qrBackend = QrBackend.Camera2,
                     qrThreadLabel = "phone-test",
                 )
@@ -164,7 +163,6 @@ class QrClassifiedFailureRuntimeTest {
                     controller = failingController(),
                     permissionRequester = {},
                     asyncLoad = waitForObserverContainer().asyncLoad,
-                    previewHeightPx = 1,
                     qrBackend = QrBackend.Camera2,
                     qrThreadLabel = "phone-test",
                 )
