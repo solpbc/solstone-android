@@ -652,6 +652,26 @@ android.folders.remove.body = या फोल्डरमधून आता �
 
 android.folders.remove.title = solstone ॲपमधून { $folder } काढून टाकायचे का?
 
+android.folders.software.confirm.action = ती आणा
+
+android.folders.software.confirm.body = त्यांमधील जे काही तुम्ही निवडलेले प्रकार आणि श्रेणी यांच्याशी जुळेल ते तुमच्या जर्नलमध्ये जाईल. त्या हजारो फाइल असू शकतात आणि तुम्ही नंतर हे बंद केले, तरी त्या तिथेच राहतात.
+
+android.folders.software.confirm.title = सॉफ्टवेअर पॅकेज आणायची का?
+
+android.folders.software.heading = सॉफ्टवेअर पॅकेज
+
+android.folders.software.left.out = वगळलेली सॉफ्टवेअर पॅकेज
+
+android.folders.software.off.note = टूलकिट, कोड लायब्ररी आणि बिल्ड आउटपुट हे सहसा तुमचे स्वतःचे काम नसते, त्यामुळे तुम्ही हे चालू करेपर्यंत ते बाहेर राहतात.
+
+android.folders.software.on.note = टूलकिट, कोड लायब्ररी आणि बिल्ड आउटपुटही येतात, पण फक्त तुम्ही निवडलेले प्रकार आणि श्रेणी यांच्याशी जुळणारेच.
+
+android.folders.software.show.all = सर्व { $count } दाखवा
+
+android.folders.software.stays.note = तुमच्या जर्नलमध्ये आधीच असलेले सर्व तसेच राहते.
+
+android.folders.software.toggle = सॉफ्टवेअर पॅकेज आणा
+
 android.folders.source.label = फोल्डर
 
 android.folders.tile.attention.many = { $count } फोल्डरकडे लक्ष देण्याची गरज आहे
