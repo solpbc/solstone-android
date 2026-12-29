@@ -11,6 +11,8 @@ import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.platform.identity.file.KeyedSetup
 import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.SyncStores
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 internal data class KeyedViewer(
     val pairing: PairingGeneration,
@@ -39,6 +41,9 @@ internal interface KeyedJournalBrowserHost {
     fun vacant(): Boolean
 
     fun currentAdmittedViewer(): KeyedViewer?
+
+    /** Includes the current viewer, then changes to either the connection or the session. */
+    val viewerChanges: Flow<KeyedViewer?>
 
     fun pairingStillCurrent(expected: PairingGeneration, startEpoch: Long): Boolean
 
@@ -82,6 +87,9 @@ internal class LiveKeyedJournalBrowserHost(
 
     override fun currentAdmittedViewer(): KeyedViewer? =
         journal.currentBrowserViewer()?.let { KeyedViewer(it.first, it.second) }
+
+    override val viewerChanges: Flow<KeyedViewer?>
+        get() = combine(journal.observed, journal.sessionEpoch) { _, _ -> currentAdmittedViewer() }
 
     override fun pairingStillCurrent(expected: PairingGeneration, startEpoch: Long): Boolean =
         journal.pairingStillCurrent(expected, startEpoch)

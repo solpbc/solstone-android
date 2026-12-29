@@ -39,6 +39,7 @@ import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.platform.identity.file.KeyedSetup
 import app.solstone.platform.work.syncStores
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import java.io.IOException
 import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
@@ -786,7 +787,12 @@ class KeyedJournalDropRuntimeTest {
                 breaks.set(false)
 
                 ask()
+                host.dropCurrent()
                 save()
+                assertTrue("save didn't wait for reconnect", host.saveWaiting.await(8, TimeUnit.SECONDS))
+                host.connect("rejoined") { route, sink ->
+                    (route == "/attachment").also { if (it) serve(sink) }
+                }
                 val whole = sha256().apply { update(bytes) }.hex()
                 waitUntil("the whole file", 15_000) { runShellText("sha256sum $path").substringBefore(' ') == whole }
             }
@@ -938,6 +944,12 @@ class KeyedJournalDropRuntimeTest {
         override fun vacant(): Boolean = storedPairing == null
 
         override fun currentAdmittedViewer(): KeyedViewer? = snapshotFlow.value.liveViewer
+
+        val saveWaiting = CountDownLatch(1)
+        override val viewerChanges get() = snapshotFlow.map {
+            if (it.liveViewer == null) saveWaiting.countDown()
+            it.liveViewer
+        }
 
         override fun pairingStillCurrent(expected: PairingGeneration, startEpoch: Long): Boolean {
             if (sessionEpoch != startEpoch || removed) return false

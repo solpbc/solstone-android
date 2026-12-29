@@ -16,6 +16,9 @@ import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.platform.identity.file.FilePairingGraph
 import app.solstone.platform.identity.file.KeyedSetup
 import app.solstone.platform.work.JournalBrowserUpstreamAdapter
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -44,6 +47,8 @@ class PageDownloadTest {
     /** The page's journal: what it answers, and what happens to its pairing on the way. */
     private inner class Journal(keyed: Boolean) {
         var opens = 0
+        var requests = 0
+        var viewers: (KeyedViewer) -> Flow<KeyedViewer?> = { error("unexpected wait") }
         var closes = 0
         var status = 200
         var insideOpen: () -> Unit = {}
@@ -68,7 +73,9 @@ class PageDownloadTest {
                     insideOpen()
                     connection()
                 }
-                page = keyedPageJournal(host, KeyedViewer(host.pairing, host.epoch))
+                val viewer = KeyedViewer(host.pairing, host.epoch)
+                host.changes = { viewers(viewer) }
+                page = keyedPageJournal(host, viewer)
                 replace = { host.epoch += 1L }
                 revoke = replace
             } else {
@@ -111,6 +118,7 @@ class PageDownloadTest {
                     bodySource: BrowserRequestBodySource?,
                     responseSink: BrowserResponseSink,
                 ) {
+                    requests++
                     askedFor = path
                     atHeaders()
                     responseSink.onStatusAndHeaders(status, "", emptyList())
@@ -135,6 +143,8 @@ class PageDownloadTest {
     private class AdmittingHost(private val connect: () -> JournalBrowserUpstream) : KeyedJournalBrowserHost {
         val pairing = pairingOf("first")
         var epoch = 1L
+        lateinit var changes: () -> Flow<KeyedViewer?>
+        override val viewerChanges get() = changes()
 
         @Composable
         override fun collectSnapshot(): KeyedBrowserSnapshot = error("not shown")
@@ -153,6 +163,75 @@ class PageDownloadTest {
         pairingOnDisk(File(dir, "pairing-${made++}").apply { mkdirs() }).also { it.pair(instance) }
 
     private fun picked(content: String = ""): File = File(dir, "picked-${made++}").apply { writeText(content) }
+
+    @Test
+    fun filesCanReturnBeforeOrAfterTheSameJournalReconnects() {
+        for (alreadyBack in listOf(true, false)) {
+            val journal = Journal(keyed = true)
+            var attempts = 0
+            journal.insideOpen = { if (++attempts == 1) throw IOException("offline") }
+            journal.viewers = { viewer ->
+                flow {
+                    if (!alreadyBack) {
+                        emit(null) // offline
+                        emit(null) // admission in progress
+                    }
+                    emit(viewer)
+                }
+            }
+            val doc = FileExportDestination(picked())
+            assertTrue(savePageDownload(journal.page, "/file", doc))
+            assertEquals("abcdefgh", doc.file.readText())
+            assertEquals(2, attempts)
+            assertEquals(1, journal.requests)
+            assertEquals(1, journal.closes)
+        }
+    }
+
+    @Test
+    fun onlyTheOriginalViewerCanReopenAndOnlyBeforeTheRequest() {
+        for (case in listOf("identity", "epoch", "another", "timeout", "offline twice", "during reopen", "stream")) {
+            val journal = Journal(keyed = true)
+            var attempts = 0
+            var waits = 0
+            journal.insideOpen = {
+                attempts++
+                if (case == "identity") throw JournalBrowserIdentityException()
+                if (attempts == 1 || case == "offline twice") throw IOException("offline")
+                if (case == "during reopen") journal.replace()
+            }
+            var reachedInvalidation = false
+            journal.viewers = { viewer ->
+                waits++
+                flow {
+                    emit(null)
+                    when (case) {
+                        "epoch" -> {
+                            journal.replace()
+                            reachedInvalidation = true
+                            emit(null)
+                            reachedInvalidation = false
+                        }
+                        "another" -> emit(viewer.copy(pairing = pairingOf("another")))
+                        "timeout" -> awaitCancellation()
+                        else -> emit(viewer)
+                    }
+                }
+            }
+            if (case == "stream") journal.afterFirstChunk = { throw IOException("lost") }
+            val doc = FileExportDestination(picked("mine"))
+            assertFalse(savePageDownload(journal.page, "/file", doc), case)
+            assertEquals(if (case == "identity") 0 else 1, waits, case)
+            if (case == "epoch") assertTrue(reachedInvalidation)
+            assertEquals(if (case in listOf("offline twice", "during reopen", "stream")) 2 else 1, attempts, case)
+            assertEquals(if (case == "stream") 1 else 0, journal.requests, case)
+            assertEquals(journal.opens, journal.closes, case)
+            if (case != "stream") {
+                assertEquals("mine", doc.file.readText(), case)
+                assertEquals(0, doc.writerOpens, case)
+            }
+        }
+    }
 
     @Test
     fun aCompleteFileReplacesWhatWasPicked() {

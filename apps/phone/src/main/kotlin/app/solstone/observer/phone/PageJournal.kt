@@ -7,9 +7,13 @@ import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.IdentityState
 import app.solstone.core.pl.browser.BrowserResponseSink
+import app.solstone.core.pl.browser.JournalBrowserIdentityException
 import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.core.pl.browser.JournalBrowserUpstreamFactory
 import app.solstone.core.pl.parseJson
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.io.OutputStream
 
@@ -18,14 +22,36 @@ internal class PageJournal(
     val pairing: PairingGeneration,
     val stillCurrent: () -> Boolean,
     val open: () -> JournalBrowserUpstream,
-)
+    private val awaitReconnect: (() -> Boolean)? = null,
+) {
+    // Files can return before the foreground reconnect finishes. Wait only on the save worker,
+    // before sending a request. A failed request is never repeated.
+    fun openDownload(): JournalBrowserUpstream = try {
+        open()
+    } catch (failure: IOException) {
+        if (failure is JournalBrowserIdentityException || awaitReconnect == null ||
+            !stillCurrent() || !awaitReconnect.invoke() || !stillCurrent()
+        ) throw failure
+        open()
+    }
+}
 
 /** A page [host] admitted [viewer] to, for as long as that admission stands. */
-internal fun keyedPageJournal(host: KeyedJournalBrowserHost, viewer: KeyedViewer) = PageJournal(
-    pairing = viewer.pairing,
-    stillCurrent = { !AgeSignalGate.closed() && host.pairingStillCurrent(viewer.pairing, viewer.sessionEpoch) },
-    open = { host.browserUpstream(viewer.pairing, viewer.sessionEpoch) },
-)
+internal fun keyedPageJournal(host: KeyedJournalBrowserHost, viewer: KeyedViewer): PageJournal {
+    fun current() = !AgeSignalGate.closed() && host.pairingStillCurrent(viewer.pairing, viewer.sessionEpoch)
+    return PageJournal(
+        pairing = viewer.pairing,
+        stillCurrent = ::current,
+        open = { host.browserUpstream(viewer.pairing, viewer.sessionEpoch) },
+        awaitReconnect = {
+            runBlocking {
+                withTimeoutOrNull(10_000L) {
+                    host.viewerChanges.firstOrNull { it != null || !current() }
+                } == viewer
+            }
+        },
+    )
+}
 
 /** A page opened on [pairing], for as long as [current] holds it and the journal hasn't revoked it. */
 internal fun committedPageJournal(
@@ -94,7 +120,7 @@ internal fun savePageDownload(journal: PageJournal, path: String, destination: E
     }
     try {
         requireCurrent()
-        val upstream = journal.open()
+        val upstream = journal.openDownload()
         try {
             // Opening takes whichever pairing is stored by then. Another journal is not even told the path.
             requireCurrent()
