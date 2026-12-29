@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.85] - 2026-12-29
+
 ### Changed
 
 - if the app can't read your saved switches on this device, all sources now stay off instead of running. home, status and the widget show that your switches couldn't be read, while the audio Quick Settings tile and notification show "needs attention". you can view the error details, start with switches off, or try reading them again if the file isn't damaged.
@@ -14,8 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- in Hindi and Burmese, when something answered instead of your journal and didn't show a mark, the label under "what answered" could read awkwardly. it now reads naturally.
-- if you'd stopped intake and turning audio on from the home-screen widget or Quick Settings tile couldn't save your choice, intake could start running again. now intake stays stopped.
+- if an audio recording couldn't be finished as it was being saved, the app could delete it. now it keeps the recording and tries again the next time the app starts.
+- if you'd stopped intake, and turning audio on from the home-screen widget or Quick Settings tile couldn't save your choice, intake could start running again. now intake stays stopped.
 - if turning audio off couldn't save your choice, the notification didn't always show "needs attention". now it matches home and the widget.
 - when you copied an old file into a folder you'd already turned on, it could show up years back in your journal.
 - if you'd stopped intake and then tapped "start intake" on the notification, the app could add to your journal while home and the widget still said it was paused. now they match.
@@ -28,8 +30,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - one recording from your watch or one set of changes from Obsidian that your journal wouldn't take, or one damaged glow, could hold back the later ones of the same kind. now the later ones go to your journal.
 - a big import could hold up everything else until it finished, and sometimes an import waited without ever starting. now both go ahead.
 - if you still had to confirm your journal's mark, or pairing stopped partway, the app could say your journal was offline. now status says what's left to do, with a button to do it.
-- if your phone ran out of space just as an audio recording was being saved, the app could delete it. now it keeps the recording and tries again the next time the app starts.
 - on android 11 and older, a calendar with a lot of events could stop coming into your journal. now it keeps coming in.
+- in Hindi and Burmese, when something answered instead of your journal and didn't show a mark, the label under "what answered" could read awkwardly. it now reads naturally.
 - with large text, the question marks that show when your journal's mark isn't available could be cut off. now they fit.
 - when a button's label took two lines, the second line started at the left. now both are centered.
 
