@@ -2805,7 +2805,7 @@ android.switches.unreadable.no.detail = keine Fehlerdetails verfügbar.
 
 android.switches.unreadable.reset = mit ausgeschalteten Schaltern starten
 
-android.switches.unreadable.reset.body = das ersetzt die unlesbare Schalterdatei, und Quellen auf diesem Gerät starten aus. was in deinem Journal ist, bleibt dort, und Dateien auf diesem Gerät werden nicht gelöscht. ungesendete Ordneränderungen werden verworfen, und du kannst Quellen danach wieder einschalten.
+android.switches.unreadable.reset.body = das ersetzt die unlesbare Schalterdatei, und Quellen auf diesem Gerät starten ausgeschaltet. was in deinem Journal ist, bleibt dort, und Dateien auf diesem Gerät werden nicht gelöscht. ungesendete Ordneränderungen werden verworfen, und du kannst Quellen danach wieder einschalten.
 
 android.switches.unreadable.reset.failed = Start mit ausgeschalteten Schaltern ist gerade nicht möglich.
 
