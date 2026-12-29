@@ -3161,3 +3161,47 @@ android.status.how.tablet.connects = タブレットの接続方法
 android.addmore.section.this.tablet = このタブレット上
 
 android.addmore.import.from.tablet.sub = このタブレットから選択
+
+android.folders.software.confirm.action = 取り込む
+
+android.folders.software.confirm.body = ソフトウェアパッケージの中にあるもののうち、選んだ種類と期間に合うものがジャーナルに入ります。数千個のファイルになることもあり、あとでこれをオフにしても、ジャーナルに残ります。
+
+android.folders.software.confirm.title = ソフトウェアパッケージを取り込みますか？
+
+android.folders.software.heading = ソフトウェアパッケージ
+
+android.folders.software.left.out = 除外中のソフトウェアパッケージ
+
+android.folders.software.off.note = ツールキット、コードライブラリ、ビルドの生成物は、通常は自分で作ったものではないため、これをオンにしない限り除外されます。
+
+android.folders.software.on.note = ツールキット、コードライブラリ、ビルドの生成物も入りますが、選んだ種類と期間に合うものだけです。
+
+android.folders.software.show.all = { $count }個をすべて表示
+
+android.folders.software.stays.note = すでにジャーナルにあるものは残ります。
+
+android.folders.software.toggle = ソフトウェアパッケージを取り込む
+
+android.source.switches.unreadable = 保存済みのスイッチの設定を読み取れませんでした
+
+android.status.switches.unreadable.pill = スイッチの設定を読み取れません
+
+android.switches.unreadable.damaged.body = 保存済みのスイッチの設定ファイルが破損しているため、このデバイスのソースはオフになっています。ファイルを置き換えるには「スイッチをオフにして始める」を選び、そのあと必要なものをオンに戻してください。
+
+android.switches.unreadable.io.body = 保存済みのスイッチの設定を読み取れなかったため、このデバイスのソースはオフになっています。「再試行」を選ぶか、「スイッチをオフにして始める」を選んで必要なものをオンに戻してください。
+
+android.switches.unreadable.lead = 保存済みのスイッチの設定を読み取れませんでした
+
+android.switches.unreadable.no.detail = エラーの詳細はありません。
+
+android.switches.unreadable.reset = スイッチをオフにして始める
+
+android.switches.unreadable.reset.body = 読み取れないスイッチの設定ファイルを置き換え、このデバイスのソースをオフの状態で始めます。ジャーナルにあるものはそのまま残り、このデバイスのファイルは削除されません。未送信のフォルダの変更は消去されます。ソースはあとでオンに戻せます。
+
+android.switches.unreadable.reset.failed = 現在、スイッチをオフにして始められません。
+
+android.switches.unreadable.reset.title = スイッチをオフにして始めますか？
+
+android.switches.unreadable.trying = 試しています…
+
+android.technical.switches.label = 保存済みのスイッチの設定
