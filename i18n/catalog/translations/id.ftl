@@ -3241,3 +3241,47 @@ android.screenshots.settings.unread = saat ini tidak dapat membaca pengaturan ta
 android.source.choice.unsaved.retrying = pilihan Anda belum disimpan. aplikasi solstone terus mencoba.
 
 android.glow.remove.failed = tidak dapat memastikan bahwa semua yang Anda pilih telah dihapus.
+
+android.folders.software.confirm.action = masukkan paket tersebut
+
+android.folders.software.confirm.body = apa pun di dalamnya yang cocok dengan jenis dan rentang pilihan Anda akan masuk ke jurnal Anda. jumlahnya dapat mencapai ribuan file, dan file tersebut tetap ada di sana jika Anda menonaktifkan opsi ini nanti.
+
+android.folders.software.confirm.title = masukkan paket perangkat lunak?
+
+android.folders.software.heading = paket perangkat lunak
+
+android.folders.software.left.out = paket perangkat lunak yang tidak disertakan
+
+android.folders.software.off.note = toolkit, pustaka kode, dan hasil build biasanya bukan hasil kerja Anda sendiri, jadi semuanya tidak disertakan kecuali Anda mengaktifkan opsi ini.
+
+android.folders.software.on.note = toolkit, pustaka kode, dan hasil build juga masuk, tetapi hanya yang cocok dengan jenis dan rentang pilihan Anda.
+
+android.folders.software.show.all = tampilkan semua ({ $count })
+
+android.folders.software.stays.note = yang sudah ada di jurnal Anda tetap ada.
+
+android.folders.software.toggle = masukkan paket perangkat lunak
+
+android.source.switches.unreadable = tidak dapat membaca sakelar tersimpan
+
+android.status.switches.unreadable.pill = tidak dapat membaca sakelar
+
+android.switches.unreadable.damaged.body = sumber di perangkat ini nonaktif karena file sakelar tersimpan Anda rusak. pilih mulai dengan sakelar nonaktif untuk menggantinya, lalu aktifkan kembali sumber yang Anda inginkan.
+
+android.switches.unreadable.io.body = sumber di perangkat ini nonaktif karena sakelar tersimpan Anda tidak dapat dibaca. pilih coba lagi, atau pilih mulai dengan sakelar nonaktif lalu aktifkan kembali sumber yang Anda inginkan.
+
+android.switches.unreadable.lead = tidak dapat membaca sakelar tersimpan Anda
+
+android.switches.unreadable.no.detail = tidak ada detail kesalahan yang tersedia.
+
+android.switches.unreadable.reset = mulai dengan sakelar nonaktif
+
+android.switches.unreadable.reset.body = tindakan ini mengganti file sakelar yang tidak dapat dibaca dan memulai sumber di perangkat ini dalam keadaan nonaktif. yang sudah ada di jurnal Anda tetap ada di sana, dan file di perangkat ini tidak dihapus. perubahan folder yang belum terkirim akan dibersihkan, dan Anda dapat mengaktifkan kembali sumber setelahnya.
+
+android.switches.unreadable.reset.failed = saat ini tidak dapat memulai dengan sakelar nonaktif.
+
+android.switches.unreadable.reset.title = mulai dengan sakelar nonaktif?
+
+android.switches.unreadable.trying = mencoba…
+
+android.technical.switches.label = sakelar tersimpan

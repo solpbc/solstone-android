@@ -2726,3 +2726,47 @@ android.screenshots.settings.unread = 目前无法读取已保存的截图设置
 android.source.choice.unsaved.retrying = 你的选择尚未保存。solstone 应用会继续尝试。
 
 android.glow.remove.failed = 无法确认你选择的内容已全部删除。
+
+android.folders.software.confirm.action = 导入它们
+
+android.folders.software.confirm.body = 其中符合你选择的种类和范围的内容都会进入你的 journal。这可能包含数千个文件。如果之后关闭此项，这些文件仍会留在你的 journal 里。
+
+android.folders.software.confirm.title = 导入软件包？
+
+android.folders.software.heading = 软件包
+
+android.folders.software.left.out = 已排除的软件包
+
+android.folders.software.off.note = 工具包、代码库和构建输出通常不是你自己的作品，除非打开此项，否则不会导入。
+
+android.folders.software.on.note = 工具包、代码库和构建输出也会导入，但只限于符合你选择的种类和范围的内容。
+
+android.folders.software.show.all = 显示全部 { $count } 个
+
+android.folders.software.stays.note = 已经在你的 journal 里的内容会留着。
+
+android.folders.software.toggle = 导入软件包
+
+android.source.switches.unreadable = 无法读取已保存的开关
+
+android.status.switches.unreadable.pill = 无法读取开关
+
+android.switches.unreadable.damaged.body = 已保存的开关文件已损坏，因此这台设备上的来源已关闭。选择“关闭所有开关后开始”替换该文件，然后重新打开你需要的来源。
+
+android.switches.unreadable.io.body = 由于无法读取已保存的开关，这台设备上的来源已关闭。选择“重试”，或选择“关闭所有开关后开始”，然后重新打开你需要的来源。
+
+android.switches.unreadable.lead = 无法读取已保存的开关
+
+android.switches.unreadable.no.detail = 没有可用的错误详细信息。
+
+android.switches.unreadable.reset = 关闭所有开关后开始
+
+android.switches.unreadable.reset.body = 这会替换无法读取的开关文件，并将这台设备上的来源设为关闭状态。已经在你的 journal 里的内容会留着，这台设备上的文件也不会被删除。尚未发送的文件夹更改会被清除，之后你可以重新打开所需的来源。
+
+android.switches.unreadable.reset.failed = 目前无法关闭所有开关后开始。
+
+android.switches.unreadable.reset.title = 关闭所有开关后开始？
+
+android.switches.unreadable.trying = 正在重试…
+
+android.technical.switches.label = 已保存的开关

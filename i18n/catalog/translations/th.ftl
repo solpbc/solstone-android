@@ -2674,3 +2674,47 @@ android.screenshots.settings.unread = อ่านการตั้งค่า
 android.source.choice.unsaved.retrying = ยังไม่ได้บันทึกตัวเลือกของคุณ แอป solstone กำลังลองอีกครั้งเรื่อย ๆ
 
 android.glow.remove.failed = ยืนยันไม่ได้ว่าลบทุกรายการที่คุณเลือกครบแล้ว
+
+android.folders.software.confirm.action = นำเข้าแพ็กเกจเหล่านี้
+
+android.folders.software.confirm.body = ไฟล์ใดก็ตามข้างในที่ตรงกับประเภทไฟล์และช่วงเวลาที่คุณเลือกจะเข้า journal ของคุณ ซึ่งอาจมีหลายพันไฟล์ และไฟล์เหล่านั้นจะยังอยู่หากคุณปิดตัวเลือกนี้ภายหลัง
+
+android.folders.software.confirm.title = นำเข้าแพ็กเกจซอฟต์แวร์ไหม?
+
+android.folders.software.heading = แพ็กเกจซอฟต์แวร์
+
+android.folders.software.left.out = แพ็กเกจซอฟต์แวร์ที่เว้นไว้
+
+android.folders.software.off.note = ชุดเครื่องมือ ไลบรารีโค้ด และผลลัพธ์จากการบิลด์มักไม่ใช่งานของคุณเอง จึงจะเว้นไว้หากคุณไม่เปิดตัวเลือกนี้
+
+android.folders.software.on.note = ชุดเครื่องมือ ไลบรารีโค้ด และผลลัพธ์จากการบิลด์จะเข้ามาด้วย แต่เฉพาะที่ตรงกับประเภทไฟล์และช่วงเวลาที่คุณเลือก
+
+android.folders.software.show.all = แสดงทั้งหมด { $count } รายการ
+
+android.folders.software.stays.note = สิ่งที่อยู่ใน journal ของคุณแล้วจะยังอยู่
+
+android.folders.software.toggle = นำเข้าแพ็กเกจซอฟต์แวร์
+
+android.source.switches.unreadable = อ่านสวิตช์ที่บันทึกไว้ไม่ได้
+
+android.status.switches.unreadable.pill = อ่านสวิตช์ไม่ได้
+
+android.switches.unreadable.damaged.body = แหล่งข้อมูลบนอุปกรณ์นี้ปิดอยู่เพราะไฟล์สวิตช์ที่บันทึกไว้เสียหาย เลือก "เริ่มโดยปิดสวิตช์" เพื่อแทนที่ไฟล์นั้น แล้วเปิดสิ่งที่ต้องการอีกครั้ง
+
+android.switches.unreadable.io.body = แหล่งข้อมูลบนอุปกรณ์นี้ปิดอยู่เพราะอ่านสวิตช์ที่บันทึกไว้ไม่ได้ เลือก "ลองอีกครั้ง" หรือ "เริ่มโดยปิดสวิตช์" แล้วเปิดสิ่งที่ต้องการอีกครั้ง
+
+android.switches.unreadable.lead = อ่านสวิตช์ที่บันทึกไว้ของคุณไม่ได้
+
+android.switches.unreadable.no.detail = ไม่มีรายละเอียดข้อผิดพลาด
+
+android.switches.unreadable.reset = เริ่มโดยปิดสวิตช์
+
+android.switches.unreadable.reset.body = การดำเนินการนี้จะแทนที่ไฟล์สวิตช์ที่อ่านไม่ได้และเริ่มโดยปิดแหล่งข้อมูลบนอุปกรณ์นี้ สิ่งที่อยู่ใน journal ของคุณจะยังอยู่ และไฟล์บนอุปกรณ์นี้จะไม่ถูกลบ การเปลี่ยนแปลงโฟลเดอร์ที่ยังไม่ส่งจะถูกล้างออก และคุณเปิดแหล่งข้อมูลอีกครั้งภายหลังได้
+
+android.switches.unreadable.reset.failed = เริ่มโดยปิดสวิตช์ไม่ได้ในตอนนี้
+
+android.switches.unreadable.reset.title = เริ่มโดยปิดสวิตช์ไหม?
+
+android.switches.unreadable.trying = กำลังลอง…
+
+android.technical.switches.label = สวิตช์ที่บันทึกไว้

@@ -2839,3 +2839,47 @@ android.screenshots.settings.unread = impossible de lire tes paramètres de capt
 android.source.choice.unsaved.retrying = ton choix n’est pas encore enregistré. l’app solstone continue d’essayer.
 
 android.glow.remove.failed = impossible de confirmer que tout ce que tu as choisi a été supprimé.
+
+android.folders.software.confirm.action = les importer
+
+android.folders.software.confirm.body = tout ce qu’ils contiennent et qui correspond aux types et à la période que tu as choisis ira dans ton journal. cela peut représenter des milliers de fichiers, et ils y restent si tu désactives cette option plus tard.
+
+android.folders.software.confirm.title = importer les paquets logiciels ?
+
+android.folders.software.heading = paquets logiciels
+
+android.folders.software.left.out = paquets logiciels exclus
+
+android.folders.software.off.note = les kits de développement, les bibliothèques de code et les fichiers générés par la compilation ne sont généralement pas ton propre travail ; ils restent donc exclus sauf si tu actives cette option.
+
+android.folders.software.on.note = les kits de développement, les bibliothèques de code et les fichiers générés par la compilation sont aussi importés, mais uniquement ce qui correspond aux types et à la période que tu as choisis.
+
+android.folders.software.show.all = tout afficher ({ $count })
+
+android.folders.software.stays.note = ce qui est déjà dans ton journal y reste.
+
+android.folders.software.toggle = importer les paquets logiciels
+
+android.source.switches.unreadable = impossible de lire les interrupteurs enregistrés
+
+android.status.switches.unreadable.pill = interrupteurs illisibles
+
+android.switches.unreadable.damaged.body = les sources sur cet appareil sont désactivées, car le fichier de tes interrupteurs enregistrés est endommagé. choisis "démarrer avec les interrupteurs désactivés" pour le remplacer, puis réactive ce que tu veux.
+
+android.switches.unreadable.io.body = les sources sur cet appareil sont désactivées, car tes interrupteurs enregistrés n’ont pas pu être lus. choisis "réessayer", ou "démarrer avec les interrupteurs désactivés" et réactive ce que tu veux.
+
+android.switches.unreadable.lead = impossible de lire tes interrupteurs enregistrés
+
+android.switches.unreadable.no.detail = aucun détail d’erreur disponible.
+
+android.switches.unreadable.reset = démarrer avec les interrupteurs désactivés
+
+android.switches.unreadable.reset.body = cette action remplace le fichier d’interrupteurs illisible et démarre avec les sources sur cet appareil désactivées. ce qui est dans ton journal y reste, et les fichiers sur cet appareil ne sont pas supprimés. les modifications de dossiers non envoyées sont effacées, et tu peux réactiver les sources ensuite.
+
+android.switches.unreadable.reset.failed = impossible de démarrer avec les interrupteurs désactivés pour l’instant.
+
+android.switches.unreadable.reset.title = démarrer avec les interrupteurs désactivés ?
+
+android.switches.unreadable.trying = tentative en cours…
+
+android.technical.switches.label = interrupteurs enregistrés

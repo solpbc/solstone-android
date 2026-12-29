@@ -2839,3 +2839,47 @@ android.screenshots.settings.unread = non è stato possibile leggere le impostaz
 android.source.choice.unsaved.retrying = la tua scelta non è ancora salvata. l'app di solstone continua a provare.
 
 android.glow.remove.failed = non è stato possibile confermare che tutto ciò che hai scelto sia stato eliminato.
+
+android.folders.software.confirm.action = importali
+
+android.folders.software.confirm.body = tutto ciò che contengono e che corrisponde ai tipi e all'intervallo che hai scelto andrà nel tuo diario. possono essere migliaia di file e resteranno lì se in seguito disattivi questa opzione.
+
+android.folders.software.confirm.title = importare i pacchetti software?
+
+android.folders.software.heading = pacchetti software
+
+android.folders.software.left.out = pacchetti software esclusi
+
+android.folders.software.off.note = toolkit, librerie di codice e output di compilazione di solito non sono un tuo lavoro, quindi restano esclusi a meno che tu non attivi questa opzione.
+
+android.folders.software.on.note = arrivano anche toolkit, librerie di codice e output di compilazione, ma solo ciò che corrisponde ai tipi e all'intervallo che hai scelto.
+
+android.folders.software.show.all = mostra tutti ({ $count })
+
+android.folders.software.stays.note = quello che è già nel tuo diario resta.
+
+android.folders.software.toggle = importa pacchetti software
+
+android.source.switches.unreadable = non è stato possibile leggere gli interruttori salvati
+
+android.status.switches.unreadable.pill = interruttori non leggibili
+
+android.switches.unreadable.damaged.body = le fonti su questo dispositivo sono disattivate perché il file dei tuoi interruttori salvati è danneggiato. scegli "inizia con gli interruttori disattivati" per sostituirlo, poi riattiva ciò che vuoi.
+
+android.switches.unreadable.io.body = le fonti su questo dispositivo sono disattivate perché non è stato possibile leggere i tuoi interruttori salvati. scegli "riprova" oppure "inizia con gli interruttori disattivati" e riattiva ciò che vuoi.
+
+android.switches.unreadable.lead = non è stato possibile leggere i tuoi interruttori salvati
+
+android.switches.unreadable.no.detail = nessun dettaglio di errore disponibile.
+
+android.switches.unreadable.reset = inizia con gli interruttori disattivati
+
+android.switches.unreadable.reset.body = sostituisce il file illeggibile degli interruttori e avvia le fonti disattivate sul dispositivo. ciò che è nel tuo diario resta lì e i file sul dispositivo non vengono eliminati. le modifiche non inviate delle cartelle vengono cancellate; puoi riattivare le fonti in seguito.
+
+android.switches.unreadable.reset.failed = non è stato possibile iniziare con gli interruttori disattivati ora.
+
+android.switches.unreadable.reset.title = iniziare con gli interruttori disattivati?
+
+android.switches.unreadable.trying = tentativo in corso…
+
+android.technical.switches.label = interruttori salvati

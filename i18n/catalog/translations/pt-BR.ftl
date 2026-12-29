@@ -3316,3 +3316,47 @@ android.screenshots.settings.unread = não foi possível ler suas configuraçõe
 android.source.choice.unsaved.retrying = sua escolha ainda não foi salva. o app solstone continua tentando.
 
 android.glow.remove.failed = não foi possível confirmar que tudo o que você escolheu foi excluído.
+
+android.folders.software.confirm.action = importá-los
+
+android.folders.software.confirm.body = tudo o que estiver dentro deles e corresponder aos tipos e ao intervalo que você escolheu vai para o seu diário. podem ser milhares de arquivos, e eles permanecem lá se você desativar isto depois.
+
+android.folders.software.confirm.title = importar pacotes de software?
+
+android.folders.software.heading = pacotes de software
+
+android.folders.software.left.out = pacotes de software deixados de fora
+
+android.folders.software.off.note = kits de ferramentas, bibliotecas de código e saída de compilação geralmente não são trabalho seu, então ficam de fora, a menos que você ative isto.
+
+android.folders.software.on.note = kits de ferramentas, bibliotecas de código e saída de compilação também entram, mas só o que corresponde aos tipos e ao intervalo que você escolheu.
+
+android.folders.software.show.all = mostrar todos os { $count }
+
+android.folders.software.stays.note = o que já está no seu diário permanece.
+
+android.folders.software.toggle = importar pacotes de software
+
+android.source.switches.unreadable = não foi possível ler os interruptores salvos
+
+android.status.switches.unreadable.pill = não dá para ler interruptores
+
+android.switches.unreadable.damaged.body = as fontes neste dispositivo estão desativadas porque o arquivo com seus interruptores salvos está danificado. escolha começar com interruptores desativados para substituí-lo e depois reative o que quiser.
+
+android.switches.unreadable.io.body = as fontes neste dispositivo estão desativadas porque não foi possível ler seus interruptores salvos. escolha tentar novamente ou começar com interruptores desativados e reative o que quiser.
+
+android.switches.unreadable.lead = não foi possível ler seus interruptores salvos
+
+android.switches.unreadable.no.detail = nenhum detalhe de erro disponível.
+
+android.switches.unreadable.reset = começar com interruptores desativados
+
+android.switches.unreadable.reset.body = isto substitui o arquivo ilegível de interruptores e começa com as fontes neste dispositivo desativadas. o que está no seu diário permanece lá, e os arquivos neste dispositivo não são excluídos. as alterações de pastas não enviadas são removidas, e você pode reativar as fontes depois.
+
+android.switches.unreadable.reset.failed = não foi possível começar com os interruptores desativados agora.
+
+android.switches.unreadable.reset.title = começar com interruptores desativados?
+
+android.switches.unreadable.trying = tentando…
+
+android.technical.switches.label = interruptores salvos

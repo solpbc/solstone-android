@@ -2730,3 +2730,47 @@ android.screenshots.settings.unread = သိမ်းထားသည့် မ�
 android.source.choice.unsaved.retrying = သင်၏ ရွေးချယ်မှုကို မသိမ်းရသေးပါ။ solstone အက်ပ်က ဆက်လက် ကြိုးစားနေသည်။
 
 android.glow.remove.failed = သင်ရွေးထားသမျှ အားလုံး ဖျက်ပြီးကြောင်း အတည်ပြုမရပါ။
+
+android.folders.software.confirm.action = ၎င်းတို့ကို ထည့်သွင်း
+
+android.folders.software.confirm.body = ရွေးထားသည့် အမျိုးအစားများနှင့် အပိုင်းအခြားတို့နှင့် ကိုက်ညီသော ၎င်းတို့အတွင်းရှိ မည်သည့်အရာမဆို သင့်ဂျာနယ်ထဲ ရောက်သွားမည်။ ဖိုင်ပေါင်း ထောင်နှင့်ချီ ဖြစ်နိုင်ပြီး နောက်မှ ဤအရာကို ပိတ်လျှင်လည်း ထိုနေရာတွင် ဆက်ရှိနေမည်။
+
+android.folders.software.confirm.title = ဆော့ဖ်ဝဲ ပက်ကေ့ချ်များ ထည့်သွင်းမည်လား။
+
+android.folders.software.heading = ဆော့ဖ်ဝဲ ပက်ကေ့ချ်များ
+
+android.folders.software.left.out = ချန်ထားသည့် ဆော့ဖ်ဝဲ ပက်ကေ့ချ်များ
+
+android.folders.software.off.note = ကိရိယာအစုံများ၊ ကုဒ် စာကြည့်တိုက်များနှင့် ဘီလ်ဒ် အထွက်များသည် အများအားဖြင့် ကိုယ်ပိုင်လက်ရာ မဟုတ်သဖြင့် ဤအရာကို မဖွင့်မချင်း ချန်ထားမည်။
+
+android.folders.software.on.note = ကိရိယာအစုံများ၊ ကုဒ် စာကြည့်တိုက်များနှင့် ဘီလ်ဒ် အထွက်များလည်း ဝင်လာမည်ဖြစ်သော်လည်း ရွေးထားသည့် အမျိုးအစားများနှင့် အပိုင်းအခြားတို့နှင့် ကိုက်ညီသည့်အရာများသာ ပါဝင်မည်။
+
+android.folders.software.show.all = အားလုံး { $count } ခု ပြ
+
+android.folders.software.stays.note = သင့်ဂျာနယ်ထဲ ရောက်ပြီးသမျှ ထိုနေရာတွင် ဆက်ရှိမည်။
+
+android.folders.software.toggle = ဆော့ဖ်ဝဲ ပက်ကေ့ချ်များ ထည့်သွင်း
+
+android.source.switches.unreadable = သိမ်းထားသည့် ခလုတ်များ ဖတ်မရပါ
+
+android.status.switches.unreadable.pill = ခလုတ်များ ဖတ်မရပါ
+
+android.switches.unreadable.damaged.body = သိမ်းထားသည့် ခလုတ်ဖိုင် ပျက်စီးနေသဖြင့် ဤစက်ရှိ ရင်းမြစ်များ ပိတ်ထားသည်။ ယင်းကို အစားထိုးရန် "ခလုတ်များ ပိတ်၍ စတင်" ကို ရွေးပြီး လိုချင်သည်များကို ပြန်ဖွင့်ပါ။
+
+android.switches.unreadable.io.body = သိမ်းထားသည့် ခလုတ်များကို ဖတ်မရသဖြင့် ဤစက်ရှိ ရင်းမြစ်များ ပိတ်ထားသည်။ "ထပ်စမ်းပါ" သို့မဟုတ် "ခလုတ်များ ပိတ်၍ စတင်" ကို ရွေးပြီး လိုချင်သည်များကို ပြန်ဖွင့်ပါ။
+
+android.switches.unreadable.lead = သင့်သိမ်းထားသည့် ခလုတ်များ ဖတ်မရပါ
+
+android.switches.unreadable.no.detail = အမှားအသေးစိတ် မရှိပါ။
+
+android.switches.unreadable.reset = ခလုတ်များ ပိတ်၍ စတင်
+
+android.switches.unreadable.reset.body = ဤလုပ်ဆောင်ချက်က ဖတ်မရသည့် ခလုတ်ဖိုင်ကို အစားထိုးပြီး ဤစက်ရှိ ရင်းမြစ်များကို ပိတ်လျက် စတင်မည်။ သင့်ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိမည်ဖြစ်ပြီး ဤစက်ရှိ ဖိုင်များကို မဖျက်ပါ။ မပို့ရသေးသည့် ဖိုင်တွဲ အပြောင်းအလဲများကို ရှင်းလင်းမည်ဖြစ်ပြီး နောက်မှ ရင်းမြစ်များကို ပြန်ဖွင့်နိုင်သည်။
+
+android.switches.unreadable.reset.failed = ခလုတ်များ ပိတ်၍ ယခု စတင်မရပါ။
+
+android.switches.unreadable.reset.title = ခလုတ်များ ပိတ်၍ စတင်မည်လား။
+
+android.switches.unreadable.trying = စမ်းနေသည်…
+
+android.technical.switches.label = သိမ်းထားသည့် ခလုတ်များ

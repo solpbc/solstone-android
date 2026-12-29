@@ -2812,3 +2812,47 @@ android.screenshots.settings.unread = సేవ్ చేసిన మీ స్
 android.source.choice.unsaved.retrying = మీ ఎంపిక ఇంకా సేవ్ కాలేదు. solstone యాప్ ప్రయత్నిస్తూనే ఉంది.
 
 android.glow.remove.failed = మీరు ఎంచుకున్నవన్నీ తొలగించబడ్డాయని నిర్ధారించలేకపోయింది.
+
+android.folders.software.confirm.action = వాటిని తీసుకురండి
+
+android.folders.software.confirm.body = వాటిలో మీరు ఎంచుకున్న రకాలకు, పరిధికి సరిపోయేవి ఏవైనా మీ జర్నల్‌లోకి వెళ్తాయి. అవి వేల కొద్దీ ఫైళ్లు కావచ్చు; తర్వాత దీన్ని ఆఫ్ చేసినా అవి అక్కడే ఉంటాయి.
+
+android.folders.software.confirm.title = సాఫ్ట్‌వేర్ ప్యాకేజీలను తీసుకురావాలా?
+
+android.folders.software.heading = సాఫ్ట్‌వేర్ ప్యాకేజీలు
+
+android.folders.software.left.out = మినహాయించిన సాఫ్ట్‌వేర్ ప్యాకేజీలు
+
+android.folders.software.off.note = టూల్‌కిట్‌లు, కోడ్ లైబ్రరీలు, బిల్డ్ అవుట్‌పుట్ సాధారణంగా మీ సొంత పని కాదు, కాబట్టి మీరు దీన్ని ఆన్ చేసే వరకు అవి బయటే ఉంటాయి.
+
+android.folders.software.on.note = టూల్‌కిట్‌లు, కోడ్ లైబ్రరీలు, బిల్డ్ అవుట్‌పుట్ కూడా వస్తాయి, కానీ మీరు ఎంచుకున్న రకాలకు, పరిధికి సరిపోయేవి మాత్రమే.
+
+android.folders.software.show.all = అన్నీ చూపండి ({ $count })
+
+android.folders.software.stays.note = ఇప్పటికే మీ జర్నల్‌లో ఉన్నది అక్కడే ఉంటుంది.
+
+android.folders.software.toggle = సాఫ్ట్‌వేర్ ప్యాకేజీలను తీసుకురండి
+
+android.source.switches.unreadable = సేవ్ చేసిన స్విచ్‌లను చదవలేకపోయింది
+
+android.status.switches.unreadable.pill = స్విచ్‌లు చదవలేకపోతోంది
+
+android.switches.unreadable.damaged.body = సేవ్ చేసిన స్విచ్‌ల ఫైల్ పాడైపోవడంతో ఈ పరికరంలోని మూలాలు ఆఫ్‌లో ఉన్నాయి. దాన్ని భర్తీ చేయడానికి "స్విచ్‌లు ఆఫ్‌లో ఉంచి ప్రారంభించండి" ఎంచుకోండి, తర్వాత మీకు కావాల్సినవి మళ్ళీ ఆన్ చేయండి.
+
+android.switches.unreadable.io.body = సేవ్ చేసిన స్విచ్‌లను చదవలేకపోవడంతో ఈ పరికరంలోని మూలాలు ఆఫ్‌లో ఉన్నాయి. "మళ్ళీ ప్రయత్నించండి" ఎంచుకోండి, లేదా "స్విచ్‌లు ఆఫ్‌లో ఉంచి ప్రారంభించండి" ఎంచుకుని మీకు కావాల్సినవి మళ్ళీ ఆన్ చేయండి.
+
+android.switches.unreadable.lead = సేవ్ చేసిన మీ స్విచ్‌లను చదవలేకపోయింది
+
+android.switches.unreadable.no.detail = లోపం వివరాలు ఏవీ అందుబాటులో లేవు.
+
+android.switches.unreadable.reset = స్విచ్‌లు ఆఫ్‌లో ఉంచి ప్రారంభించండి
+
+android.switches.unreadable.reset.body = ఇది చదవలేని స్విచ్‌ల ఫైల్‌ను భర్తీ చేసి, ఈ పరికరంలోని మూలాలను ఆఫ్‌లో ఉంచి ప్రారంభిస్తుంది. మీ జర్నల్‌లో ఉన్నది అక్కడే ఉంటుంది, ఈ పరికరంలోని ఫైళ్లను ఇది తొలగించదు. పంపని ఫోల్డర్ మార్పులు క్లియర్ అవుతాయి, తర్వాత మీరు మూలాలను మళ్ళీ ఆన్ చేయవచ్చు.
+
+android.switches.unreadable.reset.failed = ప్రస్తుతం స్విచ్‌లు ఆఫ్‌లో ఉంచి ప్రారంభించడం సాధ్యం కాలేదు.
+
+android.switches.unreadable.reset.title = స్విచ్‌లు ఆఫ్‌లో ఉంచి ప్రారంభించాలా?
+
+android.switches.unreadable.trying = ప్రయత్నిస్తోంది…
+
+android.technical.switches.label = సేవ్ చేసిన స్విచ్‌లు

@@ -2755,3 +2755,47 @@ android.screenshots.settings.unread = सहेजी गई स्क्री�
 android.source.choice.unsaved.retrying = आपका विकल्प अभी सहेजा नहीं गया है। solstone ऐप कोशिश करता रहता है।
 
 android.glow.remove.failed = पुष्टि नहीं हो सकी कि आपने जो भी चुना था, वह सब मिटाया गया।
+
+android.folders.software.confirm.action = इन्हें जोड़ें
+
+android.folders.software.confirm.body = इनके अंदर जो कुछ भी आपके चुने हुए प्रकार और दायरे से मेल खाता है, वह आपके जर्नल में जाएगा। ये हज़ारों फ़ाइलें हो सकती हैं, और बाद में इसे बंद करने पर भी वे वहीं रहती हैं।
+
+android.folders.software.confirm.title = सॉफ़्टवेयर पैकेज जोड़ें?
+
+android.folders.software.heading = सॉफ़्टवेयर पैकेज
+
+android.folders.software.left.out = शामिल न किए गए सॉफ़्टवेयर पैकेज
+
+android.folders.software.off.note = टूलकिट, कोड लाइब्रेरी और बिल्ड आउटपुट आमतौर पर आपका अपना काम नहीं होते, इसलिए जब तक आप इसे चालू न करें, ये शामिल नहीं रहते।
+
+android.folders.software.on.note = टूलकिट, कोड लाइब्रेरी और बिल्ड आउटपुट भी आते हैं, लेकिन सिर्फ़ वही जो आपके चुने हुए प्रकार और दायरे से मेल खाता है।
+
+android.folders.software.show.all = सभी { $count } दिखाएँ
+
+android.folders.software.stays.note = आपके जर्नल में पहले से मौजूद डेटा वहीं रहता है।
+
+android.folders.software.toggle = सॉफ़्टवेयर पैकेज जोड़ें
+
+android.source.switches.unreadable = सहेजे गए स्विच पढ़े नहीं जा सके
+
+android.status.switches.unreadable.pill = स्विच पढ़े नहीं जा सके
+
+android.switches.unreadable.damaged.body = इस डिवाइस पर डेटा स्रोत बंद हैं क्योंकि आपके सहेजे गए स्विच की फ़ाइल क्षतिग्रस्त है। इसकी जगह नई फ़ाइल बनाने के लिए "स्विच बंद रखकर शुरू करें" चुनें, फिर जो चाहिए उसे फिर चालू करें।
+
+android.switches.unreadable.io.body = इस डिवाइस पर डेटा स्रोत बंद हैं क्योंकि आपके सहेजे गए स्विच पढ़े नहीं जा सके। "फिर कोशिश करें" चुनें, या "स्विच बंद रखकर शुरू करें" चुनकर जो चाहिए उसे फिर चालू करें।
+
+android.switches.unreadable.lead = आपके सहेजे गए स्विच पढ़े नहीं जा सके
+
+android.switches.unreadable.no.detail = त्रुटि का कोई विवरण उपलब्ध नहीं है।
+
+android.switches.unreadable.reset = स्विच बंद रखकर शुरू करें
+
+android.switches.unreadable.reset.body = इससे न पढ़ी जा सकने वाली स्विच फ़ाइल की जगह नई फ़ाइल बनती है और इस डिवाइस के डेटा स्रोत बंद शुरू होते हैं। आपके जर्नल में मौजूद डेटा वहीं रहता है, और इस डिवाइस की फ़ाइलें नहीं मिटतीं। न भेजे गए फ़ोल्डर बदलाव हटा दिए जाते हैं, और बाद में डेटा स्रोत फिर चालू किए जा सकते हैं।
+
+android.switches.unreadable.reset.failed = अभी स्विच बंद रखकर शुरू नहीं हो सका।
+
+android.switches.unreadable.reset.title = स्विच बंद रखकर शुरू करें?
+
+android.switches.unreadable.trying = कोशिश जारी है…
+
+android.technical.switches.label = सहेजे गए स्विच

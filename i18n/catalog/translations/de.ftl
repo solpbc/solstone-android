@@ -2770,3 +2770,47 @@ android.screenshots.settings.unread = deine gespeicherten Bildschirmfoto-Einstel
 android.source.choice.unsaved.retrying = deine Auswahl ist noch nicht gespeichert. die solstone-App versucht es weiter.
 
 android.glow.remove.failed = es konnte nicht bestätigt werden, dass alles, was du ausgewählt hast, gelöscht wurde.
+
+android.folders.software.confirm.action = übernehmen
+
+android.folders.software.confirm.body = alles darin, was den gewählten Typen und dem Zeitraum entspricht, wird in dein Journal übernommen. das können tausende Dateien sein, und sie bleiben dort, wenn du das später ausschaltest.
+
+android.folders.software.confirm.title = Softwarepakete übernehmen?
+
+android.folders.software.heading = Softwarepakete
+
+android.folders.software.left.out = ausgelassene Softwarepakete
+
+android.folders.software.off.note = Toolkits, Code-Bibliotheken und Build-Ausgaben sind meist nicht deine eigene Arbeit und bleiben daher ausgelassen, sofern du das nicht einschaltest.
+
+android.folders.software.on.note = Toolkits, Code-Bibliotheken und Build-Ausgaben werden ebenfalls übernommen, aber nur, was den gewählten Typen und dem Zeitraum entspricht.
+
+android.folders.software.show.all = alle { $count } anzeigen
+
+android.folders.software.stays.note = was schon in deinem Journal ist, bleibt dort.
+
+android.folders.software.toggle = Softwarepakete übernehmen
+
+android.source.switches.unreadable = gespeicherte Schalter konnten nicht gelesen werden
+
+android.status.switches.unreadable.pill = Schalter nicht lesbar
+
+android.switches.unreadable.damaged.body = Quellen auf diesem Gerät sind aus, weil deine gespeicherte Schalterdatei beschädigt ist. wähle "mit ausgeschalteten Schaltern starten", um sie zu ersetzen, und schalte dann wieder ein, was du möchtest.
+
+android.switches.unreadable.io.body = Quellen auf diesem Gerät sind aus, weil deine gespeicherten Schalter nicht gelesen werden konnten. wähle "erneut versuchen" oder "mit ausgeschalteten Schaltern starten" und schalte wieder ein, was du möchtest.
+
+android.switches.unreadable.lead = deine gespeicherten Schalter konnten nicht gelesen werden
+
+android.switches.unreadable.no.detail = keine Fehlerdetails verfügbar.
+
+android.switches.unreadable.reset = mit ausgeschalteten Schaltern starten
+
+android.switches.unreadable.reset.body = das ersetzt die unlesbare Schalterdatei, und Quellen auf diesem Gerät starten aus. was in deinem Journal ist, bleibt dort, und Dateien auf diesem Gerät werden nicht gelöscht. ungesendete Ordneränderungen werden verworfen, und du kannst Quellen danach wieder einschalten.
+
+android.switches.unreadable.reset.failed = Start mit ausgeschalteten Schaltern ist gerade nicht möglich.
+
+android.switches.unreadable.reset.title = mit ausgeschalteten Schaltern starten?
+
+android.switches.unreadable.trying = wird versucht…
+
+android.technical.switches.label = gespeicherte Schalter
