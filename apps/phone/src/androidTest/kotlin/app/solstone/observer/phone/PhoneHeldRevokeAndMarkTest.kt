@@ -17,16 +17,10 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.solstone.core.crypto.sha256Hex
 import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.awaitingMarkConfirmation
-import app.solstone.core.identity.ClientCredential
-import app.solstone.core.identity.GraphMutationResult
 import app.solstone.core.identity.JournalMark
 import app.solstone.core.identity.PairingGraphSnapshot
-import app.solstone.core.model.DirectEndpoint
-import app.solstone.core.model.IdentityState
-import app.solstone.core.model.PairedHome
 import app.solstone.core.observer.INGEST_PATH
 import app.solstone.core.observer.SEGMENTS_PATH
 import app.solstone.core.pl.journalMarkFromCaPem
@@ -65,47 +59,10 @@ class PhoneHeldRevokeAndMarkTest {
         runCatching { syncStores(context).publisher.forget() }
     }
 
-    private fun installTestPairing(standIn: JournalLoopbackStandIn, instanceId: String = standIn.instanceId) {
-        val stores = syncStores(context)
-        val publisher = stores.publisher
-        publisher.forget()
-
-        val clientCert = JournalLoopbackStandIn.signedCertificate(
-            subjectPublicKey = standIn.serverKeyPair.public,
-            issuerKeyPair = standIn.caKeyPair,
-            issuerSubject = "Journal CA",
-            subjectName = "solstone-client",
-            isCa = false,
-        )
-        val home = PairedHome(
-            instanceId = instanceId,
-            homeLabel = "Home",
-            relayOrigin = null,
-            caChainFingerprint = "sha256:ca-1",
-            clientCertFingerprint = "sha256:" + sha256Hex(clientCert.encoded),
-            observerHandle = "obs",
-            deviceToken = null,
-            expiresAt = null,
-            state = IdentityState.PAIRED,
-        )
-        val cred = ClientCredential(
-            privateKeyPem = app.solstone.core.crypto.pem("PRIVATE KEY", standIn.serverKeyPair.private.encoded),
-            clientCertPem = app.solstone.core.crypto.pem("CERTIFICATE", clientCert.encoded),
-            caChainPem = listOf(standIn.caPem),
-        )
-        val result = publisher.installOrReplace(
-            home = home,
-            credential = cred,
-            directEndpoint = DirectEndpoint("127.0.0.1", standIn.port),
-            isDirectAssociated = true,
-        )
-        assertTrue(result is GraphMutationResult.Applied)
-    }
-
     @Test
     fun pairingAccessoryMismatchClickCausesDeleteUnderClients() {
         val server = standIn!!
-        installTestPairing(server)
+        installTestPairing(context, server)
         val stores = syncStores(context)
         val factory = phoneSpec.pairingAccessoryFactory!!
 
@@ -129,7 +86,7 @@ class PhoneHeldRevokeAndMarkTest {
     @Test
     fun shellForgetJournalControlCausesDeleteUnderClients() {
         val server = standIn!!
-        installTestPairing(server)
+        installTestPairing(context, server)
 
         ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
             lateinit var activity: PhoneShellActivity
@@ -165,7 +122,7 @@ class PhoneHeldRevokeAndMarkTest {
     @Test
     fun shellUnpairThisDeviceControlCausesDeleteUnderClients() {
         val server = standIn!!
-        installTestPairing(server)
+        installTestPairing(context, server)
 
         ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
             lateinit var activity: PhoneShellActivity
@@ -205,7 +162,7 @@ class PhoneHeldRevokeAndMarkTest {
         val server = standIn!!
         val otherJournal = JournalLoopbackStandIn()
         try {
-            installTestPairing(server, instanceId = otherJournal.instanceId)
+            installTestPairing(context, server, instanceId = otherJournal.instanceId)
             val stores = syncStores(context)
             val committed = stores.publisher.currentSnapshot() as PairingGraphSnapshot.Committed
             stores.journalConfirmationStore.confirm(committed.home.clientCertFingerprint)
@@ -239,7 +196,7 @@ class PhoneHeldRevokeAndMarkTest {
     @Test
     fun theMarkViewShowsTheMarkOfThePinnedCaWithoutAskingTheJournal() {
         val server = standIn!!
-        installTestPairing(server)
+        installTestPairing(context, server)
         val stores = syncStores(context)
         stores.journalMarkStore.clear()
         val factory = phoneSpec.pairingAccessoryFactory!!

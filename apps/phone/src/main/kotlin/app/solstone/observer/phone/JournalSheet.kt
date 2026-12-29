@@ -2719,6 +2719,7 @@ internal fun installJournalImportHost(
         JournalExportHost(
             contract = exportContract,
             manager = JournalExportTransferManager.get(app),
+            page = pageJournal,
             pickDestination = pickExportDestination,
         )
     } else {
@@ -2747,7 +2748,7 @@ internal fun installJournalImportHost(
         itemFor = { uri: Uri -> app.contentResolver.intakeItemFor(uri) },
         submit = { items, done -> intake.submit(items, onDone = done) },
         status = { id ->
-            if (pageJournal?.stillCurrent() == true) intake.store.handoffStatus(id, pageJournal.instanceId)
+            if (pageJournal?.stillCurrent() == true) intake.store.handoffStatus(id, pageJournal.pairing.instanceId)
             else ImportHandoffStatus("gone")
         },
         background = { work -> importHostReads.execute(work) },

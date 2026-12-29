@@ -53,6 +53,8 @@ data class StandInRecordedRequest(
     val method: String,
     val path: String,
     val body: ByteArray,
+    /** By lowercase name. */
+    val headers: Map<String, String> = emptyMap(),
 )
 
 class JournalLoopbackStandIn(
@@ -81,6 +83,9 @@ class JournalLoopbackStandIn(
 
     /** The body of its served identity route, when it has one. */
     var identityResponseBody: String? = null
+
+    /** Answers a request over the paired connection in place of the routes below, unless it gives null. */
+    @Volatile var serve: (StandInRecordedRequest) -> HttpResponse? = { null }
 
     var dropStatusProbe: Boolean = false
     var relayEnrollStatus: Int = 200
@@ -408,15 +413,19 @@ class JournalLoopbackStandIn(
             ByteArray(0)
         }
 
-        recordedRequests.add(StandInRecordedRequest(method, path, body))
+        val headers = lines.drop(1).filter { ':' in it }
+            .associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
+        val request = StandInRecordedRequest(method, path, body, headers)
+        recordedRequests.add(request)
 
         if (method == "GET" && path == "/app/network/api/status" && dropStatusProbe) {
             runCatching { socket.close() }
             return
         }
 
-        val response = route(method, path, body)
+        val response = serve(request) ?: route(method, path, body)
         val httpHead = "HTTP/1.1 ${response.status} OK\r\n" +
+            response.headers.map { (name, value) -> "$name: $value\r\n" }.joinToString("") +
             "Content-Length: ${response.body.size}\r\n" +
             "Content-Type: application/json\r\n" +
             "\r\n"

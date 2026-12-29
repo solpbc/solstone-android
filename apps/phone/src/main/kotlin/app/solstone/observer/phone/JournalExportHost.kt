@@ -301,11 +301,13 @@ internal class ResumableSha256(
 /**
  * Per-WebView adapter bridging `window.solstoneJournalHost` v2 export messages to the
  * app-scoped [JournalExportTransferManager]. Detaching the WebView leaves any active
- * export transfer running.
+ * export transfer running. A page sees and controls only its own journal's export.
  */
 internal class JournalExportHost(
     internal val contract: ExportHostContract,
     private val manager: JournalExportTransferManager,
+    /** The journal the page was opened on, or null when it isn't paired with one. */
+    private val page: PageJournal?,
     /** Opens Android SAF `ACTION_CREATE_DOCUMENT` with the suggested filename. */
     private val pickDestination: (suggestedFilename: String, onPicked: (ExportDestination?) -> Unit) -> Unit,
 ) {
@@ -316,6 +318,8 @@ internal class JournalExportHost(
         detachEventSink()
         pushEvent = sink
         listenerHandle = manager.addStatusListener { snapshot ->
+            // Called as the status is set, so this page's own status is this one or not its to see.
+            if (snapshot.phase != "idle" && status().phase == "idle") return@addStatusListener
             val payload = toJson(linkedMapOf("event" to contract.event, "detail" to snapshot.toMap()))
             pushEvent?.invoke(payload)
         }
@@ -326,6 +330,8 @@ internal class JournalExportHost(
         listenerHandle = null
         pushEvent = null
     }
+
+    private fun status(): JournalExportStatusSnapshot = manager.snapshotFor(page?.pairing)
 
     fun handles(type: Any?): Boolean = type is String && (
         type == contract.start ||
@@ -351,7 +357,8 @@ internal class JournalExportHost(
                 answer(space)
             }
             contract.status -> {
-                answer(manager.currentSnapshot().toMap(replyId = id))
+                answer(status().toMap(replyId = id))
+                page?.let(manager::claimOlderExport)
             }
             contract.start -> {
                 val request = JournalExportStartRequest.parse(message)
@@ -359,21 +366,25 @@ internal class JournalExportHost(
                     answer(mapOf("type" to contract.unsupported, "id" to id))
                     return
                 }
-                manager.start(request, pickDestination) { snapshot ->
-                    answer(snapshot.toMap(replyId = id))
+                if (page == null || !page.stillCurrent()) {
+                    answer(JournalExportStatusSnapshot.IDLE.toMap(replyId = id))
+                    return
+                }
+                manager.start(request, page.pairing, pickDestination) {
+                    answer(status().toMap(replyId = id))
                 }
             }
             contract.pause -> {
-                val exportId = message["export_id"] as? String
-                answer(manager.pause(exportId).toMap(replyId = id))
+                if (status().phase != "idle") manager.pause(message["export_id"] as? String)
+                answer(status().toMap(replyId = id))
             }
             contract.resume -> {
-                val exportId = message["export_id"] as? String
-                answer(manager.resume(exportId).toMap(replyId = id))
+                if (status().phase != "idle") manager.resume(message["export_id"] as? String)
+                answer(status().toMap(replyId = id))
             }
             contract.cancel -> {
-                val exportId = message["export_id"] as? String
-                answer(manager.cancel(exportId).toMap(replyId = id))
+                if (status().phase != "idle") manager.cancel(message["export_id"] as? String)
+                answer(status().toMap(replyId = id))
             }
             contract.reveal -> {
                 answer(mapOf("id" to id, "revealed" to false))

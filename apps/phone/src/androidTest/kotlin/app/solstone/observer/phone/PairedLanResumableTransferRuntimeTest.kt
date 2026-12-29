@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.solstone.core.diagnostics.PairingFact
 import app.solstone.core.identity.JournalVersionRecord
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.pl.parseJson
 import app.solstone.observer.formfactor.phone.ImportRowKind
 import app.solstone.platform.persistence.room.IMPORT_STATE_PENDING
@@ -184,6 +185,7 @@ class PairedLanResumableTransferRuntimeTest {
         )
         assertEquals("direct pairing failed", 200, paired.pairStatus)
         val identity = checkNotNull(stores.identityStore.load()) { "paired identity missing" }
+        val pairing = PairingGeneration(identity.instanceId, identity.clientCertFingerprint)
         assertNotNull("paired credential missing", stores.credentialStore.load())
         assertTrue(
             "journal mark confirmation failed",
@@ -349,7 +351,7 @@ class PairedLanResumableTransferRuntimeTest {
             etag = exportEtag,
             mode = "full",
         )
-        exportMgr.start(exportReq, pickDestination = { _, cb -> cb(safDest) }, onStarted = {})
+        exportMgr.start(exportReq, pairing, pickDestination = { _, cb -> cb(safDest) }, onStarted = {})
 
         awaitCondition(30_000L, "export pauses honestly on mid-stream LAN interruption") {
             exportMgr.currentSnapshot().phase == "paused"
@@ -444,6 +446,7 @@ class PairedLanResumableTransferRuntimeTest {
         val offSafDest = SafExportDestination(context, offDocUri, "offline-export.zip")
         exportMgr.start(
             exportReq.copy(exportId = exportId, filename = "offline-export.zip"),
+            pairing,
             pickDestination = { _, cb -> cb(offSafDest) },
             onStarted = {},
         )

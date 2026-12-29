@@ -20,10 +20,9 @@ import app.solstone.core.pl.toJson
 import app.solstone.core.rust.ExportDownload
 import app.solstone.core.rust.ExportDownload.Decision
 import app.solstone.core.identity.PairingGeneration
-import app.solstone.core.identity.PairingGraphSnapshot
-import app.solstone.platform.work.JournalBrowserUpstreamAdapter
-import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.SyncDrainGate
+import app.solstone.platform.work.holdsPairing
+import app.solstone.platform.work.openPairedBrowser
 import app.solstone.platform.work.syncStores
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,9 +65,9 @@ internal data class OpenedExportUpstream(
     val transport: String,
 )
 
-/** Abstraction for opening a streaming SPL connection independent of `JournalSheet`. */
+/** Opens a streaming connection to [journal] and no other, independent of `JournalSheet`, until [stop] says so. */
 internal fun interface ExportUpstreamOpener {
-    fun open(): OpenedExportUpstream
+    fun open(journal: PairingGeneration, stop: () -> Boolean): OpenedExportUpstream
 }
 
 /**
@@ -100,6 +99,8 @@ internal data class PersistedExportState(
     val ownsCreatedDocument: Boolean = false,
     /** What the app had put in the document, or null from a version that didn't record it. */
     val written: WrittenPrefix? = null,
+    /** The pairing the export was started on, or null from a version that didn't record it. */
+    val journal: PairingGeneration? = null,
 )
 
 private val SHA256_HEX = Regex("[0-9a-f]{64}")
@@ -125,6 +126,8 @@ internal class ExportStateStore(private val file: File) {
                     "owns_created_document" to state.ownsCreatedDocument,
                     "written_bytes" to state.written?.bytes,
                     "written_sha256" to state.written?.sha256,
+                    "journal_instance" to state.journal?.instanceId,
+                    "journal_certificate" to state.journal?.clientCertFingerprint,
                 ),
             )
             val tmp = File(file.parentFile, "${file.name}.tmp")
@@ -161,6 +164,8 @@ internal class ExportStateStore(private val file: File) {
         } else {
             null
         }
+        val instance = (map["journal_instance"] as? String)?.takeIf(String::isNotEmpty)
+        val certificate = (map["journal_certificate"] as? String)?.takeIf(String::isNotEmpty)
         PersistedExportState(
             exportId = exportId,
             downloadPath = downloadPath,
@@ -176,6 +181,7 @@ internal class ExportStateStore(private val file: File) {
             pauseReason = pauseReason,
             ownsCreatedDocument = ownsCreatedDocument,
             written = written,
+            journal = if (instance != null && certificate != null) PairingGeneration(instance, certificate) else null,
         )
     }.getOrNull()
 
@@ -291,6 +297,8 @@ internal class SafExportDestination(
  */
 internal class JournalExportTransferManager(
     private val upstreamOpener: ExportUpstreamOpener,
+    /** Whether the phone still holds a pairing, or null when it can't tell yet. Never asked under [lock]. */
+    private val holds: (PairingGeneration) -> Boolean?,
     private val spaceProbe: () -> Long?,
     private val destinationReopener: (uriString: String, displayName: String) -> ExportDestination?,
     private val stateStore: ExportStateStore,
@@ -300,6 +308,7 @@ internal class JournalExportTransferManager(
 ) {
     private class ActiveTransfer(
         val request: JournalExportStartRequest,
+        val journal: PairingGeneration,
         val destination: ExportDestination,
         var initialTransport: String?,
         var bytesWritten: Long,
@@ -337,6 +346,15 @@ internal class JournalExportTransferManager(
     private val listeners = CopyOnWriteArrayList<(JournalExportStatusSnapshot) -> Unit>()
     private val loopRunning = AtomicBoolean(false)
     private var active: ActiveTransfer? = null
+
+    /**
+     * A paused export saved before exports recorded their journal. It is not shown, resumed or sent
+     * until [claimOlderExport] finds the journal that made it.
+     */
+    private var unclaimed: PersistedExportState? = null
+
+    /** The pairing [snapshot] is about. It outlives [active], because a finished export's status does. */
+    private var shownJournal: PairingGeneration? = null
     private val pendingCleanup = mutableMapOf<String, ActiveTransfer>()
     private val deleting = mutableSetOf<String>()
     private var snapshot: JournalExportStatusSnapshot = JournalExportStatusSnapshot.IDLE
@@ -378,12 +396,13 @@ internal class JournalExportTransferManager(
 
     fun start(
         request: JournalExportStartRequest,
+        journal: PairingGeneration,
         pickDestination: (suggestedFilename: String, onPicked: (ExportDestination?) -> Unit) -> Unit,
         onStarted: (JournalExportStatusSnapshot) -> Unit,
     ) {
         lock.withLock {
             val cur = active
-            if (cur != null && cur.request.exportId == request.exportId &&
+            if (cur != null && cur.request.exportId == request.exportId && cur.journal == journal &&
                 (snapshot.phase == "transferring" || snapshot.phase == "verifying")
             ) {
                 onStarted(snapshot)
@@ -393,7 +412,9 @@ internal class JournalExportTransferManager(
                 cancelActiveLocked(cur)
                 active = null
             }
+            unclaimed = null
             stateStore.clear()
+            shownJournal = journal
             publishLocked(
                 JournalExportStatusSnapshot(
                     exportId = request.exportId,
@@ -406,6 +427,12 @@ internal class JournalExportTransferManager(
         }
 
         pickDestination(request.filename) { destination ->
+            if (lock.withLock { shownJournal != journal }) {
+                // The phone went to another journal while the picker was open.
+                if (destination != null && destination.currentSizeBytes() == 0L) destination.deleteCreatedDocument()
+                onStarted(JournalExportStatusSnapshot.IDLE)
+                return@pickDestination
+            }
             if (destination == null) {
                 val idle = lock.withLock {
                     publishLocked(JournalExportStatusSnapshot.IDLE)
@@ -463,6 +490,7 @@ internal class JournalExportTransferManager(
             val next = lock.withLock {
                 val transfer = ActiveTransfer(
                     request = request,
+                    journal = journal,
                     destination = destination,
                     initialTransport = null,
                     bytesWritten = 0L,
@@ -470,6 +498,7 @@ internal class JournalExportTransferManager(
                     freshSelection = pickedSize == null,
                 )
                 active = transfer
+                shownJournal = journal
                 val transferring = JournalExportStatusSnapshot(
                     exportId = request.exportId,
                     phase = "transferring",
@@ -558,6 +587,10 @@ internal class JournalExportTransferManager(
                 cancelActiveLocked(cur)
                 active = null
             }
+            unclaimed?.let {
+                if (!exportId.isNullOrEmpty() && it.exportId != exportId) return snapshot
+                unclaimed = null
+            }
             stateStore.clear()
             publishLocked(JournalExportStatusSnapshot.IDLE)
             snapshot
@@ -566,8 +599,55 @@ internal class JournalExportTransferManager(
         return next
     }
 
-    fun cancelForUnpair() {
-        cancel(exportId = null)
+    /**
+     * Ends the export, and forgets how it ended, once the phone no longer holds its pairing. After the
+     * owner has [forgotten] one, which can fail to reach storage, not being able to tell means it's gone.
+     */
+    fun followPairing(forgotten: Boolean = false) {
+        val (transfer, journal) = lock.withLock { active to shownJournal }
+        if (journal != null && (holds(journal) ?: !forgotten) == false) leaveJournal(transfer, journal)
+    }
+
+    /** Ends [transfer], or clears its status when it had already ended, unless another took its place. */
+    private fun leaveJournal(transfer: ActiveTransfer?, journal: PairingGeneration) {
+        val idle = lock.withLock {
+            if (active !== transfer || (transfer == null && shownJournal != journal)) return
+            transfer?.let(::cancelActiveLocked)
+            active = null
+            shownJournal = null
+            stateStore.clear()
+            publishLocked(JournalExportStatusSnapshot.IDLE)
+            snapshot
+        }
+        scheduler.onEnded(idle)
+    }
+
+    /** The status for a page of [journal]. An export of any other journal, or of none known, is not its to see. */
+    fun snapshotFor(journal: PairingGeneration?): JournalExportStatusSnapshot = lock.withLock {
+        if (journal != null && journal == shownJournal) snapshot else JournalExportStatusSnapshot.IDLE
+    }
+
+    /**
+     * Asks [page]'s journal, once per call, whether it made the paused export an earlier version saved.
+     * If it did, the export is that journal's and shows as paused. If it clearly didn't, the record is
+     * dropped and the file stays. Anything less clear changes nothing.
+     */
+    fun claimOlderExport(page: PageJournal) {
+        if (lock.withLock { unclaimed } == null) return
+        scheduleCleanup(Runnable {
+            val record = lock.withLock { unclaimed } ?: return@Runnable
+            val made = runCatching { page.madeExport(record) }.getOrNull() ?: return@Runnable
+            lock.withLock {
+                if (unclaimed !== record) return@withLock
+                unclaimed = null
+                if (!made) {
+                    stateStore.clear()
+                } else if (restoreLocked(record, page.pairing)) {
+                    active?.let { persistPausedStateLocked(it, record.pauseReason) }
+                    publishLocked(snapshot)
+                }
+            }
+        })
     }
 
     /**
@@ -587,6 +667,10 @@ internal class JournalExportTransferManager(
             }
             if (drainClosed()) {
                 pauseCurrent(null, "paused", transfer)
+                return false
+            }
+            if (holds(transfer.journal) == false) {
+                leaveJournal(transfer, transfer.journal)
                 return false
             }
 
@@ -652,21 +736,39 @@ internal class JournalExportTransferManager(
             val preserveExistingDocumentOnFailure = isFullDocumentRecovery || !transfer.ownsCreatedDocument
 
             val opened = try {
-                upstreamOpener.open()
-            } catch (_: JournalBrowserIdentityException) {
-                finishFailure(
-                    transfer,
-                    "export_requester_revoked",
-                    deleteDocument = !preserveExistingDocumentOnFailure,
-                )
-                return false
-            } catch (_: Throwable) {
-                markDisconnectedPause(transfer, transfer.bytesWritten)
+                upstreamOpener.open(transfer.journal) {
+                    lock.withLock { active !== transfer || transfer.userPaused || transfer.userCancelled }
+                }
+            } catch (failure: Throwable) {
+                val held = holds(transfer.journal)
+                if (held == false) {
+                    leaveJournal(transfer, transfer.journal)
+                } else if (held == true && failure is JournalBrowserIdentityException) {
+                    finishFailure(
+                        transfer,
+                        "export_requester_revoked",
+                        deleteDocument = !preserveExistingDocumentOnFailure,
+                    )
+                } else {
+                    markDisconnectedPause(transfer, transfer.bytesWritten)
+                }
                 return false
             }
 
             val upstream = opened.upstream
             val transport = opened.transport
+
+            // The pairing can change while a connection opens. Another journal is told nothing.
+            val held = holds(transfer.journal)
+            if (held != true) {
+                runCatching { upstream.close() }
+                if (held == false) {
+                    leaveJournal(transfer, transfer.journal)
+                } else {
+                    markDisconnectedPause(transfer, transfer.bytesWritten)
+                }
+                return false
+            }
 
             var abortedBeforeStream = false
             var shouldPauseForRelay = false
@@ -1257,16 +1359,24 @@ internal class JournalExportTransferManager(
                 pauseReason = pauseReason,
                 ownsCreatedDocument = transfer.ownsCreatedDocument,
                 written = transfer.written,
+                journal = transfer.journal,
             ),
         )
     }
 
     private fun restorePersistedPausedIfAny() {
         val persisted = stateStore.load() ?: return
+        lock.withLock {
+            if (persisted.journal == null) unclaimed = persisted else restoreLocked(persisted, persisted.journal)
+        }
+    }
+
+    /** Takes a saved export up again, paused. False, and forgotten, when its document can't be reached. */
+    private fun restoreLocked(persisted: PersistedExportState, journal: PairingGeneration): Boolean {
         val dest = destinationReopener(persisted.uriString, persisted.displayName)
         if (dest == null) {
             stateStore.clear()
-            return
+            return false
         }
         // Keep initialization non-blocking: do not read or hash the SAF destination on the
         // caller/UI/JobService thread. runTransferAttemptBlocking() checks the live disk size
@@ -1282,6 +1392,7 @@ internal class JournalExportTransferManager(
                 etag = persisted.etag,
                 mode = persisted.mode,
             ),
+            journal = journal,
             destination = dest,
             initialTransport = persisted.initialTransport,
             bytesWritten = restoredBytes,
@@ -1289,18 +1400,18 @@ internal class JournalExportTransferManager(
             written = persisted.written ?: WrittenPrefix.NONE,
             userPaused = true,
         )
-        lock.withLock {
-            active = transfer
-            snapshot = JournalExportStatusSnapshot(
-                exportId = persisted.exportId,
-                phase = "paused",
-                bytesWritten = restoredBytes,
-                totalBytes = persisted.sizeBytes,
-                destinationDisplay = persisted.displayName,
-                pauseReason = persisted.pauseReason,
-                mode = persisted.mode,
-            )
-        }
+        active = transfer
+        shownJournal = journal
+        snapshot = JournalExportStatusSnapshot(
+            exportId = persisted.exportId,
+            phase = "paused",
+            bytesWritten = restoredBytes,
+            totalBytes = persisted.sizeBytes,
+            destinationDisplay = persisted.displayName,
+            pauseReason = persisted.pauseReason,
+            mode = persisted.mode,
+        )
+        return true
     }
 
     private fun publishLocked(next: JournalExportStatusSnapshot) {
@@ -1332,37 +1443,11 @@ internal class JournalExportTransferManager(
             if (existing != null) return existing
             val app = context.applicationContext
             val created = JournalExportTransferManager(
-                upstreamOpener = ExportUpstreamOpener {
-                    val stores = syncStores(app)
-                    if (stores.keyedEnabled) {
-                        when (val state = stores.keyedJournal().observed.value) {
-                            is KeyedJournal.Admission -> {
-                                if (AgeSignalGate.closed() || !state.isAlive()) {
-                                    throw IOException("pairing unavailable")
-                                }
-                                return@ExportUpstreamOpener OpenedExportUpstream(
-                                    upstream = state.browser(),
-                                    transport = if (state.isRelay) "relay" else "local",
-                                )
-                            }
-                            KeyedJournal.Empty -> Unit
-                            KeyedJournal.Unavailable, is KeyedJournal.Removed -> {
-                                throw IOException("pairing unavailable")
-                            }
-                        }
-                    }
-                    val lastIsRelay = AtomicBoolean(false)
-                    val adapter = JournalBrowserUpstreamAdapter(
-                        publisher = stores.publisher,
-                        guard = stores.handshakeGuard,
-                        onLegOpened = { relay -> lastIsRelay.set(relay) },
-                    )
-                    val upstream = adapter.open()
-                    OpenedExportUpstream(
-                        upstream = upstream,
-                        transport = if (lastIsRelay.get()) "relay" else "local",
-                    )
+                upstreamOpener = { journal, stop ->
+                    val opened = syncStores(app).openPairedBrowser(journal, { AgeSignalGate.closed() || stop() })
+                    OpenedExportUpstream(opened.upstream, if (opened.isRelay) "relay" else "local")
                 },
+                holds = { journal -> syncStores(app).holdsPairing(journal) },
                 spaceProbe = {
                     runCatching { StatFs(app.filesDir.path).availableBytes }.getOrNull()
                 },
@@ -1380,66 +1465,18 @@ internal class JournalExportTransferManager(
             if (singleton.compareAndSet(null, created)) {
                 runCatching {
                     val stores = syncStores(app)
-                    val publisher = stores.publisher
-                    val keyed = if (stores.keyedEnabled) stores.keyedJournal() else null
-                    val lock = Any()
-                    var lastPairing = (publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.pairing
-                    var hadLegacy = lastPairing != null
-                    var lastKeyedPairing: PairingGeneration? = null
-                    var lastCleared = keyed?.cleared?.value ?: 0L
-                    var initializedKeyed = false
-                    publisher.subscribe { snap ->
-                        val cancel = synchronized(lock) {
-                            when (snap) {
-                                is PairingGraphSnapshot.Absent,
-                                is PairingGraphSnapshot.Uncertain,
-                                -> {
-                                    val shouldCancel = keyed == null || hadLegacy
-                                    lastPairing = null
-                                    hadLegacy = false
-                                    shouldCancel
-                                }
-                                is PairingGraphSnapshot.Committed -> {
-                                    val shouldCancel = lastPairing != null && snap.pairing != lastPairing
-                                    lastPairing = snap.pairing
-                                    hadLegacy = true
-                                    shouldCancel
-                                }
+                    // Both deliver what is current first, so an export left by another pairing ends here. Asking
+                    // reads storage, so it leaves the caller's thread.
+                    val worker = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                    stores.publisher.subscribe { worker.launch { created.followPairing() } }
+                    if (stores.keyedEnabled) {
+                        val keyed = stores.keyedJournal()
+                        var clears = keyed.cleared.value
+                        worker.launch {
+                            keyed.observed.combine(keyed.cleared) { _, cleared -> cleared }.collect { cleared ->
+                                created.followPairing(forgotten = cleared != clears)
+                                clears = cleared
                             }
-                        }
-                        if (cancel) created.cancelForUnpair()
-                    }
-                    if (keyed != null) {
-                        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                            keyed.confirmedPairing()
-                            keyed.observed.combine(keyed.cleared) { state, cleared -> state to cleared }
-                                .collect { (state, cleared) ->
-                                    val cancel = synchronized(lock) {
-                                        val wasInit = initializedKeyed
-                                        initializedKeyed = true
-                                        when {
-                                            cleared != lastCleared -> {
-                                                lastCleared = cleared
-                                                lastKeyedPairing = null
-                                                true
-                                            }
-                                            state is KeyedJournal.Removed -> {
-                                                lastKeyedPairing = null
-                                                true
-                                            }
-                                            state is KeyedJournal.Admission -> {
-                                                val changed = lastKeyedPairing != null && state.pairing != lastKeyedPairing
-                                                lastKeyedPairing = state.pairing
-                                                changed
-                                            }
-                                            state === KeyedJournal.Empty -> {
-                                                !wasInit && keyed.peekConfirmedPairing() == null && !hadLegacy
-                                            }
-                                            else -> false
-                                        }
-                                    }
-                                    if (cancel) created.cancelForUnpair()
-                                }
                         }
                     }
                 }

@@ -35,6 +35,7 @@ import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.RelayAccessRefreshCoordinator
 import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.JournalBrowserUpstream
+import app.solstone.core.pl.browser.JournalBrowserUpstreamFactory
 import app.solstone.platform.identity.file.KeyedSetup
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -187,6 +188,132 @@ class ActivePairingTest {
             headers: Map<String, String>,
             body: ByteArray?,
         ): BrowserHttpResponse = error("unused")
+    }
+
+    @Test fun holdsPairingAnswersOnlyWhatIsKnown() {
+        val other = PairingGeneration("other-home", "sha256:other-dev")
+        val absent = PairingGraphSnapshot.Absent(0L)
+        val uncertain = PairingGraphSnapshot.Uncertain(0L, PersistenceIssue.PERSISTENCE_FAILED)
+        fun older(snapshot: PairingGraphSnapshot, keyed: KeyedJournal? = null) =
+            stores(publisher = StaticPublisher(snapshot), keyedEnabled = keyed != null, keyedOverride = keyed)
+
+        // Only an older pairing: newer ones are off, or their slot was read and is empty.
+        for (keyed in listOf(null, KeyedJournal.forTest(vacant = { true }))) {
+            assertEquals(true, older(legacySnapshot(), keyed).holdsPairing(legacyPairing))
+            assertEquals(false, older(legacySnapshot(), keyed).holdsPairing(other))
+            assertEquals(false, older(legacySnapshot(IdentityState.REVOKED), keyed).holdsPairing(legacyPairing))
+            assertEquals(false, older(absent, keyed).holdsPairing(legacyPairing))
+            assertNull(older(uncertain, keyed).holdsPairing(legacyPairing))
+        }
+
+        // Nothing stored, but the newer slot can't be read or is part way through setup.
+        val unknown = KeyedJournal.forTest()
+        assertEquals(true, older(legacySnapshot(), unknown).holdsPairing(legacyPairing))
+        assertNull(older(legacySnapshot(), unknown).holdsPairing(keyedPairing))
+        assertNull(older(absent, unknown).holdsPairing(keyedPairing))
+        assertNull(older(uncertain, unknown).holdsPairing(keyedPairing))
+
+        // A newer pairing is stored and the process has just started. It wins over the older one.
+        var stored: KeyedSetup.StoredPairing? =
+            KeyedSetup.StoredPairing(keyedPairing, "sha256:keyed-ca", isRelay = false)
+        var intact = true
+        var removed = false
+        val keyed = KeyedJournal.forTest(confirmed = { stored })
+        val s = older(legacySnapshot(), keyed)
+        assertNull(s.holdsPairing(keyedPairing))
+        assertEquals(false, s.holdsPairing(legacyPairing))
+        assertEquals(false, s.holdsPairing(other))
+
+        val admission = keyed.state.adopt(
+            keyedPairing, "sha256:keyed-ca", fakeClient(), fakeBrowser(), { removed }, { false },
+            intact = { intact }, onRemoved = keyed::noteCleared,
+        ) as KeyedJournal.Admission
+        assertEquals(true, s.holdsPairing(keyedPairing))
+        assertEquals(false, s.holdsPairing(legacyPairing))
+
+        // Still published, but its connection or its guard failed. Neither is a revocation.
+        intact = false
+        assertNull(s.holdsPairing(keyedPairing))
+        assertEquals(false, s.holdsPairing(other))
+        stored = null
+        assertNull(s.holdsPairing(keyedPairing))
+        assertNull(s.holdsPairing(other))
+
+        removed = true
+        admission.close()
+        val receipt = keyed.observed.value as KeyedJournal.Removed
+        assertEquals(false, s.holdsPairing(keyedPairing))
+        stored = KeyedSetup.StoredPairing(keyedPairing, "sha256:keyed-ca", isRelay = false)
+        keyed.state.acknowledge(receipt) {
+            assertSame(KeyedJournal.Unavailable, keyed.observed.value)
+            assertNull(s.holdsPairing(keyedPairing))
+            assertEquals(false, s.holdsPairing(legacyPairing))
+            stored = null
+            assertNull(s.holdsPairing(other))
+        }
+    }
+
+    @Test fun openPairedBrowserReachesOnlyThePairingAskedFor() {
+        val older = mutableListOf<String>()
+        fun SyncStores.open(expected: PairingGeneration, stop: Boolean = false, relay: Boolean = false) =
+            openPairedBrowser(expected, stop = { stop }) { onLegOpened ->
+                JournalBrowserUpstreamFactory {
+                    older += "opened"
+                    onLegOpened(relay)
+                    fakeBrowser()
+                }
+            }
+        val vacant = KeyedJournal.forTest(vacant = { true })
+        val alone = stores(publisher = StaticPublisher(legacySnapshot()), keyedEnabled = true, keyedOverride = vacant)
+        assertFalse(alone.open(legacyPairing).isRelay)
+        assertTrue(alone.open(legacyPairing, relay = true).isRelay)
+        assertEquals(2, older.size)
+        older.clear()
+        assertFailsWith<IOException> { alone.open(legacyPairing, stop = true) }
+        assertFailsWith<IOException> { alone.open(keyedPairing) }
+        for (snapshot in listOf(
+            legacySnapshot(IdentityState.REVOKED),
+            PairingGraphSnapshot.Absent(0L),
+            PairingGraphSnapshot.Uncertain(0L, PersistenceIssue.PERSISTENCE_FAILED),
+        )) {
+            val unusable = stores(publisher = StaticPublisher(snapshot), keyedEnabled = true, keyedOverride = vacant)
+            assertFailsWith<IOException> { unusable.open(legacyPairing) }
+        }
+
+        // A stored newer pairing that isn't connected is reconnected, and never replaced by the older one.
+        var connects = false
+        var made = 0
+        var broken = 0
+        lateinit var keyed: KeyedJournal
+        fun connect() {
+            made += 1
+            val own = made
+            keyed.state.adopt(
+                keyedPairing, "sha256:keyed-ca", fakeClient(), fakeBrowser(), { false }, { false },
+                intact = { own > broken }, isRelay = true,
+            )
+        }
+        keyed = KeyedJournal.forTest(confirmed = {
+            if (connects) connect()
+            KeyedSetup.StoredPairing(keyedPairing, "sha256:keyed-ca", isRelay = true)
+        })
+        val both = stores(publisher = StaticPublisher(legacySnapshot()), keyedEnabled = true, keyedOverride = keyed)
+        assertFailsWith<IOException> { both.open(keyedPairing) }
+        assertFailsWith<IOException> { both.open(legacyPairing) }
+        connects = true
+        assertTrue(both.open(keyedPairing).isRelay)
+        connects = false
+        assertTrue(both.open(keyedPairing).isRelay, "a live one is used as it is")
+        assertFailsWith<IOException> { both.open(legacyPairing) }
+        assertFailsWith<IOException> { both.open(keyedPairing, stop = true) }
+        broken = made
+        connects = true
+        assertTrue(both.open(keyedPairing).isRelay, "a dead one is replaced in the same call")
+        assertEquals(2, made)
+        connects = false
+        broken = made
+        assertFailsWith<IOException> { both.open(keyedPairing) }
+        assertEquals(emptyList<String>(), older)
     }
 
     @Test fun disabledKeyedNeverTouchesKeyedJournalWithFakePublisher() {

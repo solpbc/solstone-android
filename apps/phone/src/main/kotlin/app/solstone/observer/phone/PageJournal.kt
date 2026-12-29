@@ -9,19 +9,20 @@ import app.solstone.core.model.IdentityState
 import app.solstone.core.pl.browser.BrowserResponseSink
 import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.core.pl.browser.JournalBrowserUpstreamFactory
+import app.solstone.core.pl.parseJson
 import java.io.IOException
 import java.io.OutputStream
 
 /** The journal a page was opened on. It never answers for one paired later. */
 internal class PageJournal(
-    val instanceId: String,
+    val pairing: PairingGeneration,
     val stillCurrent: () -> Boolean,
     val open: () -> JournalBrowserUpstream,
 )
 
 /** A page [host] admitted [viewer] to, for as long as that admission stands. */
 internal fun keyedPageJournal(host: KeyedJournalBrowserHost, viewer: KeyedViewer) = PageJournal(
-    instanceId = viewer.pairing.instanceId,
+    pairing = viewer.pairing,
     stillCurrent = { !AgeSignalGate.closed() && host.pairingStillCurrent(viewer.pairing, viewer.sessionEpoch) },
     open = { host.browserUpstream(viewer.pairing, viewer.sessionEpoch) },
 )
@@ -32,13 +33,41 @@ internal fun committedPageJournal(
     current: () -> PairingGraphSnapshot,
     upstreams: JournalBrowserUpstreamFactory,
 ) = PageJournal(
-    instanceId = pairing.instanceId,
+    pairing = pairing,
     stillCurrent = {
         val held = current() as? PairingGraphSnapshot.Committed
         held != null && held.pairing == pairing && held.home.state == IdentityState.PAIRED
     },
     open = upstreams::open,
 )
+
+/**
+ * Whether this page's journal made the export in [saved], which an earlier version saved without
+ * naming its journal. The question carries nothing about it: the journal answers a phone only about
+ * that phone's own export. Null when the answer settles nothing. Call off the main thread.
+ */
+internal fun PageJournal.madeExport(saved: PersistedExportState): Boolean? {
+    if (!stillCurrent()) return null
+    val upstream = open()
+    val response = try {
+        if (!stillCurrent()) return null
+        upstream.request("GET", "/app/export/api/state", emptyMap(), null)
+    } finally {
+        runCatching { upstream.close() }
+    }
+    if (!stillCurrent() || response.status != 200) return null
+    val state = parseJson(response.bodyText()) as? Map<*, *> ?: return null
+    return when (state["status"]) {
+        "ready" -> {
+            val ready = (state["ready"] as? Map<*, *>)?.let { JournalExportStartRequest.parse(it) } ?: return null
+            ready.exportId == saved.exportId && ready.downloadPath == saved.downloadPath &&
+                ready.sizeBytes == saved.sizeBytes && ready.sha256 == saved.sha256 && ready.etag == saved.etag
+        }
+        // The journal keeps one export, and none is ready when it says any of these to the phone it made one for.
+        "idle", "preparing", "expired", "failed", "cancelled", "erased_invalidated" -> false
+        else -> null
+    }
+}
 
 /**
  * Saves one file from a journal page into the document the owner picked. True only when the whole

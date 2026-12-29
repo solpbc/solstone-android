@@ -31,12 +31,13 @@ class KeyedJournal private constructor(
     private val loadConfirmed: () -> KeyedSetup.StoredPairing?,
     private val onCleared: () -> Unit = {},
     private val onOriginInvalidated: () -> Unit = {},
+    private val loadVacant: () -> Boolean = { false },
 ) {
     internal constructor(
         setup: KeyedSetup,
         onCleared: () -> Unit = {},
         onOriginInvalidated: () -> Unit = {},
-    ) : this(setup, State(), setup::confirmedPairing, onCleared, onOriginInvalidated)
+    ) : this(setup, State(), setup::confirmedPairing, onCleared, onOriginInvalidated, setup::vacant)
 
     internal companion object {
         fun forTest(
@@ -44,7 +45,8 @@ class KeyedJournal private constructor(
             confirmed: () -> KeyedSetup.StoredPairing? = { null },
             onCleared: () -> Unit = {},
             onOriginInvalidated: () -> Unit = {},
-        ): KeyedJournal = KeyedJournal(null, state, confirmed, onCleared, onOriginInvalidated)
+            vacant: () -> Boolean = { false },
+        ): KeyedJournal = KeyedJournal(null, state, confirmed, onCleared, onOriginInvalidated, vacant)
     }
 
     val observed = state.observed
@@ -118,7 +120,7 @@ class KeyedJournal private constructor(
     }
 
     /** See [KeyedSetup.vacant]. Call off the main thread. */
-    fun vacant(): Boolean = setup?.vacant() == true
+    fun vacant(): Boolean = loadVacant()
 
     /**
      * Atomically reads the currently admitted pairing together with the session epoch that authorizes it.

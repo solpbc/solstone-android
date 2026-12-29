@@ -27,6 +27,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - on some phones, a file you brought in through a page in your journal could disappear from that page once it arrived. the page now shows that it's in your journal.
 - if you'd changed an unfinished journal export file, continuing or canceling the export could add to it or delete it. the app now checks that the file holds only what it saved. if it doesn't, or the app can't tell, it leaves the file alone.
 - pausing a journal export could leave it looking like it was still saving, with no resume button. it now stays paused until you resume or cancel it.
+- if the app restarted while a journal export was paused, resuming could fail and delete the unfinished file. if you'd paired with another journal by then, the app could ask that one for the export. resuming now continues the unfinished file. if you've paired with another journal, the export ends and that journal isn't asked for it.
 - notifications from your journal could stay on screen after you turned them off or unpaired your phone, if the app couldn't write to phone storage. they now clear, including after the app restarts.
 
 ## [2.1.85] - 2026-12-29

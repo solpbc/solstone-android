@@ -4,12 +4,9 @@
 package app.solstone.observer.phone
 
 import androidx.compose.runtime.Composable
-import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
-import app.solstone.core.model.DirectEndpoint
 import app.solstone.core.model.IdentityState
-import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.BrowserRequestBodySource
 import app.solstone.core.pl.browser.BrowserResponseSink
@@ -18,7 +15,6 @@ import app.solstone.core.pl.browser.JournalBrowserOriginKeeper
 import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.platform.identity.file.FilePairingGraph
 import app.solstone.platform.identity.file.KeyedSetup
-import app.solstone.platform.identity.file.SecretProtector
 import app.solstone.platform.work.JournalBrowserUpstreamAdapter
 import java.io.File
 import java.io.IOException
@@ -131,7 +127,7 @@ class PageDownloadTest {
     }
 
     private class AdmittingHost(private val connect: () -> JournalBrowserUpstream) : KeyedJournalBrowserHost {
-        val pairing = PairingGeneration("first", "sha256:first")
+        val pairing = pairingOf("first")
         var epoch = 1L
 
         @Composable
@@ -147,44 +143,8 @@ class PageDownloadTest {
         override fun reconnectIfConfirmed() {}
     }
 
-    private fun committedPairing(instance: String): FilePairingGraph {
-        val at = File(dir, "pairing-${made++}").apply { mkdirs() }
-        return FilePairingGraph(
-            identityFile = File(at, "identity.tsv"),
-            credentialFile = File(at, "credential.pem"),
-            endpointFile = File(at, "endpoint.txt"),
-            commitMarkerFile = File(at, "pairing.commit"),
-            protector = object : SecretProtector {
-                override fun protect(plaintext: ByteArray) = plaintext
-                override fun unprotect(wrapped: ByteArray) = wrapped
-            },
-        ).also { it.pair(instance) }
-    }
-
-    private fun FilePairingGraph.pair(instance: String) {
-        val certificate = "-----BEGIN CERTIFICATE-----\n$instance\n-----END CERTIFICATE-----\n"
-        installOrReplace(
-            PairedHome(
-                instanceId = instance,
-                homeLabel = "Home",
-                relayOrigin = null,
-                caChainFingerprint = "sha256:ca",
-                clientCertFingerprint = "sha256:$instance",
-                observerHandle = null,
-                deviceToken = null,
-                expiresAt = null,
-                state = IdentityState.PAIRED,
-            ),
-            ClientCredential(
-                privateKeyPem = "-----BEGIN PRIVATE KEY-----\nkey\n-----END PRIVATE KEY-----\n",
-                clientCertPem = certificate,
-                caChainPem = listOf(certificate),
-            ),
-            DirectEndpoint("192.0.2.1", 7657),
-            true,
-        )
-        assertEquals(instance, (currentSnapshot() as PairingGraphSnapshot.Committed).pairing.instanceId)
-    }
+    private fun committedPairing(instance: String): FilePairingGraph =
+        pairingOnDisk(File(dir, "pairing-${made++}").apply { mkdirs() }).also { it.pair(instance) }
 
     private fun picked(content: String = ""): File = File(dir, "picked-${made++}").apply { writeText(content) }
 

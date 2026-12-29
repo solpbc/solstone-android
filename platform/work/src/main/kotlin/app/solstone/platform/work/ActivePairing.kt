@@ -11,6 +11,8 @@ import app.solstone.core.identity.SubscriptionHandle
 import app.solstone.core.identity.confirmedFor
 import app.solstone.core.model.IdentityState
 import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.browser.JournalBrowserUpstream
+import app.solstone.core.pl.browser.JournalBrowserUpstreamFactory
 import app.solstone.core.pl.openPairingClient
 import app.solstone.platform.identity.file.KeyedSetup
 import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
@@ -242,6 +244,65 @@ fun SyncStores.openAuthorizedClient(
         }
         openAuthenticatedLeaseClient(lease)
     }
+}
+
+/**
+ * Whether [expected] is the pairing this phone holds, connected or not. Null when it can't tell yet,
+ * because the newer pairing is offline or a store can't be read: don't send or end anything on that.
+ * Call off the main thread.
+ */
+fun SyncStores.holdsPairing(expected: PairingGeneration): Boolean? {
+    val older = when (val snapshot = publisher.currentSnapshot()) {
+        is PairingGraphSnapshot.Committed ->
+            snapshot.pairing == expected && snapshot.home.state == IdentityState.PAIRED
+        is PairingGraphSnapshot.Absent -> false
+        is PairingGraphSnapshot.Uncertain -> null
+    }
+    val keyed = activeKeyedJournal() ?: return older
+    val state = keyed.observed.value
+    if (state is KeyedJournal.Removed) return false
+    if (state is KeyedJournal.Admission && state.isAlive()) return state.pairing == expected
+    val stored = keyed.confirmedPairing()
+    return when {
+        stored != null -> if (stored.pairing == expected) null else false
+        state !== KeyedJournal.Empty -> null
+        // With nothing stored, only a newer slot known to be empty makes the older answer final.
+        else -> older.takeIf { it == true || keyed.vacant() }
+    }
+}
+
+/** A browser connection to one journal, and whether it goes through the relay. */
+class PairedBrowser(val upstream: JournalBrowserUpstream, val isRelay: Boolean)
+
+/**
+ * Opens a browser connection to [expected] and no other journal, reconnecting a newer pairing that
+ * is only offline. Call off the main thread.
+ */
+fun SyncStores.openPairedBrowser(
+    expected: PairingGeneration,
+    stop: () -> Boolean = { false },
+    older: (onLegOpened: (Boolean) -> Unit) -> JournalBrowserUpstreamFactory = { onLegOpened ->
+        JournalBrowserUpstreamAdapter(publisher, handshakeGuard, onLegOpened = onLegOpened)
+    },
+): PairedBrowser {
+    if (stop()) throw IOException("pairing unavailable")
+    val keyed = activeKeyedJournal()
+    if (keyed != null) {
+        val live = keyed.observed.value as? KeyedJournal.Admission
+        // A poisoned admission can still be published until current() retires it.
+        val admission = when {
+            live?.pairing == expected && live.current() -> live
+            keyed.confirmedPairing()?.pairing == expected ->
+                acquireKeyed(expected, stop) as? KeyedJournal.Admission ?: throw IOException("offline")
+            else -> null
+        }
+        if (admission != null) return PairedBrowser(admission.browser(), admission.isRelay)
+    }
+    val committed = (publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.pairing
+    if (committed != expected || holdsPairing(expected) != true) throw IOException("pairing unavailable")
+    var isRelay = false
+    val upstream = older { isRelay = it }.open()
+    return PairedBrowser(upstream, isRelay)
 }
 
 /**

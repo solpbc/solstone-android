@@ -210,7 +210,8 @@ class JournalExportRuntimeTest {
         // executor: real JobScheduler UIDT ExportDownloadJobService on API 34+, and real fallback
         // background executor + standalone notification lifecycle on API 26–33.
         val manager = JournalExportTransferManager(
-            upstreamOpener = ExportUpstreamOpener { OpenedExportUpstream(upstream, "local") },
+            holds = { true },
+            upstreamOpener = ExportUpstreamOpener { _, _ -> OpenedExportUpstream(upstream, "local") },
             spaceProbe = { 1L }, // Tiny internal probe must NOT block when SAF fstatvfs reports plenty
             destinationReopener = { u, name -> SafExportDestination(context, android.net.Uri.parse(u), name) },
             stateStore = ExportStateStore(stateFile),
@@ -331,7 +332,8 @@ class JournalExportRuntimeTest {
             val upstream = ScriptedRuntimeUpstream(payload, "\"$sha\"", split, goneAfterFirstAttempt = true)
             val stateFile = File(context.cacheDir, "export-runtime-expired.json").apply { delete() }
             val manager = JournalExportTransferManager(
-                upstreamOpener = ExportUpstreamOpener { OpenedExportUpstream(upstream, "local") },
+                holds = { true },
+                upstreamOpener = ExportUpstreamOpener { _, _ -> OpenedExportUpstream(upstream, "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { u, name -> SafExportDestination(context, android.net.Uri.parse(u), name) },
                 stateStore = ExportStateStore(stateFile),
@@ -385,7 +387,8 @@ class JournalExportRuntimeTest {
         val stateFile = File(context.cacheDir, "export-runtime-writeonly.json").apply { delete() }
 
         val manager = JournalExportTransferManager(
-            upstreamOpener = ExportUpstreamOpener { OpenedExportUpstream(upstream, "local") },
+            holds = { true },
+            upstreamOpener = ExportUpstreamOpener { _, _ -> OpenedExportUpstream(upstream, "local") },
             spaceProbe = { 500_000_000L },
             destinationReopener = { u, name -> SafExportDestination(context, android.net.Uri.parse(u), name) },
             stateStore = ExportStateStore(stateFile),
@@ -478,7 +481,8 @@ class JournalExportRuntimeTest {
         )
         val stateFile = File(context.cacheDir, "export-runtime-unvalidated.json").apply { delete() }
         val localManager = JournalExportTransferManager(
-            upstreamOpener = ExportUpstreamOpener { OpenedExportUpstream(upstream, "local") },
+            holds = { true },
+            upstreamOpener = ExportUpstreamOpener { _, _ -> OpenedExportUpstream(upstream, "local") },
             spaceProbe = { 500_000_000L },
             destinationReopener = { u, name -> SafExportDestination(context, android.net.Uri.parse(u), name) },
             stateStore = ExportStateStore(stateFile),
@@ -529,7 +533,8 @@ class JournalExportRuntimeTest {
         val offDest = SafExportDestination(context, TestExportDocumentsProvider.documentUri(offDocId), "solstone-journal-offline.zip")
         val offStateFile = File(context.cacheDir, "export-runtime-offline.json").apply { delete() }
         val offlineManager = JournalExportTransferManager(
-            upstreamOpener = ExportUpstreamOpener { throw java.io.IOException("journal unreachable") },
+            holds = { true },
+            upstreamOpener = ExportUpstreamOpener { _, _ -> throw java.io.IOException("journal unreachable") },
             spaceProbe = { 500_000_000L },
             destinationReopener = { u, name -> SafExportDestination(context, android.net.Uri.parse(u), name) },
             stateStore = ExportStateStore(offStateFile),

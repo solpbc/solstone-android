@@ -116,7 +116,8 @@ class ImportPaneSourceSnapshotTest {
         override fun obtainPushKey(generation: PairingGeneration): ObtainResult = ObtainResult.Obtained(ByteArray(0))
     }
 
-    private fun buildStores(publisher: StaticPublisher, version: JournalVersionRecord?): SyncStores {
+    internal fun <P> buildStores(publisher: P, version: JournalVersionRecord?): SyncStores
+        where P : PairingPublisher, P : PushKeyAccess {
         val throwingIdentity = object : IdentityStore {
             override fun load(): PairedHome? = error("identityStore.load must not be called")
             override fun save(home: PairedHome) = error("unused")

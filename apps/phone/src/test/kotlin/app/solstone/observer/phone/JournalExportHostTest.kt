@@ -166,7 +166,8 @@ class JournalExportHostTest {
             val scheduledRuns = mutableListOf<Long>()
 
             val manager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(upstream, "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(upstream, "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, name -> FileExportDestination(destFile, name) },
                 stateStore = stateStore,
@@ -182,7 +183,11 @@ class JournalExportHostTest {
                     }
                 },
             )
-            val exportHost = JournalExportHost(exportContract, manager) { _, onPicked -> onPicked(dest) }
+            val exportHost = JournalExportHost(
+                exportContract,
+                manager,
+                PageJournal(EXPORT_JOURNAL, stillCurrent = { true }, open = { error("not asked") }),
+            ) { _, onPicked -> onPicked(dest) }
             val pushedEvents = mutableListOf<Map<*, *>>()
             exportHost.attachEventSink { json -> pushedEvents += parseJson(json) as Map<*, *> }
 
@@ -231,7 +236,8 @@ class JournalExportHostTest {
             // Simulate Android 12 (API 31): UIDT scheduler must NOT be invoked; direct path runs and pauses on drop.
             val uidtInvoked = AtomicInteger(0)
             val firstManager = JournalExportTransferManager(
-                upstreamOpener = {
+                holds = { true },
+                upstreamOpener = { _, _ ->
                     OpenedExportUpstream(
                         ScriptedExportUpstream(payload, etag, truncateFirstAttemptAt = 65_536, attempts = attempts, seenHeaders = seenHeaders),
                         "local",
@@ -274,7 +280,8 @@ class JournalExportHostTest {
 
             // Simulate process restart on API 31: a fresh manager restores the paused state and resumes via Range + If-Range.
             val restoredManager = JournalExportTransferManager(
-                upstreamOpener = {
+                holds = { true },
+                upstreamOpener = { _, _ ->
                     OpenedExportUpstream(
                         ScriptedExportUpstream(payload, etag, truncateFirstAttemptAt = 65_536, attempts = attempts, seenHeaders = seenHeaders),
                         "local",
@@ -321,7 +328,8 @@ class JournalExportHostTest {
             val transportRef = AtomicReference("local")
 
             val manager = JournalExportTransferManager(
-                upstreamOpener = {
+                holds = { true },
+                upstreamOpener = { _, _ ->
                     OpenedExportUpstream(
                         ScriptedExportUpstream(payload, etag, truncateFirstAttemptAt = 32_768, attempts = attempts),
                         transportRef.get(),
@@ -377,7 +385,8 @@ class JournalExportHostTest {
             lowFile.writeBytes(ByteArray(0))
             val lowDest = FileExportDestination(lowFile, availableSpaceBytes = 1024L)
             val lowManager = JournalExportTransferManager(
-                upstreamOpener = { error("must not open upstream when space insufficient") },
+                holds = { true },
+                upstreamOpener = { _, _ -> error("must not open upstream when space insufficient") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, name -> FileExportDestination(lowFile, name, availableSpaceBytes = 1024L) },
                 stateStore = ExportStateStore(File(dir, "low.json")),
@@ -409,7 +418,8 @@ class JournalExportHostTest {
             val goneFile = File(dir, "gone.zip")
             val goneDest = FileExportDestination(goneFile)
             val goneManager = JournalExportTransferManager(
-                upstreamOpener = {
+                holds = { true },
+                upstreamOpener = { _, _ ->
                     OpenedExportUpstream(
                         ScriptedExportUpstream(
                             payload = ByteArray(0),
@@ -495,7 +505,8 @@ class JournalExportHostTest {
             val postedPaused = mutableListOf<Pair<JournalExportStatusSnapshot, String>>()
 
             val manager = JournalExportTransferManager(
-                upstreamOpener = {
+                holds = { true },
+                upstreamOpener = { _, _ ->
                     OpenedExportUpstream(
                         ScriptedExportUpstream(payload, etag, truncateFirstAttemptAt = 32_768, attempts = attempts),
                         "local",
@@ -566,7 +577,8 @@ class JournalExportHostTest {
                 truncateStoredOnCloseTo = 0L,
             )
             val manager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> dest },
                 stateStore = ExportStateStore(File(dir, "state.json")),
@@ -617,7 +629,8 @@ class JournalExportHostTest {
                 failOnClose = true,
             )
             val manager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> dest },
                 stateStore = ExportStateStore(File(dir, "state.json")),
@@ -664,7 +677,8 @@ class JournalExportHostTest {
             val handoffFile = File(dir, "write-only.zip")
             val handoffDest = FileExportDestination(handoffFile, allowReadBack = false)
             val handoffManager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> handoffDest },
                 stateStore = ExportStateStore(File(dir, "handoff.json")),
@@ -697,7 +711,8 @@ class JournalExportHostTest {
             val truncFile = File(dir, "truncated.zip")
             val truncDest = FileExportDestination(truncFile, allowReadBack = true, truncateStoredOnCloseTo = 0L)
             val truncManager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> truncDest },
                 stateStore = ExportStateStore(File(dir, "trunc.json")),
@@ -744,7 +759,8 @@ class JournalExportHostTest {
                 val destFile = File(dir, "$label.zip")
                 val dest = FileExportDestination(destFile, availableSpaceBytes = destSpace)
                 val manager = JournalExportTransferManager(
-                    upstreamOpener = { OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
+                    holds = { true },
+                    upstreamOpener = { _, _ -> OpenedExportUpstream(ScriptedExportUpstream(payload, etag), "local") },
                     spaceProbe = { 1024L },
                     destinationReopener = { _, _ -> dest },
                     stateStore = ExportStateStore(File(dir, "$label.json")),
@@ -806,7 +822,8 @@ class JournalExportHostTest {
             val cleanup = mutableListOf<Runnable>()
             var reopened = dest
             fun manager(source: ScriptedExportUpstream, drain: () -> Boolean = { false }) = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(source, "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(source, "local") },
                 spaceProbe = { 500_000_000L }, destinationReopener = { _, _ -> reopened },
                 scheduleCleanup = { cleanup.add(it) },
                 stateStore = state, drainClosed = drain,
@@ -972,7 +989,8 @@ class JournalExportHostTest {
             val dest = FileExportDestination(destFile)
             val attempts = AtomicInteger(0)
             val manager = JournalExportTransferManager(
-                upstreamOpener = {
+                holds = { true },
+                upstreamOpener = { _, _ ->
                     OpenedExportUpstream(
                         ScriptedExportUpstream(
                             payload = payload,
@@ -1043,6 +1061,7 @@ class JournalExportHostTest {
                     bytesWritten = payload.size.toLong(),
                     initialTransport = "local",
                     pauseReason = "paused",
+                    journal = EXPORT_JOURNAL,
                 ),
             )
 
@@ -1051,7 +1070,8 @@ class JournalExportHostTest {
             val fallbackRuns = AtomicInteger(0)
             val probeUpstream = ScriptedExportUpstream(payload, "\"sha256-$sha\"")
             val api31Manager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(probeUpstream, "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(probeUpstream, "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> dest },
                 stateStore = stateStore,
@@ -1099,7 +1119,8 @@ class JournalExportHostTest {
             val uidt34Count = AtomicInteger(0)
             val fallback34Count = AtomicInteger(0)
             val api34Manager = JournalExportTransferManager(
-                upstreamOpener = { error("not needed when UIDT schedules") },
+                holds = { true },
+                upstreamOpener = { _, _ -> error("not needed when UIDT schedules") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> dest },
                 stateStore = ExportStateStore(File(dir, "state34.json")),
@@ -1161,7 +1182,8 @@ class JournalExportHostTest {
             val outFile = File(dir, "local-lan.zip")
             val dest = FileExportDestination(outFile)
             val localManager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(upstream, "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(upstream, "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> dest },
                 stateStore = ExportStateStore(File(dir, "local-state.json")),
@@ -1225,7 +1247,8 @@ class JournalExportHostTest {
             val disconnectedUidt = AtomicInteger(0)
             val offlineDest = FileExportDestination(File(dir, "offline.zip"))
             val offlineManager = JournalExportTransferManager(
-                upstreamOpener = { throw java.io.IOException("journal unreachable") },
+                holds = { true },
+                upstreamOpener = { _, _ -> throw java.io.IOException("journal unreachable") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> offlineDest },
                 stateStore = ExportStateStore(File(dir, "offline-state.json")),
@@ -1306,6 +1329,7 @@ class JournalExportHostTest {
                         initialTransport = "local",
                         pauseReason = "paused",
                         ownsCreatedDocument = ownsCreatedDocument,
+                        journal = EXPORT_JOURNAL,
                     ),
                 )
                 return store
@@ -1343,7 +1367,8 @@ class JournalExportHostTest {
             val offlineFile = File(dir, "offline-full.zip").apply { writeBytes(payload) }
             val offlineDest = FileExportDestination(offlineFile)
             val offlineManager = JournalExportTransferManager(
-                upstreamOpener = { throw IOException("journal unreachable") },
+                holds = { true },
+                upstreamOpener = { _, _ -> throw IOException("journal unreachable") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> offlineDest },
                 stateStore = saveFullState(File(dir, "s-offline.json"), "exp_off_full", offlineDest, ownsCreatedDocument = true),
@@ -1367,7 +1392,8 @@ class JournalExportHostTest {
                 fixedBody = """{"code":"export_invalidated_by_erasure"}""".toByteArray(),
             )
             val erasedManager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(erasedUpstream, "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(erasedUpstream, "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> erasedDest },
                 stateStore = saveFullState(File(dir, "s-erased.json"), "exp_erased_full", erasedDest, ownsCreatedDocument = true),
@@ -1391,7 +1417,8 @@ class JournalExportHostTest {
             val ok200BodyChunks = AtomicInteger(0)
             val ok200Headers = mutableListOf<List<Pair<String, String>>>()
             val ok200Manager = JournalExportTransferManager(
-                upstreamOpener = {
+                holds = { true },
+                upstreamOpener = { _, _ ->
                     OpenedExportUpstream(
                         raw200Upstream(
                             listOf("Content-Length" to payload.size.toString(), "ETag" to etag),
@@ -1420,7 +1447,8 @@ class JournalExportHostTest {
             val corruptDest = FileExportDestination(corruptFile)
             val corruptBodyChunks = AtomicInteger(0)
             val corruptManager = JournalExportTransferManager(
-                upstreamOpener = {
+                holds = { true },
+                upstreamOpener = { _, _ ->
                     OpenedExportUpstream(
                         raw200Upstream(
                             listOf("Content-Length" to payload.size.toString(), "ETag" to etag),
@@ -1455,7 +1483,8 @@ class JournalExportHostTest {
                 val d = FileExportDestination(f)
                 val bodyChunks = AtomicInteger(0)
                 val mgr = JournalExportTransferManager(
-                    upstreamOpener = {
+                    holds = { true },
+                    upstreamOpener = { _, _ ->
                         OpenedExportUpstream(
                             raw200Upstream(respHeaders, bodyChunksEmitted = bodyChunks, seenHeaders = mutableListOf()),
                             "local",
@@ -1504,7 +1533,8 @@ class JournalExportHostTest {
                     override fun close() {}
                 }
                 val absentEtagManager = JournalExportTransferManager(
-                    upstreamOpener = { OpenedExportUpstream(shortInterruptedUpstream, "local") },
+                    holds = { true },
+                    upstreamOpener = { _, _ -> OpenedExportUpstream(shortInterruptedUpstream, "local") },
                     spaceProbe = { 500_000_000L },
                     destinationReopener = { _, _ -> absentEtagDest },
                     stateStore = saveFullState(File(dir, "s-$label.json"), "exp_$label", absentEtagDest, ownsCreatedDocument = true),
@@ -1524,7 +1554,8 @@ class JournalExportHostTest {
             val r416File = File(dir, "r416.zip").apply { writeBytes(payload) }
             val r416Dest = FileExportDestination(r416File)
             val r416Manager = JournalExportTransferManager(
-                upstreamOpener = {
+                holds = { true },
+                upstreamOpener = { _, _ ->
                     OpenedExportUpstream(
                         ScriptedExportUpstream(ByteArray(0), etag, fixedStatus = 416),
                         "local",
@@ -1549,7 +1580,8 @@ class JournalExportHostTest {
             val woDest = FileExportDestination(woFile, allowReadBack = false)
             val woProbeUpstream = ScriptedExportUpstream(payload, etag)
             val woManager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(woProbeUpstream, "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(woProbeUpstream, "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> woDest },
                 stateStore = saveFullState(File(dir, "s-wo.json"), "exp_wo_resumed", woDest, ownsCreatedDocument = true),
@@ -1569,7 +1601,8 @@ class JournalExportHostTest {
             val existingFile = File(dir, "preexisting.zip").apply { writeBytes(existingBytes) }
             val existingDest = FileExportDestination(existingFile, availableSpaceBytes = 1024L)
             val existingManager = JournalExportTransferManager(
-                upstreamOpener = { error("must fail space check before upstream") },
+                holds = { true },
+                upstreamOpener = { _, _ -> error("must fail space check before upstream") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> existingDest },
                 stateStore = ExportStateStore(File(dir, "s-existing.json")),
@@ -1631,7 +1664,8 @@ class JournalExportHostTest {
                 override fun close() {}
             }
             val dropProbeManager = JournalExportTransferManager(
-                upstreamOpener = { OpenedExportUpstream(dropProbeUpstream, "local") },
+                holds = { true },
+                upstreamOpener = { _, _ -> OpenedExportUpstream(dropProbeUpstream, "local") },
                 spaceProbe = { 500_000_000L },
                 destinationReopener = { _, _ -> dropProbeDest },
                 stateStore = saveFullState(File(dir, "s-drop-probe.json"), "exp_drop_probe", dropProbeDest, ownsCreatedDocument = true),

@@ -62,7 +62,8 @@ class ExportOwnershipTest {
         val shown get() = manager.currentSnapshot()
 
         fun open() = JournalExportTransferManager(
-            upstreamOpener = { OpenedExportUpstream(Connection(), "local") },
+            holds = { true },
+            upstreamOpener = { _, _ -> OpenedExportUpstream(Connection(), "local") },
             spaceProbe = { 500_000_000L },
             destinationReopener = { _, _ -> doc },
             stateStore = state,
@@ -309,6 +310,7 @@ class ExportOwnershipTest {
         for (ranges in listOf(true, false)) {
             val fresh = Phone()
             fresh.doc.restless = true
+            assertTrue(fresh.doc.file.createNewFile(), "the picker leaves an empty document")
             fresh.start()
             fresh.assertSaved("new")
 
@@ -437,6 +439,8 @@ class ExportOwnershipTest {
         assertEquals("idle", cancelled.shown.phase)
     }
 
+    private val journalFields = ""","journal_instance":"home","journal_certificate":"sha256:home""""
+
     private fun olderState(phone: Phone, extra: String = "") {
         phone.stateFile.writeText(
             """{"export_id":"exp_test","download_path":"/app/export/api/ready/exp_test/download",""" +
@@ -451,21 +455,21 @@ class ExportOwnershipTest {
     fun aPartialFromAnOlderVersionIsProvenAgainstTheJournalOrKept() {
         val same = Phone()
         same.doc.file.writeText("abc")
-        olderState(same)
+        olderState(same, journalFields)
         same.resume()
         assertEquals(listOf<String?>(null), same.asked)
         same.assertSaved()
 
         val edited = Phone()
         edited.doc.file.writeText("abX")
-        olderState(edited)
+        olderState(edited, journalFields)
         edited.resume()
         edited.assertKept("abX", "dest_write_failed")
         assertEquals(0, edited.doc.writerOpens)
 
         val cancelled = Phone()
         cancelled.doc.file.writeText("abc")
-        olderState(cancelled)
+        olderState(cancelled, journalFields)
         cancelled.cancel()
         assertEquals("abc", cancelled.doc.file.readText())
         assertFalse(cancelled.doc.deleted)

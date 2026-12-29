@@ -15,6 +15,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
+import app.solstone.core.crypto.pem
+import app.solstone.core.crypto.sha256Hex
+import app.solstone.core.identity.ClientCredential
+import app.solstone.core.identity.GraphMutationResult
+import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.model.DirectEndpoint
+import app.solstone.core.model.IdentityState
+import app.solstone.core.model.PairedHome
 import app.solstone.core.model.QueueState
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.observer.scaffold.ObserverAppContainer
@@ -25,7 +33,10 @@ import app.solstone.platform.persistence.room.SegmentFileRow
 import app.solstone.platform.persistence.room.SegmentRow
 import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
 import app.solstone.platform.work.SyncDrainGate
+import app.solstone.platform.work.syncStores
+import app.solstone.testing.JournalLoopbackStandIn
 import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 
 internal const val TEST_DATABASE_NAME = "solstone-persistence.db"
@@ -296,4 +307,47 @@ internal fun pendingEvidenceCount(context: Context): Int {
     } finally {
         db.close()
     }
+}
+
+/** Pairs with [standIn], in place of whatever was paired before. */
+internal fun installTestPairing(
+    context: Context,
+    standIn: JournalLoopbackStandIn,
+    instanceId: String = standIn.instanceId,
+): PairingGeneration {
+    val stores = syncStores(context)
+    val publisher = stores.publisher
+    publisher.forget()
+
+    val clientCert = JournalLoopbackStandIn.signedCertificate(
+        subjectPublicKey = standIn.serverKeyPair.public,
+        issuerKeyPair = standIn.caKeyPair,
+        issuerSubject = "Journal CA",
+        subjectName = "solstone-client",
+        isCa = false,
+    )
+    val home = PairedHome(
+        instanceId = instanceId,
+        homeLabel = "Home",
+        relayOrigin = null,
+        caChainFingerprint = "sha256:ca-1",
+        clientCertFingerprint = "sha256:" + sha256Hex(clientCert.encoded),
+        observerHandle = "obs",
+        deviceToken = null,
+        expiresAt = null,
+        state = IdentityState.PAIRED,
+    )
+    val cred = ClientCredential(
+        privateKeyPem = pem("PRIVATE KEY", standIn.serverKeyPair.private.encoded),
+        clientCertPem = pem("CERTIFICATE", clientCert.encoded),
+        caChainPem = listOf(standIn.caPem),
+    )
+    val result = publisher.installOrReplace(
+        home = home,
+        credential = cred,
+        directEndpoint = DirectEndpoint("127.0.0.1", standIn.port),
+        isDirectAssociated = true,
+    )
+    assertTrue(result is GraphMutationResult.Applied)
+    return PairingGeneration(home.instanceId, home.clientCertFingerprint)
 }
