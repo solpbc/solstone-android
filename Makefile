@@ -33,7 +33,7 @@ test-release:
 ci: test-release check-i18n
 	bash Rust/build.sh test
 	$(GRADLE) --parallel :check \
-	  :core:push:test :core:model:test :core:sources:test :core:segment:test :core:calendar:test :core:obsidian:test :core:screenshots:test :core:folders:test :core:spool:test :core:queue:test :core:diagnostics:test :core:crypto:test :core:pl:test :core:identity:test :core:observer:test :core:metadata:test :core:gate:test :core:watch-courier:test :core:i18n:test :testing:test :platform:camera-still:test \
+	  :core:push:test :core:model:test :core:sources:test :core:segment:test :core:calendar:test :core:obsidian:test :core:screenshots:test :core:folders:test :core:spool:test :core:queue:test :core:diagnostics:test :core:crypto:test :core:json:test :core:pl:test :core:identity:test :core:exif:test :core:glow:test :core:import-client:test :core:observer:test :core:metadata:test :core:gate:test :core:watch-courier:test :core:i18n:test :testing:test :platform:camera-still:test \
 	  :harness:testDebugUnitTest :formfactor:shared:testDebugUnitTest :formfactor:phone:assembleDebug :formfactor:phone:testDebugUnitTest :formfactor:phone:assembleDebugAndroidTest \
 	  :platform:persistence-room:assembleDebug :platform:persistence-room:testDebugUnitTest :platform:persistence-room:assembleDebugAndroidTest \
 	  :platform:pl-transport-conscrypt:assembleDebug :platform:pl-transport-conscrypt:testDebugUnitTest \

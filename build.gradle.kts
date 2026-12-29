@@ -27,7 +27,7 @@ plugins {
 subprojects {
     if (path in setOf(
             ":core:folders",
-            ":core:observer",
+            ":core:import-client",
             ":core:pl",
             ":core:push",
             ":formfactor:phone",

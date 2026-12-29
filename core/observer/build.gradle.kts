@@ -8,9 +8,8 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core:phone-rust"))
-    api(project(":core:i18n"))
     api(project(":core:model"))
+    implementation(project(":core:glow"))
     implementation(project(":core:sources"))
     implementation(project(":core:segment"))
     implementation(project(":core:spool"))

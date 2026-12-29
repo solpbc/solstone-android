@@ -34,8 +34,8 @@ internal fun File.commitJson(value: Any?) = commitBytes(toJson(value).encodeToBy
 internal fun File.json() = parseJson(readText()) as Map<*, *>
 internal fun ByteArray.glowHash() = MessageDigest.getInstance("SHA-256").digest(this)
 internal fun ByteArray.hexDigest() = joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
-internal const val GLOW_ITEM_LIMIT = 2 * 1024 * 1024
-internal const val GLOW_PART_LIMIT = 2 * GLOW_ITEM_LIMIT
+const val GLOW_PART_LIMIT = 4 * 1024 * 1024
+internal const val GLOW_ITEM_LIMIT = GLOW_PART_LIMIT / 2
 
 /** Each directory is private to one foreground session until closed. Recovery
  * only examines abandoned captures at process startup, before new opens. */
@@ -308,6 +308,23 @@ class GlowCapture private constructor(
             dir.forceDirectory()
             publish(dir, packed, queue)
         }
+
+        private fun containedChild(parent: File, id: String): File {
+            require(id.isNotBlank() && id != "." && id != ".." && '/' !in id && '\\' !in id && '\u0000' !in id) {
+                "invalid glow id: $id"
+            }
+            val parentPath = parent.toPath().normalize()
+            val target = parent.resolve(id)
+            val targetPath = target.toPath().normalize()
+            require(targetPath.parent == parentPath && !Files.isSymbolicLink(targetPath)) {
+                "glow path escapes container: $id"
+            }
+            return target
+        }
+
+        fun composeWatch(root: File, id: String) = composeWatch(containedChild(root.resolve("watch"), id))
+
+        fun retireSealed(root: File, id: String) = retire(containedChild(root.resolve("sealed"), id))
 
         // A receipt may be lost even after the phone uploaded the entire glow.
         // Replays must produce identical window IDs, part bytes and finish receipts.

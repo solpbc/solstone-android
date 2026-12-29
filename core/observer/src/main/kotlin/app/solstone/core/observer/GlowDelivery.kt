@@ -9,10 +9,32 @@ import app.solstone.core.pl.StreamingBody
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.parseJournalCapability
 import app.solstone.core.pl.readSystemStatus
+import app.solstone.core.pl.toJson
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.Locale
+
+internal fun File.forceDirectory() = FileChannel.open(toPath()).use { it.force(true) }
+
+internal fun File.commitBytes(bytes: ByteArray) {
+    val parent = checkNotNull(parentFile)
+    parent.mkdirs()
+    val temp = parent.resolve("$name.tmp")
+    FileOutputStream(temp).use { it.write(bytes); it.fd.sync() }
+    Files.move(temp.toPath(), toPath(), StandardCopyOption.ATOMIC_MOVE)
+    parent.forceDirectory()
+}
+
+internal fun File.commitJson(value: Any?) = commitBytes(toJson(value).encodeToByteArray(throwOnInvalidSequence = true))
+internal fun File.json() = parseJson(readText()) as Map<*, *>
+internal fun ByteArray.glowHash() = MessageDigest.getInstance("SHA-256").digest(this)
+internal fun ByteArray.hexDigest() = joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
 
 class GlowBundle private constructor(val stars: ByteArray, val garden: ByteArray, val words: List<String>) {
     companion object {
@@ -181,7 +203,7 @@ class GlowDelivery(
     fun discardConflicts(confirmed: Set<String>): List<Throwable> = synchronized(monitor) {
         val failures = refused().filter { it.name in confirmed }.mapNotNull { marker ->
             runCatching {
-                GlowCapture.retire(root.resolve("sealed").resolve(marker.name))
+                GlowCapture.retireSealed(root, marker.name)
                 cache.resolve("progress").resolve(marker.name).delete()
                 marker.delete()
             }.exceptionOrNull()
@@ -297,7 +319,7 @@ class GlowDelivery(
             }
             if (watch) for (raw in root.resolve("watch").listFiles().orEmpty().filter { it.isDirectory }) {
                 if (!valid()) return GlowResult.CHANGED
-                if (runCatching { GlowCapture.composeWatch(raw) }.isFailure) outcome = GlowResult.RETRY
+                if (runCatching { GlowCapture.composeWatch(root, raw.name) }.isFailure) outcome = GlowResult.RETRY
             }
             for (dir in root.resolve("sealed").listFiles().orEmpty().filter { it.isDirectory }) {
                 if (!valid()) return GlowResult.CHANGED
@@ -391,7 +413,7 @@ class GlowDelivery(
             synchronized(monitor) {
                 if (!current()) return GlowResult.CHANGED
                 if (final) {
-                    GlowCapture.retire(dir)
+                    GlowCapture.retireSealed(root, dir.name)
                     progress.delete()
                     changed()
                     return GlowResult.CLEAN

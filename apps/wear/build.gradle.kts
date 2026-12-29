@@ -92,7 +92,7 @@ dependencies {
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")
 
     implementation(project(":core:i18n"))
-    implementation(project(":core:observer"))
+    implementation(project(":core:glow"))
     implementation(project(":core:watch-courier"))
     implementation(project(":core:segment"))
     implementation(project(":platform:audio"))

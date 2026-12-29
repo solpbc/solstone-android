@@ -39,7 +39,7 @@ dependencies {
     api(project(":core:folders"))
     api(project(":platform:folder-sync"))
     implementation(project(":core:screenshots"))
-    implementation(project(":core:observer"))
+    implementation(project(":core:exif"))
     implementation(project(":core:model"))
     implementation(project(":core:sources"))
     implementation(project(":core:pl"))

@@ -68,7 +68,7 @@ owed=$(printf '%s\n' "$changed" | grep -E "$gated_re" || true)
 # all of them and sent nothing, and every release before 2.1.9 refused real-sized segments on the
 # direct door. It is operator-run, against a bench phone, so this only names the debt — for any
 # change on the path a segment travels, or to what the app is allowed to do.
-send_re='^core/(model|sources|segment|spool|queue|pl|identity|observer)/|^platform/(pl-transport-conscrypt|identity-file|work|persistence-room|audio)/|^apps/phone/(build\.gradle\.kts|src/main/AndroidManifest\.xml)$|^apps/phone/src/main/.*(Pair|Sync|Journal|Transport|Ingest)[A-Za-z]*\.kt$'
+send_re='^core/(model|sources|segment|spool|queue|json|pl|identity|observer|import-client)/|^platform/(pl-transport-conscrypt|identity-file|work|persistence-room|audio)/|^apps/phone/(build\.gradle\.kts|src/main/AndroidManifest\.xml)$|^apps/phone/src/main/.*(Pair|Sync|Journal|Transport|Ingest)[A-Za-z]*\.kt$'
 send_owed=$(printf '%s\n' "$changed" | grep -E "$send_re" || true)
 paired_send_report() {
   [ -n "$send_owed" ] || return 0
