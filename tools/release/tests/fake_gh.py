@@ -78,7 +78,12 @@ def main() -> None:
                 continue
             i += 1
         os.makedirs(outdir, exist_ok=True)
-        shutil.copy(stored_apk, os.path.join(outdir, "phone-real-release.apk"))
+        name = args[args.index("--pattern") + 1]
+        with open(release_path, encoding="utf-8") as handle:
+            release = json.load(handle)
+        if args[2] != release["tagName"] or name not in [a["name"] for a in release["assets"]]:
+            raise SystemExit(1)
+        shutil.copy(stored_apk, os.path.join(outdir, name))
         return
     if action == "release edit":
         data = json.load(open(release_path, encoding="utf-8"))

@@ -258,30 +258,12 @@ tasks.register("verifySolstoneGateBuildReceipts") {
     }
 }
 
-tasks.register("verifyJournalWebHostContractAsset") {
+tasks.register<Exec>("verifyJournalWebHostContractAsset") {
     group = "verification"
     dependsOn("assembleRealDebug")
-    doLast {
-        val apk = layout.buildDirectory
-            .file("outputs/apk/real/debug/phone-real-debug.apk")
-            .get()
-            .asFile
-        val expectedAssets = listOf(
-            "assets/journal-web-host/host-contract.json" to file("src/main/assets/journal-web-host/host-contract.json").readBytes(),
-            "assets/journal-web-host/export-host-contract.json" to file("src/main/assets/journal-web-host/export-host-contract.json").readBytes(),
-            "assets/journal-web-host/tile-host-contract.json" to file("src/main/assets/journal-web-host/tile-host-contract.json").readBytes(),
-            "assets/journal-web-host/back-host-contract.json" to file("src/main/assets/journal-web-host/back-host-contract.json").readBytes(),
-        )
-        ZipFile(apk).use { zip ->
-            for ((assetPath, source) in expectedAssets) {
-                val entry = requireNotNull(zip.getEntry(assetPath)) {
-                    "missing journal web host contract asset $assetPath in $apk"
-                }
-                val actual = zip.getInputStream(entry).use { it.readBytes() }
-                check(actual.contentEquals(source)) { "journal web host contract asset mismatch ($assetPath) in $apk" }
-            }
-        }
-    }
+    workingDir = rootDir
+    val apk = layout.buildDirectory.file("outputs/apk/real/debug/phone-real-debug.apk")
+    commandLine("python3", "tools/gate/verify-journal-web-host-contract.py", "--apk", apk.get().asFile)
 }
 
 tasks.register("checkPushPresentationPackaging") {

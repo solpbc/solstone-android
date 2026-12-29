@@ -19,7 +19,6 @@ export LC_ALL=C
 
 GH_BIN="${GH_BIN:-gh}"
 GH_REPO="${GH_REPO:-solpbc/solstone-android}"
-ASSET_NAME="${ASSET_NAME:-phone-real-release.apk}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 die() {
@@ -40,8 +39,9 @@ destination="$2"
 surface="${SURFACE:-phone}"
 config="$SCRIPT_DIR/surface.py"
 tag_prefix=$("$PYTHON_BIN" "$config" config "$surface" tag_prefix)
-product=$("$PYTHON_BIN" "$config" config "$surface" product)
-if [[ "$surface" == "wear" ]]; then ASSET_NAME="$product-$version.apk"; fi
+if [[ "$surface" == "wear" || -z "${ASSET_NAME:-}" ]]; then
+    ASSET_NAME=$("$PYTHON_BIN" "$config" apk-name "$surface" "$version")
+fi
 tag="$tag_prefix$version"
 
 recorded="$("$GH_BIN" release view "$tag" --repo "$GH_REPO" --json assets)" ||

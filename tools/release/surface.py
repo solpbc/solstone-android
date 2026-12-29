@@ -62,6 +62,9 @@ def main():
     config = commands.add_parser("config")
     config.add_argument("surface", choices=SURFACES)
     config.add_argument("key", choices=next(iter(SURFACES.values())).keys())
+    asset = commands.add_parser("apk-name")
+    asset.add_argument("surface", choices=SURFACES)
+    asset.add_argument("version")
     check = commands.add_parser("check-code")
     check.add_argument("surface", choices=SURFACES)
     check.add_argument("code", type=int)
@@ -73,6 +76,11 @@ def main():
     try:
         if args.command == "config":
             print(SURFACES[args.surface][args.key])
+        elif args.command == "apk-name":
+            if args.surface == "phone" and tuple(map(int, args.version.split("."))) <= (2, 1, 1):
+                print("phone-real-release.apk")
+            else:
+                print(f"{SURFACES[args.surface]['product']}-{args.version}.apk")
         elif args.command == "check-code":
             validate_code(args.surface, args.code)
         else:

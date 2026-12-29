@@ -2976,7 +2976,7 @@ fun Project.registerRealReleasePushDexCheck() {
                 ?.firstOrNull { it.canExecute() }
                 ?: throw GradleException("dexdump binary not found under ${buildToolsDir.absolutePath}")
 
-            var totalClasses = 0
+            val descriptor = Regex("""Class descriptor\s*:\s*'(L[^';]+;)'""")
             var dexCount = 0
             val classDescriptors = mutableListOf<String>()
 
@@ -2992,25 +2992,39 @@ fun Project.registerRealReleasePushDexCheck() {
                 tempDir.mkdirs()
                 dexEntries.forEach { entry ->
                     val tempDex = File(tempDir, entry.name)
-                    zip.getInputStream(entry).use { input ->
-                        tempDex.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    val process = ProcessBuilder(dexdump.absolutePath, tempDex.absolutePath)
-                        .redirectErrorStream(true)
-                        .start()
-                    val output = process.inputStream.bufferedReader().use { it.readText() }
-                    process.waitFor()
-                    tempDex.delete()
+                    try {
+                        zip.getInputStream(entry).use { input ->
+                            tempDex.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        val process = ProcessBuilder(dexdump.absolutePath, tempDex.absolutePath)
+                            .redirectError(ProcessBuilder.Redirect.INHERIT)
+                            .start()
+                        val output = process.inputStream.bufferedReader().use { it.readText() }
+                        val status = process.waitFor()
+                        check(status == 0) { "dexdump exited $status for ${entry.name} in ${apk.name}" }
 
-                    val descriptorRegex = Regex("""Class descriptor\s*:\s*'([^']+)'""")
-                    descriptorRegex.findAll(output).forEach { match ->
-                        totalClasses++
-                        classDescriptors += match.groupValues[1]
+                        val classes = mutableListOf<String>()
+                        var classCount = 0
+                        for (line in output.lineSequence()) {
+                            if (line.startsWith("Class #")) classCount++
+                            val field = line.trim()
+                            if (field.startsWith("Class descriptor")) {
+                                val match = descriptor.matchEntire(field)
+                                    ?: error("Malformed class descriptor in ${entry.name} in ${apk.name}")
+                                classes += match.groupValues[1]
+                            }
+                        }
+                        check(classCount > 0 && classes.size == classCount) {
+                            "Incomplete dexdump for ${entry.name} in ${apk.name}: ${classes.size} descriptors for $classCount classes"
+                        }
+                        classDescriptors += classes
+                    } finally {
+                        tempDex.delete()
                     }
                 }
             }
 
-            println("Scanned $totalClasses classes across $dexCount dex files in ${apk.name}")
+            println("Scanned ${classDescriptors.size} classes across $dexCount dex files in ${apk.name}")
 
             val allowedGmsCoordinates = setOf(
                 "com.google.android.gms:play-services-wearable:20.0.1",
