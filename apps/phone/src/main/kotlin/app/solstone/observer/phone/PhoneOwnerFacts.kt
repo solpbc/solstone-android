@@ -18,9 +18,12 @@ import app.solstone.observer.harness.WishStoreState
 private val DEFAULT_RELAY_HTTPS_BASE: String? =
     parseProductionRelayOrigin("https://link.solstone.app")?.httpsBase
 
+private fun isDefaultRelayOrigin(relayOrigin: String?): Boolean =
+    relayOrigin?.let(::parseProductionRelayOrigin)?.httpsBase == DEFAULT_RELAY_HTTPS_BASE
+
 internal fun keyedRouteKey(isRelay: Boolean, relayOrigin: String?): String = when {
     !isRelay -> "direct"
-    relayOrigin?.let(::parseProductionRelayOrigin)?.httpsBase == DEFAULT_RELAY_HTTPS_BASE -> "relay-sol"
+    isDefaultRelayOrigin(relayOrigin) -> "relay-sol"
     else -> "relay-other"
 }
 
@@ -40,6 +43,7 @@ internal fun phoneJournalFacts(
     check: String? = null,
 ): PhoneJournalFacts {
     val committed = pairing as? PairingGraphSnapshot.Committed
+    val defaultRelay = isDefaultRelayOrigin(committed?.home?.relayOrigin)
     return PhoneJournalFacts(
         version = journalVersionDisplayText(status?.journalVersion),
         // `direct` and `relay` are how the transport is named in code, not how a route is named
@@ -49,9 +53,9 @@ internal fun phoneJournalFacts(
             // ⚠ Both routes live is the case the app knows MOST about, and it was the one case
             // the row went blank on — a dash reads as "we could not determine this".
             committed.isDirectEligible && committed.isRelayEligible ->
-                phoneText("android.phone.source.route.fixed", "route" to if (committed.home.relayOrigin?.let(::parseProductionRelayOrigin)?.httpsBase == DEFAULT_RELAY_HTTPS_BASE) "both-sol" else "both-other")
+                phoneText("android.phone.source.route.fixed", "route" to if (defaultRelay) "both-sol" else "both-other")
             committed.isDirectEligible -> phoneText("android.phone.source.route.fixed", "route" to "direct")
-            committed.isRelayEligible -> phoneText("android.phone.source.route.fixed", "route" to if (committed.home.relayOrigin?.let(::parseProductionRelayOrigin)?.httpsBase == DEFAULT_RELAY_HTTPS_BASE) "relay-sol" else "relay-other")
+            committed.isRelayEligible -> phoneText("android.phone.source.route.fixed", "route" to if (defaultRelay) "relay-sol" else "relay-other")
             else -> phoneText("android.ownerfacts.line")
         },
         connection = when {

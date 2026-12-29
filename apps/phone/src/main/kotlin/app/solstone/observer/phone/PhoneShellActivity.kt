@@ -77,9 +77,21 @@ import app.solstone.observer.formfactor.phone.PhoneCatalogStatus
 import app.solstone.observer.formfactor.phone.PhoneCatalogUiState
 import app.solstone.observer.formfactor.phone.PhoneSharedSourceInfo
 import app.solstone.observer.formfactor.phone.PhoneSourcesCatalogBinding
+import app.solstone.observer.formfactor.phone.PhoneJournalShellActions
+import app.solstone.observer.formfactor.phone.PhoneJournalShellState
+import app.solstone.observer.formfactor.phone.PhoneNavigationInputs
+import app.solstone.observer.formfactor.phone.PhoneObserverDeckState
+import app.solstone.observer.formfactor.phone.PhoneObserverSourceActions
+import app.solstone.observer.formfactor.phone.PhoneScreenVisibility
+import app.solstone.observer.formfactor.phone.PhoneSettingsShellActions
+import app.solstone.observer.formfactor.phone.PhoneSettingsShellState
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
-import app.solstone.observer.formfactor.phone.withAdmission
-import app.solstone.observer.formfactor.phone.withPairingToFinish
+import app.solstone.observer.formfactor.phone.PhoneStatusOverlay
+import app.solstone.observer.formfactor.phone.applyStatusOverlay
+import app.solstone.observer.formfactor.phone.isStatusOnline
+import app.solstone.observer.formfactor.phone.shouldPollImports
+import app.solstone.observer.formfactor.phone.shouldPollIntake
+import app.solstone.observer.formfactor.phone.shouldPollWatch
 import app.solstone.observer.formfactor.phone.mergedStagedReviews
 import app.solstone.core.pl.validInAppJournalOpenPath
 import app.solstone.core.pl.visitedInAppJournalPathFromUrl
@@ -367,7 +379,11 @@ class PhoneShellActivity : ComponentActivity() {
         if (::statusViewModel.isInitialized) statusViewModel.refresh()
     }
     private var wishStoreRefreshEpoch by mutableStateOf(0L)
-    private var notificationsEnabled by mutableStateOf(false)
+    @Volatile internal var lastScreenVisibilityForTest: PhoneScreenVisibility = PhoneScreenVisibility.Hidden
+        private set
+    internal val importPollTicksForTest = java.util.concurrent.atomic.AtomicInteger(0)
+    internal val intakePollTicksForTest = java.util.concurrent.atomic.AtomicInteger(0)
+    internal val watchPollTicksForTest = java.util.concurrent.atomic.AtomicInteger(0)
     private var appNotificationsAllowed by mutableStateOf(false)
     private var journalChannelBlocked by mutableStateOf(false)
     private var notificationTestSent by mutableStateOf(false)
@@ -873,13 +889,20 @@ class PhoneShellActivity : ComponentActivity() {
 
     private fun refreshImports() {
         if (!::container.isInitialized) return
-        val keyedOnline = ::stores.isInitialized && stores.keyedEnabled &&
+        val keyedEnabled = ::stores.isInitialized && stores.keyedEnabled
+        val keyedAlive = keyedEnabled &&
             (stores.keyedJournal().observed.value as? KeyedJournal.Admission)?.isAlive() == true
-        lastKnownOnlineForImports = keyedOnline || if (::statusViewModel.isInitialized) {
+        val statusOnline = if (::statusViewModel.isInitialized) {
             (statusViewModel.statusState as? LoadState.Loaded)?.value?.status?.online ?: true
         } else {
             true
         }
+        lastKnownOnlineForImports = isJournalConnectivityOnline(
+            statusOnline = statusOnline,
+            keyedSyncEnabled = keyedEnabled,
+            ageGateClosed = AgeSignalGate.closed(),
+            keyedAdmissionAlive = keyedAlive,
+        )
         importsRefreshChannel.trigger()
     }
 
@@ -1765,9 +1788,15 @@ class PhoneShellActivity : ComponentActivity() {
             delegate = container.sources,
             readNotice = { intake.audioOffNotices.read() },
         )
+        val phoneApp = application as PhoneApplication
+        val baseReadStatus = PhoneStatusSupplier.forContainer(container)
         val factory = PhoneShellViewModelFactory(
             sources = decoratedSources,
-            readStatus = PhoneStatusSupplier.forContainer(container),
+            readStatus = {
+                baseReadStatus().also { backlog ->
+                    phoneApp.notifyJournalConnectivity(statusOnline = backlog.isStatusOnline())
+                }
+            },
             asyncLoad = container.asyncLoad,
             awaitingMarkConfirmation = { phoneAwaitingMarkConfirmation(this@PhoneShellActivity) },
             recoveryCompleted = { container.recoveryCompleted },
@@ -1794,10 +1823,24 @@ class PhoneShellActivity : ComponentActivity() {
         ImportCustodyStore.addProgressListener(listener)
         readNoticePosture()
         setContent {
-            LaunchedEffect(Unit) {
-                everyWhileStarted(2_000) {
-                    refreshImports()
-                    refreshIntake()
+            var screenVisibility by remember { mutableStateOf(PhoneScreenVisibility.Hidden) }
+            val pollImports = screenVisibility.shouldPollImports()
+            val pollIntake = screenVisibility.shouldPollIntake()
+            val pollWatch = screenVisibility.shouldPollWatch()
+            LaunchedEffect(pollImports) {
+                if (pollImports) {
+                    everyWhileStarted(2_000) {
+                        importPollTicksForTest.incrementAndGet()
+                        refreshImports()
+                    }
+                }
+            }
+            LaunchedEffect(pollIntake) {
+                if (pollIntake) {
+                    everyWhileStarted(2_000) {
+                        intakePollTicksForTest.incrementAndGet()
+                        refreshIntake()
+                    }
                 }
             }
             var watchPage by remember { mutableStateOf<WatchSourcePageModel?>(null) }
@@ -1811,8 +1854,10 @@ class PhoneShellActivity : ComponentActivity() {
                 { GarminWatchPage.openStore(appContext, "com.google.android.gms") }
             }
             val onWatchRetry = remember<() -> Unit> { { watchReloadTrigger++ } }
-            LaunchedEffect(watchReloadTrigger) {
+            LaunchedEffect(pollWatch, watchReloadTrigger) {
+                if (!pollWatch) return@LaunchedEffect
                 everyWhileStarted(2_000) {
+                    watchPollTicksForTest.incrementAndGet()
                     val prior = watchPage
                     watchPage = withContext(Dispatchers.IO) {
                         val contact = runCatching { PhoneWatchContactStore(this@PhoneShellActivity).read() }.getOrNull()
@@ -2469,7 +2514,6 @@ class PhoneShellActivity : ComponentActivity() {
                     if (::statusViewModel.isInitialized) statusViewModel.refresh()
                     (application as PhoneApplication).notifyKeyedConnectivityChanged()
                     if (live == null || live !== journal.observed.value) return@LaunchedEffect
-                    statusViewModel.refresh()
                     approval.observe(live)
                     if (admitted != null) {
                         if (withContext(Dispatchers.IO) { admitted.current() } &&
@@ -2788,11 +2832,6 @@ class PhoneShellActivity : ComponentActivity() {
                 .takeIf { activeConfirmed && it.first == visiblePairing?.clientCertFingerprint }
                 ?.second
                 ?: PhoneCatalogUiState(status = PhoneCatalogStatus.UNPAIRED)
-            LaunchedEffect(activeOnline, activeConfirmed, visiblePairing) {
-                if (activeConfirmed) {
-                    catalogClient.onConnectivityChanged(activeOnline)
-                }
-            }
             val tilesClient = (application as PhoneApplication).tilePins
             val homeOrderStore = (application as PhoneApplication).homeOrder
             val tilesEntry by tilesClient.state.collectAsState()
@@ -2802,28 +2841,14 @@ class PhoneShellActivity : ComponentActivity() {
                 ?: PhoneTilesUiState()
             val orderPairing = visiblePairing?.clientCertFingerprint
             var homeOrderKeys by remember(orderPairing) { mutableStateOf(homeOrderStore.read(orderPairing)) }
-            LaunchedEffect(activeOnline, activeConfirmed, visiblePairing) {
-                if (activeConfirmed) tilesClient.onConnectivityChanged(activeOnline)
+            LaunchedEffect(Unit) {
+                (application as PhoneApplication).notifyJournalConnectivity()
             }
             val selfClientIds = buildSet {
                 visiblePairing?.clientCertFingerprint?.takeIf { it.isNotBlank() }?.let(::add)
                 visibleSources?.selfCid?.takeIf { it.isNotBlank() }?.let(::add)
             }
             val mergedReviewCount = mergedStagedReviews(importBinding.state, visibleCatalogState.stagedReviews).size
-            fun PhoneStatusModel.withMergedCatalogReviews(): PhoneStatusModel =
-                withAdmission(
-                    active = admittedInfo != null,
-                    journalVersion = keyedVersionReading,
-                    pairedOffline = admittedInfo == null && confirmedKeyed != null,
-                ).let { visible ->
-                    if ((approval?.approvalPending == true || approval?.waitingForMark == true) &&
-                        keyedInfo == null && currentPairing == null) {
-                        visible.withPairingToFinish(waitingForMark = approval?.waitingForMark == true)
-                    } else if (visible.paired && !visible.refused && !visible.awaitingMarkConfirmation &&
-                        mergedReviewCount > visible.importReviewCount) {
-                        visible.copy(importReviewCount = mergedReviewCount)
-                    } else visible
-                }
             val identityConfirmed = admittedInfo != null || confirmedKeyed != null ||
                 (pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed)
             var startedLocally by remember { mutableStateOf(hapticsStore.getBoolean("home-started", false)) }
@@ -2835,7 +2860,17 @@ class PhoneShellActivity : ComponentActivity() {
                 if (identityConfirmed && !startedLocally) enterHome()
             }
             val hasPendingImports = importBinding.state.rows.isNotEmpty() || importBinding.state.interrupted
-            val mergedStatus = snapshot?.status?.withMergedCatalogReviews()
+            val mergedStatus = snapshot?.status?.applyStatusOverlay(
+                PhoneStatusOverlay(
+                    admissionActive = admittedInfo != null,
+                    admissionPairedOffline = admittedInfo == null && confirmedKeyed != null,
+                    journalVersion = keyedVersionReading,
+                    pairingToFinish = (approval?.approvalPending == true || approval?.waitingForMark == true) &&
+                        keyedInfo == null && currentPairing == null,
+                    waitingForMark = approval?.waitingForMark == true,
+                    mergedImportReviewCount = mergedReviewCount,
+                ),
+            )
             val mergedDefaultDetailStatus = if (snapshot != null && mergedStatus != null) {
                 phoneDefaultDetailStatusOf(
                     LoadState.Loaded(snapshot.copy(status = mergedStatus)),
@@ -3210,349 +3245,365 @@ class PhoneShellActivity : ComponentActivity() {
             if (localFirstOpen && emptyKeyedSlot == null && !pairingOpen && incomingDetail == null) {
                 androidx.compose.material3.CircularProgressIndicator()
             } else PhoneObserverScreen(
-                loadState = sourcesViewModel.sourcesState,
-                extraSourceIds = if (watchPage != null) listOf(WatchCourierStrings.WATCH) else emptyList(),
-                status = heldWhileCovered(mergedStatus, covered = pairingOpen),
-                aboutBlock = aboutBlock,
-                onAboutOpened = { aboutSnapshotEpoch++ },
-                waiting = snapshot?.waiting.orEmpty(),
-                defaultDetailStatus = mergedDefaultDetailStatus,
-                onRefreshStatus = statusViewModel::refresh,
-                onToggle = { id, wish ->
-                    when (screenToggleRoute(id, wish, fromDetail = true)) {
-                        ScreenToggleAction.Proceed -> {
-                            onSourceWish(id, wish)
-                            wishStoreState = intake.readWishStoreState()
-                        }
-                        ScreenToggleAction.OpenDetail -> Unit
-                        ScreenToggleAction.LaunchConsent -> {
-                            val mediaProjectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
-                            if (mediaProjectionManager != null) {
-                                screenConsentLauncher.launch(mediaProjectionManager.createScreenCaptureIntent())
+                deck = PhoneObserverDeckState(
+                    loadState = sourcesViewModel.sourcesState,
+                    status = heldWhileCovered(mergedStatus, covered = pairingOpen),
+                    waiting = snapshot?.waiting.orEmpty(),
+                    defaultDetailStatus = mergedDefaultDetailStatus,
+                    extraSourceIds = if (watchPage != null) listOf(WatchCourierStrings.WATCH) else emptyList(),
+                    showWelcome = noJournal && localFirstOpen,
+                    version = appVersion,
+                    aboutBlock = aboutBlock,
+                ),
+                sourceActions = PhoneObserverSourceActions(
+                    onToggle = { id, wish ->
+                        when (screenToggleRoute(id, wish, fromDetail = true)) {
+                            ScreenToggleAction.Proceed -> {
+                                onSourceWish(id, wish)
+                                wishStoreState = intake.readWishStoreState()
+                            }
+                            ScreenToggleAction.OpenDetail -> Unit
+                            ScreenToggleAction.LaunchConsent -> {
+                                val mediaProjectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
+                                if (mediaProjectionManager != null) {
+                                    screenConsentLauncher.launch(mediaProjectionManager.createScreenCaptureIntent())
+                                }
+                            }
+                            ScreenToggleAction.TurnOff -> {
+                                intake.endScreenFromOwner(container)
+                                sourcesViewModel.refresh()
+                                wishStoreState = intake.readWishStoreState()
+                            }
+                            ScreenToggleAction.OpenCalendarSetup -> {
+                                incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to PhoneRoute.CalendarSetup
+                            }
+                            ScreenToggleAction.TurnOffCalendar -> {
+                                CalendarRuntimes.current?.turnOff()
+                                sourcesViewModel.refresh()
+                                wishStoreState = intake.readWishStoreState()
+                            }
+                            ScreenToggleAction.OpenScreenshotsSetup -> openScreenshots()
+                            ScreenToggleAction.TurnOffScreenshots -> {
+                                ScreenshotsRuntimes.current?.turnOff()
+                                sourcesViewModel.refresh()
+                                wishStoreState = intake.readWishStoreState()
                             }
                         }
-                        ScreenToggleAction.TurnOff -> {
-                            intake.endScreenFromOwner(container)
-                            sourcesViewModel.refresh()
-                            wishStoreState = intake.readWishStoreState()
+                    },
+                    onStartObserving = {
+                        intake.onStartObserving(container)
+                        sourcesViewModel.refresh()
+                    },
+                    onGrantPermissions = { sourceId -> routePermissionRequest(sourceId, priorWishFor(sourceId)) },
+                    onRefreshStatus = statusViewModel::refresh,
+                    onManageLocalStorage = {
+                        try {
+                            startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+                        } catch (_: ActivityNotFoundException) {
+                            startActivity(Intent(Settings.ACTION_SETTINGS))
                         }
-                        ScreenToggleAction.OpenCalendarSetup -> {
-                            incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to PhoneRoute.CalendarSetup
+                    },
+                    onOpenLocationSettings = {
+                        runCatching {
+                            startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                         }
-                        ScreenToggleAction.TurnOffCalendar -> {
-                            CalendarRuntimes.current?.turnOff()
-                            sourcesViewModel.refresh()
-                            wishStoreState = intake.readWishStoreState()
-                        }
-                        ScreenToggleAction.OpenScreenshotsSetup -> openScreenshots()
-                        ScreenToggleAction.TurnOffScreenshots -> {
-                            ScreenshotsRuntimes.current?.turnOff()
-                            sourcesViewModel.refresh()
-                            wishStoreState = intake.readWishStoreState()
-                        }
-                    }
-                },
-                onStartObserving = {
-                    intake.onStartObserving(container)
-                    sourcesViewModel.refresh()
-                },
-                onOpenLocationSettings = {
-                    runCatching {
-                        startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                    }
-                },
-                onRetryAudioOff = {
-                    intake.turnAudioOffFromApp()
-                    sourcesViewModel.refresh()
-                },
-                onDismissScreenFailure = {
-                    container.dismissScreenFailure()
-                    sourcesViewModel.refresh()
-                },
-                onGrantPermissions = { sourceId -> routePermissionRequest(sourceId, priorWishFor(sourceId)) },
-                onSetOneUp = { installPickerOpen = true },
-                onAlreadyHaveOne = {
-                    pairingViewModel.dispatch(PhonePairingEvent.OpenEntry, container.controller, stores)
-                },
-                onConfirmMark = {
-                    if (approval?.waitingForMark == true || approval?.approvalPending == true) {
-                        approval.resume(stores)
-                    } else if (isAwaitingMarkConfirmation()) {
-                        pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
-                    }
-                },
-                onOpenJournal = {
-                    val resting = journalResting
-                    if (resting != null && journalSheetOpenState && (resting.behind || heldSocialJoinStore.read() == null)) {
-                        // It is already there: what is on top closes and the page stays as it is.
-                        bringJournalForward()
-                    } else if (activeKeyedViewer != null) {
-                        val liveViewer = browserHost?.currentAdmittedViewer()
-                        if (liveViewer != null && !AgeSignalGate.closed()) {
-                            keyedViewer = liveViewer
+                    },
+                    onRetryAudioOff = {
+                        intake.turnAudioOffFromApp()
+                        sourcesViewModel.refresh()
+                    },
+                    onDismissScreenFailure = {
+                        container.dismissScreenFailure()
+                        sourcesViewModel.refresh()
+                    },
+                    onStartLocal = enterHome,
+                    onExitApp = { moveTaskToBack(true) },
+                ),
+                journalState = PhoneJournalShellState(
+                    paired = admittedInfo != null || confirmedKeyed != null || approval?.waitingForMark == true || approval?.approvalPending == true || pairingSnapshot is PairingGraphSnapshot.Committed,
+                    markPresentation = currentMarkPresentation,
+                    sheetOpen = journalSheetOpenState,
+                    rests = (journalOpenableNow || awaitsKeyed) && (journalRestRefused == null || journalRestRefused != dashboardPairing),
+                    asked = journalAsked,
+                    canSwipeUp = journalOpenableNow,
+                    pairingOpen = pairingOpen,
+                    facts = journalFacts,
+                    mutationFailed = journalMutationFailed,
+                    mutationFromThisDevice = journalMutationFromThisDevice,
+                    deviceChoicePending = phoneDeviceChoicePending(
+                        journalConfirmed = journalConfirmed,
+                        provenance = (pairingSnapshot as? PairingGraphSnapshot.Committed)?.provenance,
+                        migrationInventorySettled = migrationInventorySettled,
+                        migrationStoreUnavailable = migrationStoreUnavailable,
+                        migrationRecord = migrationRecord,
+                    ),
+                ),
+                journalActions = PhoneJournalShellActions(
+                    onOpenJournal = {
+                        val resting = journalResting
+                        if (resting != null && journalSheetOpenState && (resting.behind || heldSocialJoinStore.read() == null)) {
+                            // It is already there: what is on top closes and the page stays as it is.
+                            bringJournalForward()
+                        } else if (activeKeyedViewer != null) {
+                            val liveViewer = browserHost?.currentAdmittedViewer()
+                            if (liveViewer != null && !AgeSignalGate.closed()) {
+                                keyedViewer = liveViewer
+                                journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
+                                journalVisitedPath = null
+                                showJournal()
+                            }
+                        } else if (approval != null && (approval.waitingForMark || approval.approvalPending || confirmedKeyed != null)) {
+                            approval.resume(stores)
+                        } else if (pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused) {
                             journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
                             journalVisitedPath = null
                             showJournal()
+                        } else if (isAwaitingMarkConfirmation()) {
+                            pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
                         }
-                    } else if (approval != null && (approval.waitingForMark || approval.approvalPending || confirmedKeyed != null)) {
-                        approval.resume(stores)
-                    } else if (pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused) {
-                        journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
-                        journalVisitedPath = null
-                        showJournal()
-                    } else if (isAwaitingMarkConfirmation()) {
-                        pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
-                    }
-                },
-                journalPaired = admittedInfo != null || confirmedKeyed != null || approval?.waitingForMark == true || approval?.approvalPending == true || pairingSnapshot is PairingGraphSnapshot.Committed,
-                journalMarkPresentation = currentMarkPresentation,
-                journalSheetOpen = journalSheetOpenState,
-                journalRests = (journalOpenableNow || awaitsKeyed) && (journalRestRefused == null || journalRestRefused != dashboardPairing),
-                journalAsked = journalAsked,
-                onJournalRest = { restJournal(dashboardPairing) },
-                onJournalLeave = {
-                    // The window went to one side with something else in front: that is closing it.
-                    journalOpen = false
-                    keyedViewer = null
-                    clearNoticeOnClose()
-                    afterJournal(keyed = dashboardViewer != null)
-                },
-                onBackAtHome = { afterJournal(keyed = dashboardViewer != null) },
-                onCloseJournal = closeJournalFromUser,
-                canSwipeUpToJournal = journalOpenableNow,
-                journal = journalSlot,
-                pairingOpen = pairingOpen,
-                onDismissPairing = {
-                    pairingViewModel.dispatch(
-                        pairingBackEvent(
-                            panelOpen = panel != null,
-                            session = pairingViewModel.pairingState.session,
-                        ),
-                        container.controller,
-                        stores,
-                    )
-                },
-                modifier = if (pairingOpen) Modifier.clearAndSetSemantics {} else Modifier,
-                journalFacts = journalFacts,
-                journalNotificationRow = journalNotificationRow,
-                onChooseJournalDeliveryApp = { if (canUsePush()) pickJournalDistributor(canUsePush) },
-                journalPushOn = journalPushOn,
-                onJournalPushChange = { on -> if (canUsePush()) setJournalPush(on, canUsePush) },
-                journalDeliveredBy = journalDeliveredBy,
-                hapticsEnabled = hapticsEnabled,
-                notificationsEnabled = notificationsEnabled,
-                loadEventLog = loadEventLog,
-                problemReports = problemReports.map { it.savedAt },
-                journalMutationFailed = journalMutationFailed,
-                journalMutationFromThisDevice = journalMutationFromThisDevice,
-                notificationTestFailed = notificationTestFailed,
-                notificationTestSent = notificationTestSent,
-                appNotificationsAllowed = appNotificationsAllowed,
-                journalChannelBlocked = journalChannelBlocked,
-                noticeTablet = noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp),
-                onStartLocal = enterHome,
-                showWelcome = noJournal && localFirstOpen,
-                onHapticsChanged = { enabled ->
-                    hapticsEnabled = enabled
-                    hapticsStore.edit().putBoolean("haptics-enabled", enabled).apply()
-                },
-                onCheckConnection = checkConnection@{
-                    if (admitted != null) {
-                        connectionCheck = CHECK_CONNECTION_RUNNING
-                        shellScope.launch {
-                            val ok = withContext(Dispatchers.IO) {
-                                runCatching { admitted.probe() }.getOrDefault(false)
+                    },
+                    onSetOneUp = { installPickerOpen = true },
+                    onAlreadyHaveOne = {
+                        pairingViewModel.dispatch(PhonePairingEvent.OpenEntry, container.controller, stores)
+                    },
+                    onConfirmMark = {
+                        if (approval?.waitingForMark == true || approval?.approvalPending == true) {
+                            approval.resume(stores)
+                        } else if (isAwaitingMarkConfirmation()) {
+                            pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
+                        }
+                    },
+                    onDismissPairing = {
+                        pairingViewModel.dispatch(
+                            pairingBackEvent(
+                                panelOpen = panel != null,
+                                session = pairingViewModel.pairingState.session,
+                            ),
+                            container.controller,
+                            stores,
+                        )
+                    },
+                    onCheckConnection = checkConnection@{
+                        if (admitted != null) {
+                            connectionCheck = CHECK_CONNECTION_RUNNING
+                            shellScope.launch {
+                                val ok = withContext(Dispatchers.IO) {
+                                    runCatching { admitted.probe() }.getOrDefault(false)
+                                }
+                                connectionCheck = if (journal.observed.value === admitted) {
+                                    if (ok) CHECK_CONNECTION_REACHED else CHECK_CONNECTION_UNREACHED
+                                } else null
                             }
-                            connectionCheck = if (journal.observed.value === admitted) {
-                                if (ok) CHECK_CONNECTION_REACHED else CHECK_CONNECTION_UNREACHED
-                            } else null
-                        }
-                        return@checkConnection
-                    }
-                    val offlineKeyed = confirmedKeyed
-                    if (offlineKeyed != null && journal != null) {
-                        if (AgeSignalGate.closed()) {
-                            connectionCheck = null
                             return@checkConnection
                         }
-                        val startCleared = journal.cleared.value
+                        val offlineKeyed = confirmedKeyed
+                        if (offlineKeyed != null && journal != null) {
+                            if (AgeSignalGate.closed()) {
+                                connectionCheck = null
+                                return@checkConnection
+                            }
+                            val startCleared = journal.cleared.value
+                            connectionCheck = CHECK_CONNECTION_RUNNING
+                            shellScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        stores.acquireKeyed(offlineKeyed.pairing, stop = { AgeSignalGate.closed() })
+                                    }.getOrDefault(KeyedJournal.Unavailable)
+                                }
+                                connectionCheck = when {
+                                    result is KeyedJournal.Admission ->
+                                        if (journal.observed.value === result) CHECK_CONNECTION_REACHED else null
+                                    result === KeyedJournal.Unavailable &&
+                                        confirmedKeyed == offlineKeyed &&
+                                        journal.cleared.value == startCleared -> CHECK_CONNECTION_UNREACHED
+                                    else -> null
+                                }
+                            }
+                            return@checkConnection
+                        }
+                        // ⚠ The probe was already real; what was missing was any sign it had run.
+                        // Tapping produced no spinner, no result and no timestamp, so the control
+                        // read as dead.
+                        PhoneDiagLog.appendRaw("kind=check-connection")
                         connectionCheck = CHECK_CONNECTION_RUNNING
                         shellScope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    stores.acquireKeyed(offlineKeyed.pairing, stop = { AgeSignalGate.closed() })
-                                }.getOrDefault(KeyedJournal.Unavailable)
+                            val probed = withContext(Dispatchers.IO) {
+                                runCatching { container.controller.probePlStatus() }.getOrNull()
                             }
-                            connectionCheck = when {
-                                result is KeyedJournal.Admission ->
-                                    if (journal.observed.value === result) CHECK_CONNECTION_REACHED else null
-                                result === KeyedJournal.Unavailable &&
-                                    confirmedKeyed == offlineKeyed &&
-                                    journal.cleared.value == startCleared -> CHECK_CONNECTION_UNREACHED
-                                else -> null
-                            }
+                            val reachable = probed is HarnessPlStatus.Reachable
+                            PhoneDiagLog.appendRaw(
+                                "kind=check-connection result=${if (reachable) "reached" else "unreached"}",
+                            )
+                            // ⚠ The address is named only when a dial was actually attempted and
+                            // failed; a missing credential or identity keeps the plain words.
+                            connectionCheck = checkConnectionResult(probed)
+                            statusViewModel.refresh()
                         }
-                        return@checkConnection
-                    }
-                    // ⚠ The probe was already real; what was missing was any sign it had run.
-                    // Tapping produced no spinner, no result and no timestamp, so the control
-                    // read as dead.
-                    PhoneDiagLog.appendRaw("kind=check-connection")
-                    connectionCheck = CHECK_CONNECTION_RUNNING
-                    shellScope.launch {
-                        val probed = withContext(Dispatchers.IO) {
-                            runCatching { container.controller.probePlStatus() }.getOrNull()
-                        }
-                        val reachable = probed is HarnessPlStatus.Reachable
-                        PhoneDiagLog.appendRaw(
-                            "kind=check-connection result=${if (reachable) "reached" else "unreached"}",
-                        )
-                        // ⚠ The address is named only when a dial was actually attempted and
-                        // failed; a missing credential or identity keeps the plain words.
-                        connectionCheck = checkConnectionResult(probed)
-                        statusViewModel.refresh()
-                    }
-                },
-                onForgetJournal = { unpairFrom(false) },
-                onDashboardLock = { dashboardLock.settingsOpen = true },
-                onUnpairThisDevice = { unpairFrom(true) },
-                deviceChoicePending = phoneDeviceChoicePending(
-                    journalConfirmed = journalConfirmed,
-                    provenance = (pairingSnapshot as? PairingGraphSnapshot.Committed)?.provenance,
-                    migrationInventorySettled = migrationInventorySettled,
-                    migrationStoreUnavailable = migrationStoreUnavailable,
-                    migrationRecord = migrationRecord,
+                    },
+                    onForgetJournal = { unpairFrom(false) },
+                    onUnpairThisDevice = { unpairFrom(true) },
+                    onDeviceChoice = ::openDeviceChoice,
+                    onDashboardLock = { dashboardLock.settingsOpen = true },
+                    onJournalRest = { restJournal(dashboardPairing) },
+                    onJournalLeave = {
+                        // The window went to one side with something else in front: that is closing it.
+                        journalOpen = false
+                        keyedViewer = null
+                        clearNoticeOnClose()
+                        afterJournal(keyed = dashboardViewer != null)
+                    },
+                    onBackAtHome = { afterJournal(keyed = dashboardViewer != null) },
+                    onCloseJournal = closeJournalFromUser,
                 ),
-                onDeviceChoice = ::openDeviceChoice,
-                onOpenNotificationSettings = {
-                    startActivity(
-                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
-                    )
-                },
-                onSendTestNotification = {
-                    if (canUsePush() && !noticeTestInFlight) {
-                        noticeTestInFlight = true
-                        val requestEpoch = ++noticeTestEpoch
-                        noticeTestInFlightEpoch = requestEpoch
-                        val requestScope = currentNoticeScope()
-                        notificationTestSent = false
-                        notificationTestFailed = false
-                        noticeTestJob = shellScope.launch {
-                            try {
-                                val probe = withContext(Dispatchers.IO) {
-                                    PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
-                                }
-                                recordNoticeProbeSupport(requestScope, probe)
-                                if (canUsePush() && requestScope.isNotEmpty() &&
-                                    noticeTestEpoch == requestEpoch &&
-                                    currentNoticeScope() == requestScope &&
-                                    journalPushOn
-                                ) {
-                                    when (pairedNoticeTestPlan(probe)) {
-                                        PairedNoticeTestPlan.PairedPost -> {
-                                            val ok = withContext(Dispatchers.IO) {
-                                                PhoneJournalTestHooks.pairedNoticeTestOverride?.invoke()
-                                                    ?: postPairedNoticeTest(stores)
+                settingsState = PhoneSettingsShellState(
+                    hapticsEnabled = hapticsEnabled,
+                    journalNotificationRow = journalNotificationRow,
+                    journalPushOn = journalPushOn,
+                    journalDeliveredBy = journalDeliveredBy,
+                    notificationTestFailed = notificationTestFailed,
+                    notificationTestSent = notificationTestSent,
+                    appNotificationsAllowed = appNotificationsAllowed,
+                    journalChannelBlocked = journalChannelBlocked,
+                    noticeTablet = noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp),
+                    problemReports = problemReports.map { it.savedAt },
+                ),
+                settingsActions = PhoneSettingsShellActions(
+                    onHapticsChanged = { enabled ->
+                        hapticsEnabled = enabled
+                        hapticsStore.edit().putBoolean("haptics-enabled", enabled).apply()
+                    },
+                    onChooseJournalDeliveryApp = { if (canUsePush()) pickJournalDistributor(canUsePush) },
+                    onJournalPushChange = { on -> if (canUsePush()) setJournalPush(on, canUsePush) },
+                    onOpenNotificationSettings = {
+                        startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                        )
+                    },
+                    onSendTestNotification = {
+                        if (canUsePush() && !noticeTestInFlight) {
+                            noticeTestInFlight = true
+                            val requestEpoch = ++noticeTestEpoch
+                            noticeTestInFlightEpoch = requestEpoch
+                            val requestScope = currentNoticeScope()
+                            notificationTestSent = false
+                            notificationTestFailed = false
+                            noticeTestJob = shellScope.launch {
+                                try {
+                                    val probe = withContext(Dispatchers.IO) {
+                                        PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
+                                    }
+                                    recordNoticeProbeSupport(requestScope, probe)
+                                    if (canUsePush() && requestScope.isNotEmpty() &&
+                                        noticeTestEpoch == requestEpoch &&
+                                        currentNoticeScope() == requestScope &&
+                                        journalPushOn
+                                    ) {
+                                        when (pairedNoticeTestPlan(probe)) {
+                                            PairedNoticeTestPlan.PairedPost -> {
+                                                val ok = withContext(Dispatchers.IO) {
+                                                    PhoneJournalTestHooks.pairedNoticeTestOverride?.invoke()
+                                                        ?: postPairedNoticeTest(stores)
+                                                }
+                                                if (noticeTestEpoch == requestEpoch &&
+                                                    currentNoticeScope() == requestScope &&
+                                                    journalPushOn
+                                                ) {
+                                                    val note = noticeTestNoteAfterPost(ok)
+                                                    notificationTestSent = note.sent
+                                                    notificationTestFailed = note.failed
+                                                }
                                             }
-                                            if (noticeTestEpoch == requestEpoch &&
-                                                currentNoticeScope() == requestScope &&
-                                                journalPushOn
-                                            ) {
-                                                val note = noticeTestNoteAfterPost(ok)
-                                                notificationTestSent = note.sent
-                                                notificationTestFailed = note.failed
+                                            PairedNoticeTestPlan.LegacyLocalTest -> {
+                                                readNoticePosture()
+                                                val posted = if (appNotificationsAllowed && !journalChannelBlocked) {
+                                                    PhoneJournalTestHooks.localNoticeTestOverride?.invoke()
+                                                        ?: JournalPushPoster(this@PhoneShellActivity).postLocalTest()
+                                                } else {
+                                                    false
+                                                }
+                                                if (noticeTestEpoch == requestEpoch &&
+                                                    currentNoticeScope() == requestScope &&
+                                                    journalPushOn
+                                                ) {
+                                                    notificationTestSent = false
+                                                    notificationTestFailed = !posted
+                                                }
                                             }
-                                        }
-                                        PairedNoticeTestPlan.LegacyLocalTest -> {
-                                            readNoticePosture()
-                                            val posted = if (appNotificationsAllowed && !journalChannelBlocked) {
-                                                PhoneJournalTestHooks.localNoticeTestOverride?.invoke()
-                                                    ?: JournalPushPoster(this@PhoneShellActivity).postLocalTest()
-                                            } else {
-                                                false
-                                            }
-                                            if (noticeTestEpoch == requestEpoch &&
-                                                currentNoticeScope() == requestScope &&
-                                                journalPushOn
-                                            ) {
+                                            PairedNoticeTestPlan.Fail -> {
                                                 notificationTestSent = false
-                                                notificationTestFailed = !posted
+                                                notificationTestFailed = true
                                             }
-                                        }
-                                        PairedNoticeTestPlan.Fail -> {
-                                            notificationTestSent = false
-                                            notificationTestFailed = true
                                         }
                                     }
+                                } finally {
+                                    if (noticeTestInFlightEpoch == requestEpoch) {
+                                        noticeTestInFlight = false
+                                    }
                                 }
-                            } finally {
-                                if (noticeTestInFlightEpoch == requestEpoch) {
-                                    noticeTestInFlight = false
-                                }
+                                readNoticePosture()
                             }
-                            notificationsEnabled = ObserverNotification.notificationsEnabled(this@PhoneShellActivity)
-                            readNoticePosture()
                         }
-                    }
-                },
-                onReportProblem = {
-                    val facts = aboutFacts
-                    runCatching {
-                        startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse(
-                                    supportReportUrl(
-                                        version = facts.versionName,
-                                        build = facts.build,
-                                        osVersion = facts.osVersion,
-                                        state = supportState(phoneDefaultDetailStatusOf(statusState)),
-                                        about = aboutBlock,
+                    },
+                    onReportProblem = {
+                        val facts = aboutFacts
+                        runCatching {
+                            startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(
+                                        supportReportUrl(
+                                            version = facts.versionName,
+                                            build = facts.build,
+                                            osVersion = facts.osVersion,
+                                            state = supportState(phoneDefaultDetailStatusOf(statusState)),
+                                            about = aboutBlock,
+                                        ),
                                     ),
                                 ),
-                            ),
+                            )
+                        }
+                    },
+                    onSaveProblemReport = {
+                        val facts = aboutFacts
+                        val body = supportReportFields(
+                            version = facts.versionName,
+                            build = facts.build,
+                            osVersion = facts.osVersion,
+                            state = supportState(phoneDefaultDetailStatusOf(statusState)),
+                            about = aboutBlock,
+                            addresses = journalFacts.address.takeUnless { it == phoneText("android.ownerfacts.line") },
                         )
-                    }
-                },
-                onSaveProblemReport = {
-                    val facts = aboutFacts
-                    val body = supportReportFields(
-                        version = facts.versionName,
-                        build = facts.build,
-                        osVersion = facts.osVersion,
-                        state = supportState(phoneDefaultDetailStatusOf(statusState)),
-                        about = aboutBlock,
-                        addresses = journalFacts.address.takeUnless { it == phoneText("android.ownerfacts.line") },
-                    )
-                    runCatching { problemReportStore.save(body) }
-                        .onSuccess { problemReports = it }
-                },
-                onCopyAbout = { text ->
-                    runCatching {
-                        getSystemService(ClipboardManager::class.java)?.let { clipboard ->
-                            clipboard.setPrimaryClip(ClipData.newPlainText(phoneText("android.phone.about"), text))
-                            true
-                        } ?: false
-                    }.getOrDefault(false)
-                },
-                onManageLocalStorage = {
-                    try {
-                        startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
-                    } catch (_: ActivityNotFoundException) {
-                        startActivity(Intent(Settings.ACTION_SETTINGS))
-                    }
-                },
-                initial = capture.stack,
-                incomingDetail = incomingDetail,
-                incomingClosesJournal = incomingDetail?.first == routeOverJournal,
-                incomingStatusOpen = incomingStatusOpen,
-                initialShelfOpen = capture.shelfOpen,
-                initialStatusOpen = capture.statusOpen,
-                version = appVersion,
-                captureWidthDp = capture.windowWidthDp,
-                technicalDetailsRequest = technicalDetailsRequest,
-                onExitApp = { moveTaskToBack(true) },
+                        runCatching { problemReportStore.save(body) }
+                            .onSuccess { problemReports = it }
+                    },
+                    onCopyAbout = { text ->
+                        runCatching {
+                            getSystemService(ClipboardManager::class.java)?.let { clipboard ->
+                                clipboard.setPrimaryClip(ClipData.newPlainText(phoneText("android.phone.about"), text))
+                                true
+                            } ?: false
+                        }.getOrDefault(false)
+                    },
+                    onAboutOpened = { aboutSnapshotEpoch++ },
+                    loadEventLog = loadEventLog,
+                ),
+                navigation = PhoneNavigationInputs(
+                    initial = capture.stack,
+                    incomingDetail = incomingDetail,
+                    incomingClosesJournal = incomingDetail?.first == routeOverJournal,
+                    incomingStatusOpen = incomingStatusOpen,
+                    initialShelfOpen = capture.shelfOpen,
+                    initialStatusOpen = capture.statusOpen,
+                    technicalDetailsRequest = technicalDetailsRequest,
+                    captureWidthDp = capture.windowWidthDp,
+                    onVisibilityChanged = { visibility ->
+                        screenVisibility = visibility
+                        lastScreenVisibilityForTest = visibility
+                    },
+                ),
+                modifier = if (pairingOpen) Modifier.clearAndSetSemantics {} else Modifier,
+                journal = journalSlot,
             )
             }
             if (pairingOpen) {
@@ -4005,7 +4056,6 @@ class PhoneShellActivity : ComponentActivity() {
         triggerImportReconciliation()
         if (::statusHost.isInitialized) statusHost.onResume()
         ObserverNotification.ensureChannel(this)
-        notificationsEnabled = ObserverNotification.notificationsEnabled(this)
         readNoticePosture()
         captureOwnerToken = container.captureAuthority.acquire()
         mainHandler.post(startWhenReady)

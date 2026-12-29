@@ -141,6 +141,9 @@ internal class PhoneIntakeController(
         @Suppress("DEPRECATION")
         ObserverNotification.stopAction = Notification.Action.Builder(0, ObserverNotification.TEXT_STOP, stopPendingIntent).build()
         ObserverForegroundService.onForegroundChanged = ::onForegroundChanged
+        // PhoneApplication.onConfigurationChanged runs first in this process and refreshes
+        // channels, stop-action labels, widget state, and notification 101 with live attention state.
+        ObserverForegroundService.onConfigurationChangedHandler = {}
         ObserverForegroundService.intakeStartHandler = object : ObserverIntakeStartHandler {
             override fun onIntakeStartedWithoutObserver() = this@PhoneIntakeController.onIntakeStartedWithoutObserver()
             override fun onIntakeStarted() = this@PhoneIntakeController.onIntakeStarted()

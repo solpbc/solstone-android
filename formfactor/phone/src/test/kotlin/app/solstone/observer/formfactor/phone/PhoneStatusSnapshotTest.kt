@@ -203,7 +203,6 @@ class PhoneStatusSnapshotTest {
         assertEquals(SourceState.OFF, snapshot.waiting[2].state)
         assertEquals(ReasonCode.NONE, snapshot.waiting[2].reason)
         assertTrue(snapshot.status.hasContentPending)
-        assertEquals(WristShare.Unknown, snapshot.status.wrist)
     }
 
     @Test

@@ -11,6 +11,41 @@ import app.solstone.core.pl.UnknownJournalSighting
 import app.solstone.observer.harness.WishStoreState
 import java.time.ZoneId
 
+/** Inputs projected onto a base [PhoneStatusModel] for the widget and in-app shell. */
+data class PhoneStatusOverlay(
+    val admissionActive: Boolean = false,
+    val admissionPairedOffline: Boolean = false,
+    val journalVersion: JournalVersionReading? = null,
+    val pairingToFinish: Boolean = false,
+    val waitingForMark: Boolean = false,
+    val mergedImportReviewCount: Int = 0,
+)
+
+/**
+ * Projects keyed admission, unfinished-pairing state, and merged catalog review counts onto a
+ * base status model using one precedence order across the widget and the in-app shell.
+ *
+ * `unreadableSwitches` is preserved untouched so unreadable-switches precedence never drops,
+ * and an already paired model (legacy or admitted) is never overwritten by `pairingToFinish`.
+ */
+fun PhoneStatusModel.applyStatusOverlay(overlay: PhoneStatusOverlay): PhoneStatusModel {
+    val admitted = withAdmission(
+        active = overlay.admissionActive,
+        journalVersion = overlay.journalVersion,
+        pairedOffline = overlay.admissionPairedOffline,
+    )
+    return when {
+        overlay.pairingToFinish && !admitted.paired ->
+            admitted.withPairingToFinish(waitingForMark = overlay.waitingForMark)
+        admitted.paired &&
+            !admitted.refused &&
+            !admitted.awaitingMarkConfirmation &&
+            overlay.mergedImportReviewCount > admitted.importReviewCount ->
+            admitted.copy(importReviewCount = overlay.mergedImportReviewCount)
+        else -> admitted
+    }
+}
+
 fun PhoneStatusModel.withAdmission(
     active: Boolean,
     journalVersion: JournalVersionReading? = null,
@@ -69,7 +104,6 @@ data class PhoneStatusModel(
     val audioAwaitingCustody: Boolean,
     val unknownPresent: Boolean = false,
     val gapTechnicalDetails: String = phoneText("android.gap.not.run"),
-    val wrist: WristShare = WristShare.Unknown,
     val journalVersion: JournalVersionReading? = null,
     val calendarHeldForJournal: Boolean = false,
     val glowsHeldForJournal: Boolean = false,

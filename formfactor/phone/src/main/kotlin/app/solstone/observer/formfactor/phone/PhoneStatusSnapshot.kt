@@ -21,6 +21,18 @@ data class PhoneStatusSnapshot(
     val waiting: List<SourceStatus>,
 )
 
+/**
+ * Whether this backlog status represents a live legacy journal connection.
+ *
+ * A journal that answers is heard, a 503 included. One that refuses this phone (401, 403, a stop)
+ * has not accepted it, so it is never connected.
+ */
+fun HarnessBacklogStatus.isStatusOnline(): Boolean {
+    val paired = plStatus != HarnessPlStatus.NotPaired
+    val refused = plStatus.journalRefusesThisDevice()
+    return paired && !refused && connection == PresentedConnection.CONNECTED
+}
+
 fun phoneStatusSnapshotOf(
     backlog: HarnessBacklogStatus,
     registered: List<SourceStatus>,
@@ -33,10 +45,7 @@ fun phoneStatusSnapshotOf(
 ): PhoneStatusSnapshot {
     val paired = backlog.plStatus != HarnessPlStatus.NotPaired
     val refused = backlog.plStatus.journalRefusesThisDevice()
-    // The connection is the presenter's, the one every surface shows. A journal that answers is
-    // heard, a 503 included. One that refuses this phone (401, 403, a stop) has not accepted it, so
-    // it is never connected: the refusal shows instead.
-    val online = paired && !refused && backlog.connection == PresentedConnection.CONNECTED
+    val online = backlog.isStatusOnline()
     val registeredById = registered.associateBy { it.sourceId }
     val pendingIds = backlog.pendingSourceIds.map {
         if (it == WatchCourierProtocol.SOURCE_ID_WATCH_AUDIO) WatchCourierStrings.WATCH else it

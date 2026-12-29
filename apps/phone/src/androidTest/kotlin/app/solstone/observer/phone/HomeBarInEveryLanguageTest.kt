@@ -38,6 +38,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.solstone.core.i18n.PhoneText
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
+import app.solstone.observer.formfactor.phone.PhoneJournalShellState
+import app.solstone.observer.formfactor.phone.PhoneObserverDeckState
 import app.solstone.observer.formfactor.phone.PhoneObserverScreen
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
 import app.solstone.observer.formfactor.phone.statusPillText
@@ -256,14 +258,15 @@ class HomeBarInEveryLanguageTest {
 
     @androidx.compose.runtime.Composable
     private fun Screen(status: PhoneStatusModel) = PhoneObserverScreen(
-        loadState = LoadState.Loaded(SourcesReadModel(ObserverStatus(SourceState.OFF, ReasonCode.NONE), emptyList())),
-        status = status,
-        onToggle = { _, _ -> },
-        onStartObserving = {},
-        onConfirmMark = {},
-        journalPaired = true,
-        journalSheetOpen = true,
-        journalRests = true,
+        deck = PhoneObserverDeckState(
+            loadState = LoadState.Loaded(SourcesReadModel(ObserverStatus(SourceState.OFF, ReasonCode.NONE), emptyList())),
+            status = status,
+        ),
+        journalState = PhoneJournalShellState(
+            paired = true,
+            sheetOpen = true,
+            rests = true,
+        ),
         journal = { Box(Modifier.fillMaxSize()) },
     )
 

@@ -76,7 +76,9 @@ private class SceneChannel(val name: String, val ready: () -> Unit) : TileSessio
 @androidx.annotation.RequiresApi(30)
 class GlowSceneService : Service() {
     private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "solstone-glow-scene-io").apply { isDaemon = true }
+    }
     private var parent: Messenger? = null
     private var channel: SceneChannel? = null
     private var surface: SurfaceControlViewHost? = null

@@ -57,10 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import app.solstone.core.identity.JournalMarkPresentation
 import app.solstone.observer.harness.LoadState
-import app.solstone.observer.harness.SourceWish
-import app.solstone.observer.harness.SourcesReadModel
 import java.time.LocalTime
 import android.view.HapticFeedbackConstants
 import kotlinx.coroutines.delay
@@ -73,162 +70,30 @@ private val SHELF_CONTENT_DESCRIPTION get() = phoneText("android.shelf.settings"
 
 @Composable
 fun PhoneObserverScreen(
-    loadState: LoadState<SourcesReadModel>,
-    status: PhoneStatusModel?,
-    waiting: List<app.solstone.observer.harness.SourceStatus> = emptyList(),
-    defaultDetailStatus: PhoneDefaultDetailStatus = PhoneDefaultDetailStatus.Loading,
-    onRefreshStatus: (() -> Unit)? = null,
-    onToggle: (String, SourceWish) -> Unit,
-    onStartObserving: () -> Unit,
-    onGrantPermissions: (String) -> Unit = {},
-    onConnectJournal: () -> Unit = {},
-    onOpenJournal: () -> Unit = onConnectJournal,
-    onSetOneUp: () -> Unit = {},
-    onAlreadyHaveOne: () -> Unit = onConnectJournal,
-    journalPaired: Boolean = false,
-    journalMarkPresentation: JournalMarkPresentation = JournalMarkPresentation.Generic,
-    journalSheetOpen: Boolean = false,
-    pairingOpen: Boolean = false,
-    onDismissPairing: () -> Unit = {},
-    journalFacts: PhoneJournalFacts = PhoneJournalFacts(),
-    hapticsEnabled: Boolean = true,
-    notificationsEnabled: Boolean = false,
-    journalNotificationRow: PhoneJournalNotificationRow? = null,
-    onChooseJournalDeliveryApp: () -> Unit = {},
-    journalPushOn: Boolean = false,
-    onJournalPushChange: (Boolean) -> Unit = {},
-    journalDeliveredBy: String? = null,
-    loadEventLog: suspend () -> String = { "" },
-    problemReports: List<String> = emptyList(),
-    journalMutationFailed: Boolean = false,
-    journalMutationFromThisDevice: Boolean = false,
-    notificationTestFailed: Boolean = false,
-    notificationTestSent: Boolean = false,
-    appNotificationsAllowed: Boolean = false,
-    journalChannelBlocked: Boolean = false,
-    noticeTablet: Boolean = false,
-    showWelcome: Boolean = false,
-    onStartLocal: () -> Unit = {},
-    onHapticsChanged: (Boolean) -> Unit = {},
-    onCheckConnection: () -> Unit = {},
-    onForgetJournal: () -> Unit = {},
-    onUnpairThisDevice: () -> Unit = onForgetJournal,
-    deviceChoicePending: Boolean = false,
-    onDeviceChoice: () -> Unit = {},
-    onOpenNotificationSettings: () -> Unit = {},
-    onSendTestNotification: () -> Unit = {},
-    onReportProblem: () -> Unit = {},
-    onSaveProblemReport: () -> Unit = {},
-    onCopyAbout: (String) -> Boolean = { false },
-    aboutBlock: String? = null,
-    onAboutOpened: () -> Unit = {},
-    onManageLocalStorage: () -> Unit = {},
-    onOpenLocationSettings: () -> Unit = {},
-    onRetryAudioOff: () -> Unit = {},
-    onDismissScreenFailure: () -> Unit = {},
-    technicalDetailsRequest: Long = 0,
-    extraSourceIds: List<String> = emptyList(),
+    deck: PhoneObserverDeckState,
+    sourceActions: PhoneObserverSourceActions = PhoneObserverSourceActions(),
+    journalState: PhoneJournalShellState = PhoneJournalShellState(),
+    journalActions: PhoneJournalShellActions = PhoneJournalShellActions(),
+    settingsState: PhoneSettingsShellState = PhoneSettingsShellState(),
+    settingsActions: PhoneSettingsShellActions = PhoneSettingsShellActions(),
+    navigation: PhoneNavigationInputs = PhoneNavigationInputs(),
     modifier: Modifier = Modifier,
-    initial: PhoneRouteStack = PhoneRouteStack.Empty,
-    incomingDetail: Pair<Long, PhoneRoute>? = null,
-    incomingClosesJournal: Boolean = false,
-    incomingStatusOpen: Long = 0L,
-    initialShelfOpen: Boolean = false,
-    initialStatusOpen: Boolean = false,
-    version: String = "",
-    captureWidthDp: Int? = null,
-    onConfirmMark: () -> Unit,
-    onDashboardLock: (() -> Unit)? = null,
-    journalRests: Boolean = false,
-    journalAsked: Long = 0,
-    onJournalRest: () -> Unit = {},
-    onJournalLeave: () -> Unit = {},
-    onBackAtHome: () -> Unit = {},
-    onCloseJournal: () -> Unit = {},
-    onExitApp: () -> Unit = {},
-    canSwipeUpToJournal: Boolean = true,
     journal: @Composable (PhoneJournalPlace) -> Unit = {},
 ) {
     PhoneObserverScreen(
-        loadState = loadState,
-        status = status,
-        waiting = waiting,
-        defaultDetailStatus = defaultDetailStatus,
-        onRefreshStatus = onRefreshStatus,
-        onToggle = onToggle,
-        onStartObserving = onStartObserving,
-        onGrantPermissions = onGrantPermissions,
-        onConnectJournal = onConnectJournal,
-        onOpenJournal = onOpenJournal,
-        onSetOneUp = onSetOneUp,
-        onAlreadyHaveOne = onAlreadyHaveOne,
-        journalPaired = journalPaired,
-        journalMarkPresentation = journalMarkPresentation,
-        journalSheetOpen = journalSheetOpen,
-        pairingOpen = pairingOpen,
-        onDismissPairing = onDismissPairing,
-        journalFacts = journalFacts,
-        hapticsEnabled = hapticsEnabled,
-        notificationsEnabled = notificationsEnabled,
-        journalNotificationRow = journalNotificationRow,
-        onChooseJournalDeliveryApp = onChooseJournalDeliveryApp,
-        journalPushOn = journalPushOn,
-        onJournalPushChange = onJournalPushChange,
-        journalDeliveredBy = journalDeliveredBy,
-        loadEventLog = loadEventLog,
-        problemReports = problemReports,
-        journalMutationFailed = journalMutationFailed,
-        journalMutationFromThisDevice = journalMutationFromThisDevice,
-        notificationTestFailed = notificationTestFailed,
-        notificationTestSent = notificationTestSent,
-        appNotificationsAllowed = appNotificationsAllowed,
-        journalChannelBlocked = journalChannelBlocked,
-        noticeTablet = noticeTablet,
-        showWelcome = showWelcome,
-        onStartLocal = onStartLocal,
-        onHapticsChanged = onHapticsChanged,
-        onCheckConnection = onCheckConnection,
-        onForgetJournal = onForgetJournal,
-        onDashboardLock = onDashboardLock,
-        onUnpairThisDevice = onUnpairThisDevice,
-        deviceChoicePending = deviceChoicePending,
-        onDeviceChoice = onDeviceChoice,
-        onOpenNotificationSettings = onOpenNotificationSettings,
-        onSendTestNotification = onSendTestNotification,
-        onReportProblem = onReportProblem,
-        onSaveProblemReport = onSaveProblemReport,
-        onCopyAbout = onCopyAbout,
-        aboutBlock = aboutBlock,
-        onAboutOpened = onAboutOpened,
-        onManageLocalStorage = onManageLocalStorage,
-        onOpenLocationSettings = onOpenLocationSettings,
-        onRetryAudioOff = onRetryAudioOff,
-        onDismissScreenFailure = onDismissScreenFailure,
-        technicalDetailsRequest = technicalDetailsRequest,
-        extraSourceIds = extraSourceIds,
-        modifier = modifier,
-        initial = initial,
-        incomingDetail = incomingDetail,
-        incomingClosesJournal = incomingClosesJournal,
-        incomingStatusOpen = incomingStatusOpen,
-        initialShelfOpen = initialShelfOpen,
-        initialStatusOpen = initialStatusOpen,
-        version = version,
-        captureWidthDp = captureWidthDp,
-        posture = if (captureWidthDp != null) {
+        deck = deck,
+        sourceActions = sourceActions,
+        journalState = journalState,
+        journalActions = journalActions,
+        settingsState = settingsState,
+        settingsActions = settingsActions,
+        navigation = navigation,
+        posture = if (navigation.captureWidthDp != null) {
             Posture()
         } else {
             currentWindowAdaptiveInfo(supportLargeAndXLargeWidth = true).windowPosture
         },
-        onConfirmMark = onConfirmMark,
-        journalRests = journalRests,
-        journalAsked = journalAsked,
-        onJournalRest = onJournalRest,
-        onJournalLeave = onJournalLeave,
-        onBackAtHome = onBackAtHome,
-        onCloseJournal = onCloseJournal,
-        onExitApp = onExitApp,
-        canSwipeUpToJournal = canSwipeUpToJournal,
+        modifier = modifier,
         journal = journal,
     )
 }
@@ -237,84 +102,19 @@ private const val CAPTURE_HEIGHT_DP = 800f
 
 @Composable
 internal fun PhoneObserverScreen(
-    loadState: LoadState<SourcesReadModel>,
-    status: PhoneStatusModel?,
-    waiting: List<app.solstone.observer.harness.SourceStatus> = emptyList(),
-    defaultDetailStatus: PhoneDefaultDetailStatus = PhoneDefaultDetailStatus.Loading,
-    onRefreshStatus: (() -> Unit)? = null,
-    onToggle: (String, SourceWish) -> Unit,
-    onStartObserving: () -> Unit,
-    onGrantPermissions: (String) -> Unit = {},
-    onConnectJournal: () -> Unit = {},
-    onOpenJournal: () -> Unit = onConnectJournal,
-    onSetOneUp: () -> Unit = {},
-    onAlreadyHaveOne: () -> Unit = onConnectJournal,
-    journalPaired: Boolean = false,
-    journalMarkPresentation: JournalMarkPresentation = JournalMarkPresentation.Generic,
-    journalSheetOpen: Boolean = false,
-    pairingOpen: Boolean = false,
-    onDismissPairing: () -> Unit = {},
-    journalFacts: PhoneJournalFacts = PhoneJournalFacts(),
-    hapticsEnabled: Boolean = true,
-    notificationsEnabled: Boolean = false,
-    journalNotificationRow: PhoneJournalNotificationRow? = null,
-    onChooseJournalDeliveryApp: () -> Unit = {},
-    journalPushOn: Boolean = false,
-    onJournalPushChange: (Boolean) -> Unit = {},
-    journalDeliveredBy: String? = null,
-    loadEventLog: suspend () -> String = { "" },
-    problemReports: List<String> = emptyList(),
-    journalMutationFailed: Boolean = false,
-    journalMutationFromThisDevice: Boolean = false,
-    notificationTestFailed: Boolean = false,
-    notificationTestSent: Boolean = false,
-    appNotificationsAllowed: Boolean = false,
-    journalChannelBlocked: Boolean = false,
-    noticeTablet: Boolean = false,
-    showWelcome: Boolean = false,
-    onStartLocal: () -> Unit = {},
-    onHapticsChanged: (Boolean) -> Unit = {},
-    onCheckConnection: () -> Unit = {},
-    onForgetJournal: () -> Unit = {},
-    onUnpairThisDevice: () -> Unit = onForgetJournal,
-    deviceChoicePending: Boolean = false,
-    onDeviceChoice: () -> Unit = {},
-    onOpenNotificationSettings: () -> Unit = {},
-    onSendTestNotification: () -> Unit = {},
-    onReportProblem: () -> Unit = {},
-    onSaveProblemReport: () -> Unit = {},
-    onCopyAbout: (String) -> Boolean,
-    aboutBlock: String? = null,
-    onAboutOpened: () -> Unit = {},
-    onManageLocalStorage: () -> Unit = {},
-    onOpenLocationSettings: () -> Unit = {},
-    onRetryAudioOff: () -> Unit = {},
-    onDismissScreenFailure: () -> Unit = {},
-    technicalDetailsRequest: Long = 0,
-    extraSourceIds: List<String> = emptyList(),
-    modifier: Modifier = Modifier,
-    initial: PhoneRouteStack = PhoneRouteStack.Empty,
-    incomingDetail: Pair<Long, PhoneRoute>? = null,
-    incomingClosesJournal: Boolean = false,
-    incomingStatusOpen: Long = 0L,
-    initialShelfOpen: Boolean = false,
-    initialStatusOpen: Boolean = false,
-    version: String = "",
+    deck: PhoneObserverDeckState,
+    sourceActions: PhoneObserverSourceActions = PhoneObserverSourceActions(),
+    journalState: PhoneJournalShellState = PhoneJournalShellState(),
+    journalActions: PhoneJournalShellActions = PhoneJournalShellActions(),
+    settingsState: PhoneSettingsShellState = PhoneSettingsShellState(),
+    settingsActions: PhoneSettingsShellActions = PhoneSettingsShellActions(),
+    navigation: PhoneNavigationInputs = PhoneNavigationInputs(),
     posture: Posture,
-    captureWidthDp: Int? = null,
-    onConfirmMark: () -> Unit,
-    onDashboardLock: (() -> Unit)? = null,
-    journalRests: Boolean = false,
-    journalAsked: Long = 0,
-    onJournalRest: () -> Unit = {},
-    onJournalLeave: () -> Unit = {},
-    onBackAtHome: () -> Unit = {},
-    onCloseJournal: () -> Unit = {},
-    onExitApp: () -> Unit = {},
-    canSwipeUpToJournal: Boolean = true,
+    modifier: Modifier = Modifier,
     journal: @Composable (PhoneJournalPlace) -> Unit = {},
 ) {
     val density = LocalDensity.current
+    val captureWidthDp = navigation.captureWidthDp
     PhoneTheme {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // The window's real size, from the layout. A keyboard doesn't change it.
@@ -334,79 +134,14 @@ internal fun PhoneObserverScreen(
             PhoneObserverSides(
                 sides = sides,
                 widthClass = classifyWindowWidth(widthDp.toInt()),
-                loadState = loadState,
-                status = status,
-                waiting = waiting,
-                defaultDetailStatus = defaultDetailStatus,
-                onRefreshStatus = onRefreshStatus,
-                onToggle = onToggle,
-                onStartObserving = onStartObserving,
-                onGrantPermissions = onGrantPermissions,
-                onConnectJournal = onConnectJournal,
-                onOpenJournal = onOpenJournal,
-                onSetOneUp = onSetOneUp,
-                onAlreadyHaveOne = onAlreadyHaveOne,
-                journalPaired = journalPaired,
-                journalMarkPresentation = journalMarkPresentation,
-                journalSheetOpen = journalSheetOpen,
-                pairingOpen = pairingOpen,
-                onDismissPairing = onDismissPairing,
-                journalFacts = journalFacts,
-                hapticsEnabled = hapticsEnabled,
-                notificationsEnabled = notificationsEnabled,
-                journalNotificationRow = journalNotificationRow,
-                onChooseJournalDeliveryApp = onChooseJournalDeliveryApp,
-                journalPushOn = journalPushOn,
-                onJournalPushChange = onJournalPushChange,
-                journalDeliveredBy = journalDeliveredBy,
-                loadEventLog = loadEventLog,
-                problemReports = problemReports,
-                journalMutationFailed = journalMutationFailed,
-                journalMutationFromThisDevice = journalMutationFromThisDevice,
-                notificationTestFailed = notificationTestFailed,
-                notificationTestSent = notificationTestSent,
-                appNotificationsAllowed = appNotificationsAllowed,
-                journalChannelBlocked = journalChannelBlocked,
-                noticeTablet = noticeTablet,
-                showWelcome = showWelcome,
-                onStartLocal = onStartLocal,
-                onHapticsChanged = onHapticsChanged,
-                onCheckConnection = onCheckConnection,
-                onForgetJournal = onForgetJournal,
-                onUnpairThisDevice = onUnpairThisDevice,
-                deviceChoicePending = deviceChoicePending,
-                onDeviceChoice = onDeviceChoice,
-                onOpenNotificationSettings = onOpenNotificationSettings,
-                onSendTestNotification = onSendTestNotification,
-                onReportProblem = onReportProblem,
-                onSaveProblemReport = onSaveProblemReport,
-                onCopyAbout = onCopyAbout,
-                aboutBlock = aboutBlock,
-                onAboutOpened = onAboutOpened,
-                onManageLocalStorage = onManageLocalStorage,
-                onOpenLocationSettings = onOpenLocationSettings,
-                onRetryAudioOff = onRetryAudioOff,
-                onDismissScreenFailure = onDismissScreenFailure,
-                technicalDetailsRequest = technicalDetailsRequest,
-                extraSourceIds = extraSourceIds,
+                deck = deck,
+                sourceActions = sourceActions,
+                journalState = journalState,
+                journalActions = journalActions,
+                settingsState = settingsState,
+                settingsActions = settingsActions,
+                navigation = navigation,
                 modifier = modifier,
-                initial = initial,
-                incomingDetail = incomingDetail,
-                incomingClosesJournal = incomingClosesJournal,
-                incomingStatusOpen = incomingStatusOpen,
-                initialShelfOpen = initialShelfOpen,
-                initialStatusOpen = initialStatusOpen,
-                version = version,
-                onConfirmMark = onConfirmMark,
-                onDashboardLock = onDashboardLock,
-                journalRests = journalRests,
-                journalAsked = journalAsked,
-                onJournalRest = onJournalRest,
-                onJournalLeave = onJournalLeave,
-                onBackAtHome = onBackAtHome,
-                onCloseJournal = onCloseJournal,
-                onExitApp = onExitApp,
-                canSwipeUpToJournal = canSwipeUpToJournal,
                 journal = journal,
             )
         }
@@ -417,81 +152,39 @@ internal fun PhoneObserverScreen(
 private fun PhoneObserverSides(
     sides: PhoneSides,
     widthClass: WidthClass,
-    loadState: LoadState<SourcesReadModel>,
-    status: PhoneStatusModel?,
-    waiting: List<app.solstone.observer.harness.SourceStatus>,
-    defaultDetailStatus: PhoneDefaultDetailStatus,
-    onRefreshStatus: (() -> Unit)?,
-    onToggle: (String, SourceWish) -> Unit,
-    onStartObserving: () -> Unit,
-    onGrantPermissions: (String) -> Unit,
-    onConnectJournal: () -> Unit,
-    onOpenJournal: () -> Unit,
-    onSetOneUp: () -> Unit,
-    onAlreadyHaveOne: () -> Unit,
-    journalPaired: Boolean,
-    journalMarkPresentation: JournalMarkPresentation,
-    journalSheetOpen: Boolean,
-    pairingOpen: Boolean,
-    onDismissPairing: () -> Unit,
-    journalFacts: PhoneJournalFacts,
-    hapticsEnabled: Boolean,
-    notificationsEnabled: Boolean,
-    journalNotificationRow: PhoneJournalNotificationRow?,
-    onChooseJournalDeliveryApp: () -> Unit,
-    journalPushOn: Boolean,
-    onJournalPushChange: (Boolean) -> Unit,
-    journalDeliveredBy: String?,
-    loadEventLog: suspend () -> String,
-    problemReports: List<String>,
-    journalMutationFailed: Boolean,
-    journalMutationFromThisDevice: Boolean,
-    notificationTestFailed: Boolean,
-    notificationTestSent: Boolean,
-    appNotificationsAllowed: Boolean,
-    journalChannelBlocked: Boolean,
-    noticeTablet: Boolean,
-    showWelcome: Boolean,
-    onStartLocal: () -> Unit,
-    onHapticsChanged: (Boolean) -> Unit,
-    onCheckConnection: () -> Unit,
-    onForgetJournal: () -> Unit,
-    onUnpairThisDevice: () -> Unit,
-    deviceChoicePending: Boolean,
-    onDeviceChoice: () -> Unit,
-    onOpenNotificationSettings: () -> Unit,
-    onSendTestNotification: () -> Unit,
-    onReportProblem: () -> Unit,
-    onSaveProblemReport: () -> Unit,
-    onCopyAbout: (String) -> Boolean,
-    aboutBlock: String?,
-    onAboutOpened: () -> Unit,
-    onManageLocalStorage: () -> Unit,
-    onOpenLocationSettings: () -> Unit,
-    onRetryAudioOff: () -> Unit,
-    onDismissScreenFailure: () -> Unit,
-    technicalDetailsRequest: Long,
-    extraSourceIds: List<String>,
+    deck: PhoneObserverDeckState,
+    sourceActions: PhoneObserverSourceActions,
+    journalState: PhoneJournalShellState,
+    journalActions: PhoneJournalShellActions,
+    settingsState: PhoneSettingsShellState,
+    settingsActions: PhoneSettingsShellActions,
+    navigation: PhoneNavigationInputs,
     modifier: Modifier,
-    initial: PhoneRouteStack,
-    incomingDetail: Pair<Long, PhoneRoute>?,
-    incomingClosesJournal: Boolean,
-    incomingStatusOpen: Long,
-    initialShelfOpen: Boolean,
-    initialStatusOpen: Boolean,
-    version: String,
-    onConfirmMark: () -> Unit,
-    onDashboardLock: (() -> Unit)?,
-    journalRests: Boolean,
-    journalAsked: Long,
-    onJournalRest: () -> Unit,
-    onJournalLeave: () -> Unit,
-    onBackAtHome: () -> Unit,
-    onCloseJournal: () -> Unit,
-    onExitApp: () -> Unit,
-    canSwipeUpToJournal: Boolean,
     journal: @Composable (PhoneJournalPlace) -> Unit,
 ) {
+    val loadState = deck.loadState
+    val status = deck.status
+    val waiting = deck.waiting
+    val defaultDetailStatus = deck.defaultDetailStatus
+    val extraSourceIds = deck.extraSourceIds
+    val showWelcome = deck.showWelcome
+    val version = deck.version
+    val journalPaired = journalState.paired
+    val journalMarkPresentation = journalState.markPresentation
+    val journalSheetOpen = journalState.sheetOpen
+    val journalRests = journalState.rests
+    val journalAsked = journalState.asked
+    val canSwipeUpToJournal = journalState.canSwipeUp
+    val pairingOpen = journalState.pairingOpen
+    val journalFacts = journalState.facts
+    val hapticsEnabled = settingsState.hapticsEnabled
+    val initial = navigation.initial
+    val incomingDetail = navigation.incomingDetail
+    val incomingClosesJournal = navigation.incomingClosesJournal
+    val incomingStatusOpen = navigation.incomingStatusOpen
+    val initialShelfOpen = navigation.initialShelfOpen
+    val initialStatusOpen = navigation.initialStatusOpen
+    val technicalDetailsRequest = navigation.technicalDetailsRequest
     val two = sides is PhoneSides.Two
     val journalOverlay = rememberPhoneJournalOverlayController()
     val reducedMotion = rememberReducedMotion()
@@ -530,7 +223,7 @@ private fun PhoneObserverSides(
     memory.forgetParkedUnless(pages).let { if (it != memory) memory = it }
     LaunchedEffect(leavingJournal) {
         if (leavingJournal) {
-            onJournalLeave()
+            journalActions.onJournalLeave()
             leavingJournal = false
         }
     }
@@ -539,7 +232,7 @@ private fun PhoneObserverSides(
         pendingFoldClose = null
         close()
     }
-    val rest by rememberUpdatedState(onJournalRest)
+    val rest by rememberUpdatedState(journalActions.onJournalRest)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(two, journalRests, journalSheetOpen, pairingOpen, lifecycle) {
         if (two && journalRests && !journalSheetOpen && !pairingOpen) {
@@ -790,7 +483,7 @@ private fun PhoneObserverSides(
     val popsDetail = resolveBack(paneStates, detailStack, widthClass).popsDetail
     val navigateToJournalSetup = withHaptic {
         openFromPage(if (journalPaired) PhoneRoute.JournalSetup else PhoneRoute.YourJournal)
-        onConnectJournal()
+        journalActions.onConnectJournal()
     }
     val unknownJournalsBinding = UnknownJournalsBinding(
         sightings = status?.unknownJournals,
@@ -819,89 +512,86 @@ private fun PhoneObserverSides(
             paneStates = updatedPaneStates
         }
     }
-    if (showWelcome && !pairingOpen && !journalPaired && !journalSheetOpen &&
+    val latestOnVisibilityChanged by rememberUpdatedState(navigation.onVisibilityChanged)
+    val showWelcomeScreen = showWelcome && !pairingOpen && !journalPaired && !journalSheetOpen &&
         pages.isEmpty && incomingDetail == null
-    ) {
-        PhoneLocalStart(withHaptic(onStartLocal), withHaptic(onSetOneUp), withHaptic(onAlreadyHaveOne))
+    val screenVisibility = computePhoneScreenVisibility(
+        two = two,
+        showWelcomeScreen = showWelcomeScreen,
+        pairingOpen = pairingOpen,
+        journalOverHome = journalOverHome,
+        homeHidden = homeHidden,
+        journalRests = journalRests,
+        onTop = onTop,
+        webTileOpen = webTile != null,
+        statusOpen = statusOpen,
+        shelfOpen = shelfOpen,
+        top = top,
+    )
+    LaunchedEffect(screenVisibility) {
+        latestOnVisibilityChanged(screenVisibility)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            latestOnVisibilityChanged(PhoneScreenVisibility.Hidden)
+        }
+    }
+    if (showWelcomeScreen) {
+        PhoneLocalStart(
+            withHaptic(sourceActions.onStartLocal),
+            withHaptic(journalActions.onSetOneUp),
+            withHaptic(journalActions.onAlreadyHaveOne),
+        )
         return
     }
+    val detailJournalActions = PhoneDetailJournalActions(
+        onConfirmMark = journalActions.onConfirmMark,
+        onCheckConnection = journalActions.onCheckConnection,
+        onForgetJournal = journalActions.onForgetJournal,
+        onUnpairThisDevice = journalActions.onUnpairThisDevice,
+        onDeviceChoice = journalActions.onDeviceChoice,
+        onDashboardLock = journalActions.onDashboardLock,
+    )
+    val detailNav = PhoneDetailNavigation(
+        onNavigateToJournalSetup = navigateToJournalSetup,
+        onStartSetOneUp = withHaptic(journalActions.onSetOneUp),
+        onStartAlreadyHaveOne = withHaptic(journalActions.onAlreadyHaveOne),
+        onOpenTechnicalDetails = {
+            detailStack = detailStack.pushInDetail(PhoneRoute.TechnicalDetails)
+        },
+        onOpenEventLog = {
+            detailStack = detailStack.pushInDetail(PhoneRoute.EventLog)
+        },
+        onOpenProblemReports = {
+            detailStack = detailStack.pushInDetail(PhoneRoute.ProblemReports)
+        },
+        onOpenLicences = {
+            detailStack = detailStack.pushInDetail(PhoneRoute.Licences)
+        },
+        onOpenSource = { id -> openFromPage(PhoneRoute.SourceDetail(id)) },
+        onOpenFolder = { id ->
+            detailStack = detailStack.pushInDetail(PhoneRoute.FolderDetail(id))
+        },
+        onPopDetail = popDetail,
+        onOpenImport = {
+            if (top == PhoneRoute.AddMore) {
+                detailStack = detailStack.pushInDetail(PhoneRoute.Import)
+            } else {
+                openFromPage(PhoneRoute.Import)
+            }
+        },
+    )
     val detailPane: @Composable (PhoneRoute?, Modifier) -> Unit = { route, paneModifier ->
         PhoneDetailPane(
             top = route,
-            loadState = loadState,
-            extraSourceIds = extraSourceIds,
-            onStartObserving = onStartObserving,
-            onGrantPermissions = onGrantPermissions,
-            onConnectJournal = navigateToJournalSetup,
-            onManageLocalStorage = onManageLocalStorage,
-            onOpenLocationSettings = onOpenLocationSettings,
-            onRetryAudioOff = onRetryAudioOff,
-            onDismissScreenFailure = onDismissScreenFailure,
-            journalPaired = journalPaired,
-            journalFacts = journalFacts,
-            journalMarkPresentation = journalMarkPresentation,
-            hapticsEnabled = hapticsEnabled,
-            notificationsEnabled = notificationsEnabled,
-            journalNotificationRow = journalNotificationRow,
-            onChooseJournalDeliveryApp = onChooseJournalDeliveryApp,
-            journalPushOn = journalPushOn,
-            onJournalPushChange = onJournalPushChange,
-            journalDeliveredBy = journalDeliveredBy,
-            loadEventLog = loadEventLog,
-            problemReports = problemReports,
-            journalMutationFailed = journalMutationFailed,
-            journalMutationFromThisDevice = journalMutationFromThisDevice,
-            notificationTestFailed = notificationTestFailed,
-            notificationTestSent = notificationTestSent,
-            appNotificationsAllowed = appNotificationsAllowed,
-            journalChannelBlocked = journalChannelBlocked,
-            noticeTablet = noticeTablet,
-            onHapticsChanged = onHapticsChanged,
-            onCheckConnection = onCheckConnection,
-            onForgetJournal = onForgetJournal,
-            onDashboardLock = onDashboardLock,
-            onUnpairThisDevice = onUnpairThisDevice,
-            deviceChoicePending = deviceChoicePending,
-            onDeviceChoice = onDeviceChoice,
-            onOpenNotificationSettings = onOpenNotificationSettings,
-            onSendTestNotification = onSendTestNotification,
-            onReportProblem = onReportProblem,
-            onSaveProblemReport = onSaveProblemReport,
-            onCopyAbout = onCopyAbout,
-            aboutBlock = aboutBlock,
-            onOpenTechnicalDetails = {
-                detailStack = detailStack.pushInDetail(PhoneRoute.TechnicalDetails)
-            },
-            onOpenEventLog = {
-                detailStack = detailStack.pushInDetail(PhoneRoute.EventLog)
-            },
-            onOpenProblemReports = {
-                detailStack = detailStack.pushInDetail(PhoneRoute.ProblemReports)
-            },
-            onOpenLicences = {
-                detailStack = detailStack.pushInDetail(PhoneRoute.Licences)
-            },
-            onOpenSource = { id -> openFromPage(PhoneRoute.SourceDetail(id)) },
-            onOpenFolder = { id ->
-                detailStack = detailStack.pushInDetail(PhoneRoute.FolderDetail(id))
-            },
-            onPopDetail = popDetail,
-            onConfirmMark = onConfirmMark,
-            onOpenImport = {
-                if (top == PhoneRoute.AddMore) {
-                    detailStack = detailStack.pushInDetail(PhoneRoute.Import)
-                } else {
-                    openFromPage(PhoneRoute.Import)
-                }
-            },
-            defaultDetailStatus = defaultDetailStatus,
-            onRefreshStatus = onRefreshStatus,
-            version = version,
-            journalVersion = status?.journalVersion,
-            onToggle = onToggle,
-            onSetOneUp = withHaptic(onSetOneUp),
-            onAlreadyHaveOne = withHaptic(onAlreadyHaveOne),
+            deck = deck,
+            sourceActions = sourceActions,
+            journalState = journalState,
+            detailJournalActions = detailJournalActions,
+            settingsState = settingsState,
+            settingsActions = settingsActions,
             unknownJournals = unknownJournalsBinding,
+            detailNav = detailNav,
             modifier = paneModifier,
         )
     }
@@ -913,7 +603,7 @@ private fun PhoneObserverSides(
     val showsDeck = top == null || two
     val showJournalPill = journalPaired && showsDeck && !marksOwnPane
     var journalGoesBack by remember { mutableStateOf(false) }
-    val onExitAppNow = rememberUpdatedState(onExitApp)
+    val onExitAppNow = rememberUpdatedState(sourceActions.onExitApp)
     val journalPlace = when {
         pendingFoldClose != null -> PhoneJournalPlace.Away
         two -> remember(onTop, rightCovered) {
@@ -1000,7 +690,7 @@ private fun PhoneObserverSides(
             besideJournal = two,
             swipeUpEnabled = !two && showJournalPill && canSwipeUpToJournal &&
                 !shelfOpen && !statusOpen && !pairingOpen && !journalOverHome,
-            onSwipeUpOpenJournal = onOpenJournal,
+            onSwipeUpOpenJournal = journalActions.onOpenJournal,
             title = {
                 val text = if (two) null else pageTitle(top)
                 if (text != null) {
@@ -1021,7 +711,7 @@ private fun PhoneObserverSides(
                                 model = model,
                                 onCreateJournal = {
                                     paneStates = paneStates.close(PhonePane.STATUS)
-                                    onSetOneUp()
+                                    journalActions.onSetOneUp()
                                 },
                                 waiting = waiting,
                                 onDismiss = { paneStates = paneStates.close(PhonePane.STATUS) },
@@ -1031,11 +721,11 @@ private fun PhoneObserverSides(
                                 },
                                 onConfirmMark = {
                                     paneStates = paneStates.close(PhonePane.STATUS)
-                                    onConfirmMark()
+                                    journalActions.onConfirmMark()
                                 },
                                 onConnectJournal = {
                                     paneStates = paneStates.close(PhonePane.STATUS)
-                                    onAlreadyHaveOne()
+                                    journalActions.onAlreadyHaveOne()
                                 },
                                 journalFacts = journalFacts,
                                 onOpenTechnicalDetails = {
@@ -1052,7 +742,7 @@ private fun PhoneObserverSides(
                                 },
                                 onPairAgain = {
                                     paneStates = paneStates.close(PhonePane.STATUS)
-                                    onAlreadyHaveOne()
+                                    journalActions.onAlreadyHaveOne()
                                 },
                             )
                         }
@@ -1089,7 +779,7 @@ private fun PhoneObserverSides(
                                 closeTop()
                                 memory = memory.copy(touchedRight = true)
                             }
-                            onOpenJournal()
+                            journalActions.onOpenJournal()
                         },
                         paired = true,
                         presentation = journalMarkPresentation,
@@ -1141,7 +831,7 @@ private fun PhoneObserverSides(
                     shelfContent(shelfOpen) { route ->
                         scope.launch {
                             drawerState.close()
-                            if (route == PhoneRoute.AboutSolstone) onAboutOpened()
+                            if (route == PhoneRoute.AboutSolstone) settingsActions.onAboutOpened()
                             detailStack = detailStack.showInDetail(route)
                         }
                     }
@@ -1176,7 +866,7 @@ private fun PhoneObserverSides(
                                 ScreenToggleAction.OpenScreenshotsSetup -> {
                                     openFromHome(PhoneRoute.SourceDetail("screenshots"))
                                 }
-                                else -> onToggle(id, wish)
+                                else -> sourceActions.onToggle(id, wish)
                             }
                         },
                         onOpenImport = withHaptic {
@@ -1189,8 +879,8 @@ private fun PhoneObserverSides(
                             openFromHome(PhoneRoute.AddMore)
                         },
                         localStart = !journalPaired,
-                        onCreate = if (two) null else withHaptic(onSetOneUp),
-                        onAlreadyHaveOne = if (two) null else withHaptic(onAlreadyHaveOne),
+                        onCreate = if (two) null else withHaptic(journalActions.onSetOneUp),
+                        onAlreadyHaveOne = if (two) null else withHaptic(journalActions.onAlreadyHaveOne),
                         onWaiting = { if (two) closeTop() else paneStates = paneStates.open(PhonePane.STATUS) },
                         waitingCount = status?.waitingCount,
                         hour = hour,
@@ -1218,7 +908,7 @@ private fun PhoneObserverSides(
                     if (memory.touchedRight != right) {
                         memory = memory.copy(touchedRight = right)
                         // Leaving the journal for Home is what closing it is on one side.
-                        if (!right && journalRests && pages.isEmpty) onBackAtHome()
+                        if (!right && journalRests && pages.isEmpty) journalActions.onBackAtHome()
                     }
                 },
                 home = {
@@ -1263,7 +953,7 @@ private fun PhoneObserverSides(
                             if (top == null && shelfOpen) {
                                 Column(modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                                     shelfContent(true) { route ->
-                                        if (route == PhoneRoute.AboutSolstone) onAboutOpened()
+                                        if (route == PhoneRoute.AboutSolstone) settingsActions.onAboutOpened()
                                         detailStack = detailStack.showInDetail(route)
                                     }
                                 }
@@ -1290,7 +980,7 @@ private fun PhoneObserverSides(
         homeHidden = homeHidden && !journalGoesBack,
         onClosePane = { pane ->
             if (pane == PhonePane.JOURNAL && journalOverHome) {
-                onCloseJournal()
+                journalActions.onCloseJournal()
             } else {
                 paneStates = paneStates.close(pane)
             }
@@ -1300,7 +990,7 @@ private fun PhoneObserverSides(
         tileOpen = webTile != null,
         onCloseTile = ::closeTop,
         pairingOpen = pairingOpen,
-        onDismissPairing = onDismissPairing,
+        onDismissPairing = journalActions.onDismissPairing,
         journalCanGoBack = if (two) false else journalOverlay.canGoBack,
         journalOverlay = journalOverlay.takeIf { !two },
     )

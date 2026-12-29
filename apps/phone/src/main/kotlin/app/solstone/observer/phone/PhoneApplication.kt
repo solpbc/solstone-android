@@ -8,6 +8,9 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.SystemClock
 import app.solstone.core.diagnostics.DiagEvent
+import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.identity.PairingGraphSnapshot
+import app.solstone.core.model.IdentityState
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.sources.CALENDAR_STREAM
 import app.solstone.core.spool.GapNoticeStore
@@ -17,8 +20,9 @@ import app.solstone.observer.formfactor.phone.PhoneGapStatus
 import app.solstone.observer.formfactor.phone.PhoneIntakeNotificationModel
 import app.solstone.observer.formfactor.phone.PhoneObserverWidgetModel
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
+import app.solstone.observer.formfactor.phone.PhoneStatusOverlay
+import app.solstone.observer.formfactor.phone.applyStatusOverlay
 import app.solstone.observer.formfactor.phone.derivePhoneIntakeNotification
-import app.solstone.observer.formfactor.phone.withAdmission
 import app.solstone.observer.harness.FileSourceWishStore
 import app.solstone.observer.harness.HarnessBacklogStatus
 import app.solstone.observer.harness.SharedPreferencesDesiredObservingStore
@@ -120,9 +124,15 @@ class PhoneApplication : ObserverApplication(
         return glow.deliver(client, fingerprint, current)
     }
 
-    internal val sharedSources by lazy { phoneSharedSources(this) }
-    internal val sourcesCatalog by lazy { phoneSourcesCatalog(this) }
-    internal val tilePins by lazy { phoneTilePins(this) }
+    private val sharedSourcesLazy = lazy { phoneSharedSources(this) }
+    private val sourcesCatalogLazy = lazy { phoneSourcesCatalog(this) }
+    private val tilePinsLazy = lazy { phoneTilePins(this) }
+    internal val sharedSources: PhoneSharedSources get() = sharedSourcesLazy.value
+    internal val sourcesCatalog: PhoneSourcesCatalog get() = sourcesCatalogLazy.value
+    internal val tilePins: PhoneTilePins get() = tilePinsLazy.value
+    private val connectivityTracker = JournalConnectivityTracker()
+    private val connectivityDispatchLock = Any()
+    private val localeRefreshTracker = LocaleRefreshTracker()
     internal val webTiles by lazy { phoneWebTiles(this) }
     /** The app's screen while it exists. A tile can open beside Home there. */
     @Volatile internal var homeForTiles: PhoneShellActivity? = null
@@ -222,6 +232,7 @@ class PhoneApplication : ObserverApplication(
             SharedPreferencesDesiredObservingStore(this).commitDesiredOff()
         }
         clearPendingShortcutGlow()
+        notifyJournalConnectivity()
         PhoneShortcuts.refresh(this)
         notifyTileStateChanged(immediate = true)
     }
@@ -336,20 +347,34 @@ class PhoneApplication : ObserverApplication(
             return
         }
         super.onConfigurationChanged(newConfig)
-        ObserverNotification.ensureChannel(this)
-        JournalPushPoster(this).renameChannelIfPresent()
-        ImportUploadNotification.renameChannelIfPresent(this)
-        ExportDownloadNotification.renameChannelIfPresent(this)
+        refreshPhoneNotificationChannels(this)
         if (::intake.isInitialized) {
             intake.refreshStopActionLabel()
             // The widget fits its lines to the text scale and bold-text setting, so a change to either
             // re-fits it; the host would otherwise redraw the old line set at the new size.
             intake.refreshWidgetAndUpdate()
         }
-        if (runtime.containerIfInitialized != null) sourcesCatalog.refresh(force = false)
+        if (sourcesCatalogLazy.isInitialized()) sourcesCatalog.refresh(force = false)
+        PhoneShortcuts.refresh(this)
+        notifyTileStateChanged()
+        localeRefreshTracker.markRefreshed(localeKeyForConfig(newConfig))
+    }
+
+    internal fun onLocaleChangedBroadcast() {
+        if (isIsolatedSecondaryProcess()) return
+        val key = localeKeyForConfig(resources.configuration)
+        if (!localeRefreshTracker.shouldRefreshForBroadcast(key)) return
+        refreshPhoneNotificationChannels(this)
         PhoneShortcuts.refresh(this)
         notifyTileStateChanged()
     }
+
+    internal fun resetLocaleRefreshTrackerForTest() {
+        localeRefreshTracker.reset()
+    }
+
+    private fun localeKeyForConfig(config: Configuration): String =
+        config.locales.toLanguageTags()
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -402,8 +427,8 @@ class PhoneApplication : ObserverApplication(
         super.onCreate()
         app.solstone.observer.phone.garmin.GarminCourierRuntime.ensureStartedIfActivated(this)
         PhoneShortcuts.refresh(this)
-        ObserverNotification.ensureChannel(this)
-        JournalPushPoster(this).renameChannelIfPresent()
+        refreshPhoneNotificationChannels(this)
+        localeRefreshTracker.markRefreshed(localeKeyForConfig(resources.configuration))
         startNoticeLive(this)
         if (keyedSyncEnabled) {
             val keyed = syncStores(this).keyedJournal()
@@ -414,8 +439,6 @@ class PhoneApplication : ObserverApplication(
                 }
             }
         }
-        ImportUploadNotification.renameChannelIfPresent(this)
-        ExportDownloadNotification.renameChannelIfPresent(this)
         intake = PhoneIntakeController(
             app = this,
             applyWidgetPairing = ::widgetPairing,
@@ -428,12 +451,27 @@ class PhoneApplication : ObserverApplication(
     }
 
     private fun widgetPairing(status: PhoneStatusModel): PhoneStatusModel {
-        if (!keyedSyncEnabled || AgeSignalGate.closed() || status.paired) return status
+        val ageGateClosed = AgeSignalGate.closed()
+        if (!keyedSyncEnabled || ageGateClosed || status.paired) {
+            return applyWidgetStatusOverlay(
+                status = status,
+                keyedSyncEnabled = keyedSyncEnabled,
+                ageGateClosed = ageGateClosed,
+                admissionAlive = false,
+                savedOfflinePairing = false,
+            )
+        }
         val journal = syncStores(this).keyedJournal()
         val live = journal.observed.value
         val online = (live as? KeyedJournal.Admission)?.isAlive() == true
         val saved = live === KeyedJournal.Empty && journal.peekConfirmedPairing() != null
-        return status.withAdmission(active = online, pairedOffline = saved)
+        return applyWidgetStatusOverlay(
+            status = status,
+            keyedSyncEnabled = keyedSyncEnabled,
+            ageGateClosed = ageGateClosed,
+            admissionAlive = online,
+            savedOfflinePairing = saved,
+        )
     }
 
     internal fun widgetModel(): PhoneObserverWidgetModel = intake.widgetModel()
@@ -712,6 +750,7 @@ class PhoneApplication : ObserverApplication(
         sharedSources // Restore or retire the pairing-bound view before showing the shell.
         sourcesCatalog // Subscribe to pairing/confirmation changes before showing the shell.
         tilePins // Restore or clear the pairing's stored pin list before showing the shell.
+        notifyJournalConnectivity()
         followPairing()
         if (BuildConfig.GLOW) glow.follow()
         intake.onContainerInitialized(container)
@@ -724,7 +763,40 @@ class PhoneApplication : ObserverApplication(
         intake.refreshWidgetAndUpdate()
     }
 
+    internal fun notifyJournalConnectivity(
+        statusOnline: Boolean? = null,
+        advertisedSources: String? = null,
+    ) {
+        if (statusOnline == null &&
+            !sharedSourcesLazy.isInitialized() &&
+            !tilePinsLazy.isInitialized() &&
+            !sourcesCatalogLazy.isInitialized()
+        ) {
+            return
+        }
+        val stores = syncStores(this)
+        synchronized(connectivityDispatchLock) {
+            val snapshot = PhoneJournalTestHooks.pairingSnapshotOverride ?: stores.publisher.currentSnapshot()
+            val legacyFp = activeLegacyPairingFingerprint(snapshot) { pairing ->
+                stores.pairingRefusalStore?.refusedFor(pairing) == true
+            }
+            val keyedAlive = keyedSyncEnabled &&
+                (stores.keyedJournal().observed.value as? KeyedJournal.Admission)?.isAlive() == true
+            val effectiveOnline = connectivityTracker.update(
+                currentLegacyPairingFingerprint = legacyFp,
+                legacyStatusOnline = statusOnline,
+                keyedSyncEnabled = keyedSyncEnabled,
+                ageGateClosed = AgeSignalGate.closed(),
+                keyedAdmissionAlive = keyedAlive,
+            ) ?: return
+            if (sharedSourcesLazy.isInitialized()) sharedSources.update(effectiveOnline, advertisedSources)
+            if (tilePinsLazy.isInitialized()) tilePins.onConnectivityChanged(effectiveOnline)
+            if (sourcesCatalogLazy.isInitialized()) sourcesCatalog.onConnectivityChanged(effectiveOnline)
+        }
+    }
+
     internal fun notifyKeyedConnectivityChanged() {
+        notifyJournalConnectivity()
         if (::intake.isInitialized) intake.refreshWidgetAndUpdate()
     }
 
@@ -768,12 +840,111 @@ class PhoneApplication : ObserverApplication(
                 declaration(it, watchState)
             }.getOrNull()
         }
-        val online = model.online || (keyedSyncEnabled && !AgeSignalGate.closed() &&
-            (syncStores(this).keyedJournal().observed.value as? KeyedJournal.Admission)?.isAlive() == true)
-        sharedSources.update(online, advertised)
-        tilePins.onConnectivityChanged(online)
+        notifyJournalConnectivity(statusOnline = model.online, advertisedSources = advertised)
     }
 
+}
+
+internal fun applyWidgetStatusOverlay(
+    status: PhoneStatusModel,
+    keyedSyncEnabled: Boolean,
+    ageGateClosed: Boolean,
+    admissionAlive: Boolean,
+    savedOfflinePairing: Boolean,
+): PhoneStatusModel {
+    if (!keyedSyncEnabled || ageGateClosed || status.paired) return status
+    return status.applyStatusOverlay(
+        PhoneStatusOverlay(
+            admissionActive = admissionAlive,
+            admissionPairedOffline = savedOfflinePairing,
+        ),
+    )
+}
+
+internal fun activeLegacyPairingFingerprint(
+    snapshot: PairingGraphSnapshot?,
+    isRefused: (PairingGeneration) -> Boolean,
+): String? {
+    val committed = snapshot as? PairingGraphSnapshot.Committed ?: return null
+    if (committed.home.state == IdentityState.REVOKED) return null
+    if (isRefused(committed.pairing)) return null
+    return committed.pairing.clientCertFingerprint
+}
+
+internal fun isJournalConnectivityOnline(
+    statusOnline: Boolean,
+    keyedSyncEnabled: Boolean,
+    ageGateClosed: Boolean,
+    keyedAdmissionAlive: Boolean,
+): Boolean = !ageGateClosed && (statusOnline || (keyedSyncEnabled && keyedAdmissionAlive))
+
+internal class JournalConnectivityTracker {
+    private var lastLegacyPairingFingerprint: String? = null
+    private var lastLegacyStatusOnline: Boolean? = null
+
+    /**
+     * Computes effective connectivity for the journal clients, or `null` when a legacy pairing is
+     * active (with no live keyed admission and open age gate) whose backlog status has not yet been
+     * observed — avoiding a synthetic `false` on cold start or legacy re-pair.
+     */
+    @Synchronized
+    fun update(
+        currentLegacyPairingFingerprint: String?,
+        legacyStatusOnline: Boolean? = null,
+        keyedSyncEnabled: Boolean,
+        ageGateClosed: Boolean,
+        keyedAdmissionAlive: Boolean,
+    ): Boolean? {
+        if (currentLegacyPairingFingerprint == null) {
+            lastLegacyPairingFingerprint = null
+            lastLegacyStatusOnline = null
+        } else if (legacyStatusOnline != null) {
+            lastLegacyPairingFingerprint = currentLegacyPairingFingerprint
+            lastLegacyStatusOnline = legacyStatusOnline
+        } else if (lastLegacyPairingFingerprint != currentLegacyPairingFingerprint) {
+            lastLegacyPairingFingerprint = currentLegacyPairingFingerprint
+            lastLegacyStatusOnline = null
+        }
+        if (ageGateClosed) return false
+        if (keyedSyncEnabled && keyedAdmissionAlive) return true
+        if (currentLegacyPairingFingerprint == null) return false
+        return lastLegacyStatusOnline?.let { legacyOnline ->
+            isJournalConnectivityOnline(
+                statusOnline = legacyOnline,
+                keyedSyncEnabled = keyedSyncEnabled,
+                ageGateClosed = false,
+                keyedAdmissionAlive = false,
+            )
+        }
+    }
+}
+
+internal fun refreshPhoneNotificationChannels(context: Context) {
+    ObserverNotification.ensureChannel(context)
+    JournalPushPoster(context).renameChannelIfPresent()
+    ImportUploadNotification.renameChannelIfPresent(context)
+    ExportDownloadNotification.renameChannelIfPresent(context)
+}
+
+internal class LocaleRefreshTracker {
+    private var lastRefreshedKey: String? = null
+
+    @Synchronized
+    fun markRefreshed(localeKey: String) {
+        lastRefreshedKey = localeKey
+    }
+
+    @Synchronized
+    fun shouldRefreshForBroadcast(localeKey: String): Boolean {
+        if (lastRefreshedKey == localeKey) return false
+        lastRefreshedKey = localeKey
+        return true
+    }
+
+    @Synchronized
+    fun reset() {
+        lastRefreshedKey = null
+    }
 }
 
 internal fun phoneAudioAwaitingCustody(context: Context, container: app.solstone.observer.scaffold.ObserverRuntimeContainer?): Boolean =

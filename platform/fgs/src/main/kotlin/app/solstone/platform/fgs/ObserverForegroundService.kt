@@ -40,8 +40,10 @@ class ObserverForegroundService : Service() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        ObserverNotification.ensureChannel(this)
-        refreshOngoingNotification(this, needsAttention = false)
+        dispatchConfigurationChanged {
+            ObserverNotification.ensureChannel(this)
+            refreshOngoingNotification(this, needsAttention = false)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -365,6 +367,16 @@ class ObserverForegroundService : Service() {
         @Volatile var lifecycleDiag: ((String) -> Unit)? = null
         @Volatile var onDestroyCallback: (() -> Unit)? = null
         @Volatile var onForegroundChanged: ((Boolean) -> Unit)? = null
+        @Volatile var onConfigurationChangedHandler: (() -> Unit)? = null
+
+        internal fun dispatchConfigurationChanged(defaultRefresh: () -> Unit) {
+            val handler = onConfigurationChangedHandler
+            if (handler != null) {
+                handler()
+            } else {
+                defaultRefresh()
+            }
+        }
         /** The app's hold on capture: while it reads true, every start is refused. */
         @Volatile var startClosed: () -> Boolean = { false }
 

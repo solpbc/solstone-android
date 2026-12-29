@@ -549,4 +549,112 @@ class PhoneStatusModelTest {
         assertEquals(STATUS_WAITING_TO_SYNC_LEAD, backlogPane.lead)
         assertEquals(listOf(STATUS_ON_THIS_DEVICE), backlogPane.lines)
     }
+
+    @Test
+    fun applyStatusOverlayProjectsAdmissionUnfinishedReviewsAndPreservesUnreadableSwitches() {
+        val baseUnpaired = ready(paired = false, online = false, pendingCount = 2).copy(
+            journalAnswered = false,
+            networkPresent = true,
+            importReviewCount = 1,
+        )
+        val version = JournalVersionReading("2.1.0", JournalVersionFreshness.CURRENT)
+
+        // Active admission + higher merged review count.
+        val active = baseUnpaired.applyStatusOverlay(
+            PhoneStatusOverlay(
+                admissionActive = true,
+                journalVersion = version,
+                mergedImportReviewCount = 4,
+            ),
+        )
+        assertTrue(active.paired && active.online && active.connectivityKnown && active.journalAnswered)
+        assertEquals(version, active.journalVersion)
+        assertEquals(4, active.importReviewCount)
+
+        // Lower merged review count never decreases an existing count.
+        val keptHigher = active.applyStatusOverlay(
+            PhoneStatusOverlay(
+                admissionActive = true,
+                journalVersion = version,
+                mergedImportReviewCount = 2,
+            ),
+        )
+        assertEquals(4, keptHigher.importReviewCount)
+
+        // Paired offline admission promotes reviews without clobbering offline status.
+        val offline = baseUnpaired.applyStatusOverlay(
+            PhoneStatusOverlay(
+                admissionPairedOffline = true,
+                journalVersion = version.copy(freshness = JournalVersionFreshness.LAST_KNOWN),
+                mergedImportReviewCount = 3,
+            ),
+        )
+        assertTrue(offline.paired && !offline.online && !offline.connecting)
+        assertEquals(3, offline.importReviewCount)
+
+        // Unfinished pairing on unpaired base maps cleanly to AWAITING_MARK_CONFIRMATION / PAIRING_UNFINISHED.
+        val awaitingMark = baseUnpaired.applyStatusOverlay(
+            PhoneStatusOverlay(
+                pairingToFinish = true,
+                waitingForMark = true,
+                mergedImportReviewCount = 5,
+            ),
+        )
+        assertEquals(StatusPillKind.AWAITING_MARK_CONFIRMATION, statusPillKind(awaitingMark))
+        assertEquals(1, awaitingMark.importReviewCount)
+
+        val unfinished = baseUnpaired.applyStatusOverlay(
+            PhoneStatusOverlay(
+                pairingToFinish = true,
+                waitingForMark = false,
+                mergedImportReviewCount = 5,
+            ),
+        )
+        assertEquals(StatusPillKind.PAIRING_UNFINISHED, statusPillKind(unfinished))
+        assertEquals(1, unfinished.importReviewCount)
+
+        // Contradictory admission + pairingToFinish keeps admission (never overwrites admitted pairing).
+        val admittedWins = baseUnpaired.applyStatusOverlay(
+            PhoneStatusOverlay(
+                admissionActive = true,
+                pairingToFinish = true,
+                waitingForMark = true,
+                mergedImportReviewCount = 3,
+            ),
+        )
+        assertTrue(admittedWins.paired && admittedWins.online)
+        assertFalse(admittedWins.awaitingMarkConfirmation || admittedWins.pairingUnfinished)
+        assertEquals(3, admittedWins.importReviewCount)
+
+        // Already legacy-paired status is never overwritten by pairingToFinish.
+        val legacyPaired = ready(paired = true, online = true, pendingCount = 0)
+        val legacyPreserved = legacyPaired.applyStatusOverlay(
+            PhoneStatusOverlay(
+                pairingToFinish = true,
+                waitingForMark = true,
+                mergedImportReviewCount = 2,
+            ),
+        )
+        assertTrue(legacyPreserved.paired && legacyPreserved.online)
+        assertFalse(legacyPreserved.awaitingMarkConfirmation || legacyPreserved.pairingUnfinished)
+        assertEquals(2, legacyPreserved.importReviewCount)
+
+        // Unpaired, refused, and awaiting-mark models do not promote mergedImportReviewCount.
+        assertEquals(1, baseUnpaired.applyStatusOverlay(PhoneStatusOverlay(mergedImportReviewCount = 9)).importReviewCount)
+        val refused = ready(paired = true, online = false).copy(refused = true, importReviewCount = 1)
+        assertEquals(1, refused.applyStatusOverlay(PhoneStatusOverlay(mergedImportReviewCount = 9)).importReviewCount)
+        val markWaiting = ready(paired = true, online = true, awaitingMarkConfirmation = true).copy(importReviewCount = 1)
+        assertEquals(1, markWaiting.applyStatusOverlay(PhoneStatusOverlay(mergedImportReviewCount = 9)).importReviewCount)
+
+        // unreadableSwitches survives every overlay branch and keeps SWITCHES_UNREADABLE precedence.
+        val unreadable = app.solstone.observer.harness.WishStoreState.Unreadable(
+            app.solstone.observer.harness.WishStoreReadFailureKind.IO_ERROR,
+            "IOException",
+        )
+        val overlaidUnreadable = baseUnpaired.copy(unreadableSwitches = unreadable).applyStatusOverlay(
+            PhoneStatusOverlay(admissionActive = true, mergedImportReviewCount = 5),
+        )
+        assertEquals(unreadable, overlaidUnreadable.unreadableSwitches)
+        assertEquals(StatusPillKind.SWITCHES_UNREADABLE, statusPillKind(overlaidUnreadable))
+    }
 }

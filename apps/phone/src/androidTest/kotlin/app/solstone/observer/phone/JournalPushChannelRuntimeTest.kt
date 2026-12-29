@@ -41,6 +41,7 @@ class JournalPushChannelRuntimeTest {
     fun refreshDoesNotCreateTheChannel() {
         manager.deleteNotificationChannel(JournalPushPoster.CHANNEL_ID)
         JournalPushPoster(context).renameChannelIfPresent()
+        (context as PhoneApplication).resetLocaleRefreshTrackerForTest()
         PhoneLocaleReceiver().onReceive(context, android.content.Intent(android.content.Intent.ACTION_LOCALE_CHANGED))
         assertNull(manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID))
     }
@@ -51,6 +52,16 @@ class JournalPushChannelRuntimeTest {
             NotificationChannel(JournalPushPoster.CHANNEL_ID, "stale", NotificationManager.IMPORTANCE_DEFAULT),
         )
         JournalPushPoster(context).renameChannelIfPresent()
+        assertEquals(JournalPushPoster.CHANNEL_NAME, manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID)?.name)
+    }
+
+    @Test
+    fun localeBroadcastRenamesExistingChannelAfterTrackerReset() {
+        manager.createNotificationChannel(
+            NotificationChannel(JournalPushPoster.CHANNEL_ID, "stale", NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        (context as PhoneApplication).resetLocaleRefreshTrackerForTest()
+        PhoneLocaleReceiver().onReceive(context, android.content.Intent(android.content.Intent.ACTION_LOCALE_CHANGED))
         assertEquals(JournalPushPoster.CHANNEL_NAME, manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID)?.name)
     }
 

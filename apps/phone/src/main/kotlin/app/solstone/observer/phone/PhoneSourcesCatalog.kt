@@ -48,7 +48,7 @@ internal class PhoneSourcesCatalog(
     private var activeLocaleTag: String? = null
     private var epoch = 0L
     private var fetchedAtMs = 0L
-    private var lastOnline = false
+    private var lastOnline: Boolean? = null
     private var queued = false
     private var running = false
 
@@ -57,10 +57,14 @@ internal class PhoneSourcesCatalog(
             val current = authorized()
             val locale = localeProvider()
             if (pairing == current && activeLocaleTag == locale && epoch != 0L) return
+            val pairingChanged = pairing != current
             epoch++
             pairing = current
             activeLocaleTag = locale
             fetchedAtMs = 0L
+            if (pairingChanged || current == null) {
+                lastOnline = null
+            }
             if (current == null) {
                 state.value = null to PhoneCatalogUiState(status = PhoneCatalogStatus.UNPAIRED)
                 return
@@ -75,6 +79,7 @@ internal class PhoneSourcesCatalog(
             val current = authorized()
             val locale = localeProvider()
             if (current == null) {
+                lastOnline = null
                 if (pairing != null || state.value.second.status != PhoneCatalogStatus.UNPAIRED) {
                     epoch++
                     pairing = null
@@ -91,6 +96,9 @@ internal class PhoneSourcesCatalog(
                 pairing = current
                 activeLocaleTag = locale
                 fetchedAtMs = 0L
+                if (pairingChanged) {
+                    lastOnline = null
+                }
                 state.value = current.clientCertFingerprint to PhoneCatalogUiState(status = PhoneCatalogStatus.LOADING)
                 schedule()
                 return
@@ -111,11 +119,21 @@ internal class PhoneSourcesCatalog(
 
     fun onConnectivityChanged(online: Boolean) {
         val shouldRefresh = synchronized(this) {
-            val recovered = online && !lastOnline
+            if (authorized() == null) {
+                lastOnline = null
+                return
+            }
+            val prior = lastOnline
             lastOnline = online
             if (!online) return
-            val ui = state.value.second
-            recovered || ui.status == PhoneCatalogStatus.OFFLINE || ui.stale
+            when (prior) {
+                true -> false
+                false -> true
+                null -> {
+                    val ui = state.value.second
+                    ui.status == PhoneCatalogStatus.OFFLINE || ui.stale
+                }
+            }
         }
         if (shouldRefresh) {
             refresh(force = true)

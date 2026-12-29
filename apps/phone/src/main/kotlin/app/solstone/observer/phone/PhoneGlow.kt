@@ -4,6 +4,7 @@
 package app.solstone.observer.phone
 
 import android.app.ActivityManager
+import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -57,12 +58,14 @@ internal fun glowDiscardFailure(failures: List<Throwable>): String? =
 internal class PhoneGlow(private val app: PhoneApplication) {
     val root = app.noBackupFilesDir.resolve("glow")
     val screens = PrivateScreens(root.resolve("visibility"))
-    val io = Executors.newSingleThreadExecutor()
+    val io = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "solstone-glow-io").apply { isDaemon = true }
+    }
     private val stores by lazy { syncStores(app) }
     val ready = MutableStateFlow(false)
     val supported = MutableStateFlow(false)
     val settled = MutableStateFlow(false)
-    val preferences = app.getSharedPreferences(GLOW_PREFERENCES, 0)
+    val preferences = app.getSharedPreferences(GLOW_PREFERENCES, Context.MODE_PRIVATE)
     val peer = MutableStateFlow<String?>(null)
 
     fun guided(pair: String?): Boolean = guidedFor(pair, preferences.getString("guidedPeer", null))
@@ -77,7 +80,9 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     val conflicts = MutableStateFlow<Set<String>>(emptySet())
     private val main = Handler(Looper.getMainLooper())
     var revoke: (() -> Unit)? = null
-    private val watches = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val watches = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "solstone-glow-watches").apply { isDaemon = true }
+    }
     private val watchNotifyQueued = AtomicBoolean(false)
     private val watchNotifyGate = WatchSnapshotNotifyGate(
         readSnapshot = { delivery.watchSnapshot() },

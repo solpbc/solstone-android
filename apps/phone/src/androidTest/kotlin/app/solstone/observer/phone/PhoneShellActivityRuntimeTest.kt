@@ -18,6 +18,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -25,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -123,6 +125,83 @@ class PhoneShellActivityRuntimeTest {
             pending.cancel()
             InstrumentationRegistry.getInstrumentation().runOnMainSync { original?.finish() }
             waitUntil("warm source shell destroyed") { original?.isDestroyed == true }
+        }
+    }
+
+    @Test
+    fun scopedPollingPausesOffHomeAndResumesOnConsumingRoutes() {
+        val container = obtainObserverContainer()
+        assertTrue(waitForRecovery(container))
+        val scenario = ActivityScenario.launch(PhoneShellActivity::class.java)
+        var launched: PhoneShellActivity? = null
+        try {
+            assertEquals(Lifecycle.State.RESUMED, scenario.state)
+            scenario.onActivity { launched = it }
+            val activity = requireNotNull(launched)
+
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(sourceTileMatcher()).fetchSemanticsNodes().isNotEmpty() &&
+                    activity.lastScreenVisibilityForTest.homeVisible &&
+                    activity.importPollTicksForTest.get() >= 1 &&
+                    activity.intakePollTicksForTest.get() >= 1 &&
+                    activity.watchPollTicksForTest.get() >= 1
+            }
+
+            // Navigate to a non-consuming route (ThisDevice) and confirm all 3 loops stop ticking.
+            scenario.onActivity {
+                InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
+                    it,
+                    Intent(context, PhoneShellActivity::class.java).putExtra(
+                        EXTRA_PHONE_ROUTE,
+                        encodePhoneRoute(PhoneRoute.ThisDevice),
+                    ),
+                )
+            }
+            composeRule.waitUntil(10_000) {
+                activity.lastScreenVisibilityForTest.activeDetailRoute == PhoneRoute.ThisDevice &&
+                    !activity.lastScreenVisibilityForTest.homeVisible
+            }
+            composeRule.waitForIdle()
+            val importsAtPause = activity.importPollTicksForTest.get()
+            val intakeAtPause = activity.intakePollTicksForTest.get()
+            val watchAtPause = activity.watchPollTicksForTest.get()
+            Thread.sleep(2_400L)
+            composeRule.waitForIdle()
+            assertEquals("imports must pause on ThisDevice", importsAtPause, activity.importPollTicksForTest.get())
+            assertEquals("intake must pause on ThisDevice", intakeAtPause, activity.intakePollTicksForTest.get())
+            assertEquals("watch must pause on ThisDevice", watchAtPause, activity.watchPollTicksForTest.get())
+
+            // Navigate to AddMore: watch loop resumes immediately while imports and intake remain paused.
+            scenario.onActivity {
+                InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
+                    it,
+                    Intent(context, PhoneShellActivity::class.java).putExtra(
+                        EXTRA_PHONE_ROUTE,
+                        encodePhoneRoute(PhoneRoute.AddMore),
+                    ),
+                )
+            }
+            composeRule.waitUntil(10_000) {
+                activity.lastScreenVisibilityForTest.activeDetailRoute == PhoneRoute.AddMore &&
+                    activity.watchPollTicksForTest.get() > watchAtPause
+            }
+            composeRule.waitForIdle()
+            Thread.sleep(2_200L)
+            composeRule.waitForIdle()
+            assertEquals("imports must remain paused on AddMore", importsAtPause, activity.importPollTicksForTest.get())
+            assertEquals("intake must remain paused on AddMore", intakeAtPause, activity.intakePollTicksForTest.get())
+
+            // Tap Up to return to Home and verify imports and intake resume immediately.
+            composeRule.onNodeWithTag("phoneUp").performClick()
+            composeRule.waitUntil(10_000) {
+                activity.lastScreenVisibilityForTest.homeVisible &&
+                    activity.importPollTicksForTest.get() > importsAtPause &&
+                    activity.intakePollTicksForTest.get() > intakeAtPause
+            }
+            assertFalse(activity.lastScreenVisibilityForTest.activeDetailRoute != null)
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { launched?.finish() }
+            waitUntil("scoped polling shell destroyed") { launched?.isDestroyed == true }
         }
     }
 

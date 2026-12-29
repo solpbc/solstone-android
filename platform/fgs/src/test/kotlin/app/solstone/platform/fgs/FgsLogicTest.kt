@@ -642,4 +642,23 @@ class FgsLogicTest {
         assertEquals(setOf(microphone, screen), planned(setOf(microphone, screen), held = setOf(screen)))
         assertEquals(setOf(screen), planned(setOf(screen), held = setOf(microphone, screen)))
     }
+
+    @Test
+    fun dispatchConfigurationChangedRunsDefaultUnlessHandlerInstalled() {
+        val previous = ObserverForegroundService.onConfigurationChangedHandler
+        try {
+            ObserverForegroundService.onConfigurationChangedHandler = null
+            var defaultRuns = 0
+            ObserverForegroundService.dispatchConfigurationChanged { defaultRuns++ }
+            assertEquals(1, defaultRuns)
+
+            var customRuns = 0
+            ObserverForegroundService.onConfigurationChangedHandler = { customRuns++ }
+            ObserverForegroundService.dispatchConfigurationChanged { defaultRuns++ }
+            assertEquals(1, customRuns)
+            assertEquals(1, defaultRuns)
+        } finally {
+            ObserverForegroundService.onConfigurationChangedHandler = previous
+        }
+    }
 }

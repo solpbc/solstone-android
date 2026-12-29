@@ -234,6 +234,122 @@ class PhoneSourcesCatalogTest {
     }
 
     @Test
+    fun repeatedOnlineNotificationsDoNotHammerOfflineOrStaleCatalog() {
+        // Initial startup 200 LOADED: first online notification does not duplicate the fresh load.
+        status = 200
+        val catalog = createCatalog()
+        catalog.followPairing()
+        drain()
+        assertEquals(1, recordedPaths.size)
+        assertEquals(PhoneCatalogStatus.LOADED, catalog.state.value.second.status)
+
+        catalog.onConnectivityChanged(true)
+        drain()
+        assertEquals(1, recordedPaths.size)
+
+        // Explicit refresh fails 503 -> LOADED(stale = true); repeated online=true polls do NOT hammer.
+        status = 503
+        catalog.refresh(force = true)
+        drain()
+        assertEquals(2, recordedPaths.size)
+        assertTrue(catalog.state.value.second.stale)
+
+        repeat(5) {
+            catalog.onConnectivityChanged(true)
+            drain()
+        }
+        assertEquals(2, recordedPaths.size)
+
+        // Real false -> true connectivity recovery retries once, then stops again if still failing.
+        catalog.onConnectivityChanged(false)
+        catalog.onConnectivityChanged(true)
+        drain()
+        assertEquals(3, recordedPaths.size)
+
+        repeat(3) {
+            catalog.onConnectivityChanged(true)
+            drain()
+        }
+        assertEquals(3, recordedPaths.size)
+    }
+
+    @Test
+    fun startupOfflineRetriesOnceOnFirstOnlineSignalThenStopsUntilReconnect() {
+        status = 503
+        val catalog = createCatalog()
+        catalog.followPairing()
+        drain()
+        assertEquals(1, recordedPaths.size)
+        assertEquals(PhoneCatalogStatus.OFFLINE, catalog.state.value.second.status)
+
+        // First connectivity signal retries once when startup fetch failed.
+        catalog.onConnectivityChanged(true)
+        drain()
+        assertEquals(2, recordedPaths.size)
+        assertEquals(PhoneCatalogStatus.OFFLINE, catalog.state.value.second.status)
+
+        // Subsequent repeated online=true signals must not keep hammering.
+        repeat(5) {
+            catalog.onConnectivityChanged(true)
+            drain()
+        }
+        assertEquals(2, recordedPaths.size)
+    }
+
+    @Test
+    fun onlineWhileUnconfirmedAndDirectRepairDoNotLatchLastOnline() {
+        val pairingA = PairingGeneration("journal-a", "sha256:fp-a")
+        pairing = pairingA
+        status = 503
+        val catalog = createCatalog()
+        catalog.followPairing()
+        drain()
+        assertEquals(1, recordedPaths.size)
+        assertEquals(PhoneCatalogStatus.OFFLINE, catalog.state.value.second.status)
+
+        // First online=true retries once and latches lastOnline=true; repeated true is a no-op.
+        catalog.onConnectivityChanged(true)
+        drain()
+        assertEquals(2, recordedPaths.size)
+        catalog.onConnectivityChanged(true)
+        drain()
+        assertEquals(2, recordedPaths.size)
+
+        // Transiently unauthorized (no followPairing() call): onConnectivityChanged clears lastOnline=null.
+        pairing = null
+        catalog.onConnectivityChanged(true)
+        drain()
+        assertEquals(2, recordedPaths.size)
+
+        // Once authorized again with the same pairing (still no followPairing() call), the next
+        // online=true must retry once because the unauthorized call cleared lastOnline.
+        pairing = pairingA
+        status = 200
+        catalog.onConnectivityChanged(true)
+        drain()
+        assertEquals(3, recordedPaths.size)
+        assertEquals(PhoneCatalogStatus.LOADED, catalog.state.value.second.status)
+
+        // Direct re-pair Pairing A -> Pairing B (no intermediate null) resets lastOnline.
+        status = 503
+        pairing = PairingGeneration("journal-b", "sha256:fp-b")
+        catalog.followPairing()
+        drain()
+        assertEquals(4, recordedPaths.size)
+        assertEquals(PhoneCatalogStatus.OFFLINE, catalog.state.value.second.status)
+
+        // First online=true on Pairing B retries once, then stops on repeated online=true.
+        catalog.onConnectivityChanged(true)
+        drain()
+        assertEquals(5, recordedPaths.size)
+        repeat(3) {
+            catalog.onConnectivityChanged(true)
+            drain()
+        }
+        assertEquals(5, recordedPaths.size)
+    }
+
+    @Test
     fun pushPathValidatorRemainsStrictAgainstQueriesAndFragments() {
         assertNull(validJournalOpenPath("/app/sources/#add"))
         assertNull(validJournalOpenPath("/app/sources/?add=calendar"))
