@@ -94,7 +94,7 @@ class HomeBarInEveryLanguageTest {
 
     @Test
     fun aLongStatusNeverCostsAButtonItsPlace() {
-        val languages = shippedLanguages()
+        val languages = shippedLanguages(app)
         assertEquals("a language the app now ships is checked here too", LANGUAGES, languages.toSet())
         composeRule.setContent {
             shown?.let { now ->
@@ -188,7 +188,7 @@ class HomeBarInEveryLanguageTest {
             }
         }
         var smaller = 0
-        for (language in shippedLanguages()) {
+        for (language in shippedLanguages(app)) {
             val locale = Locale.forLanguageTag(language)
             composeRule.runOnUiThread {
                 AndroidPhoneText(
@@ -216,17 +216,6 @@ class HomeBarInEveryLanguageTest {
         }
         assertEquals(wrong.take(30).joinToString("\n"), 0, wrong.size)
         assertTrue("none was too long for the bar", smaller > 0)
-    }
-
-    /** The app's own list, as Android's language settings show it. */
-    private fun shippedLanguages(): List<String> = buildList {
-        app.resources.getXml(app.resources.getIdentifier("phone_locales_config", "xml", app.packageName)).use { list ->
-            while (list.next() != XmlPullParser.END_DOCUMENT) {
-                if (list.eventType == XmlPullParser.START_TAG && list.name == "locale") {
-                    add(list.getAttributeValue("http://schemas.android.com/apk/res/android", "name"))
-                }
-            }
-        }
     }
 
     /** Nothing is cut and no word is broken. Returns how many lines it took. */
@@ -374,6 +363,17 @@ class HomeBarInEveryLanguageTest {
                 ),
             ).map { listOf(it) }
             return listOf(everyday) + behindASync + rarer
+        }
+    }
+}
+
+/** The app's own list, as Android's language settings show it. */
+internal fun shippedLanguages(app: Context): List<String> = buildList {
+    app.resources.getXml(app.resources.getIdentifier("phone_locales_config", "xml", app.packageName)).use { list ->
+        while (list.next() != XmlPullParser.END_DOCUMENT) {
+            if (list.eventType == XmlPullParser.START_TAG && list.name == "locale") {
+                add(list.getAttributeValue("http://schemas.android.com/apk/res/android", "name"))
+            }
         }
     }
 }

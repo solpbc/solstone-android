@@ -33,6 +33,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - notifications from your journal could stay on screen after you turned them off or unpaired your phone, if the app couldn't write to phone storage. they now clear, including after the app restarts.
 - with large text, the status at the top of a page could be cut off. now it gets smaller to fit.
 - with large text, settings in some languages could lose a row's arrow and split the version number or a long word across lines. now the arrow stays, and numbers and words stay in one piece.
+- in some languages, the "show me where" picture could cut off its "pair a device" button, mostly with slightly larger text. now the whole button shows.
 
 ## [2.1.85] - 2026-12-29
 

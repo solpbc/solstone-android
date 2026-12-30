@@ -4,7 +4,7 @@
 package app.solstone.observer.formfactor.phone
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,11 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.solstone.core.i18n.phoneText
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /** Miniature dashboard. The surrounding text provides the same directions at the owner's type size. */
@@ -42,7 +45,7 @@ fun PairingDashboard() {
             stage = 3
         }
     }
-    val shift by animateDpAsState(if (stage == 0) 0.dp else (-86).dp, tween(750), label = "scroll")
+    val scrolled by animateFloatAsState(if (stage == 0) 0f else 1f, tween(750), label = "scroll")
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkThemeGround
     val ink = scheme.onSurface
@@ -65,8 +68,14 @@ fun PairingDashboard() {
             DemoTarget(phoneText("android.setup.local.demonetwork"), stage == 0, false, dark, cardBg)
         }
         Column(
-            Modifier.weight(1f).fillMaxHeight().clipToBounds().offset(y = shift)
-                .wrapContentHeight(Alignment.Top, unbounded = true).padding(12.dp),
+            Modifier.weight(1f).fillMaxHeight().clipToBounds()
+                .layout { page, frame ->
+                    // It scrolls to the page's end, so the button is whole however many lines it takes.
+                    val whole = page.measure(frame.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                    val toEnd = (frame.maxHeight - whole.height).coerceAtMost(0)
+                    layout(whole.width, frame.maxHeight) { whole.place(0, (toEnd * scrolled).roundToInt()) }
+                }
+                .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             repeat(3) {
