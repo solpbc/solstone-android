@@ -97,6 +97,33 @@ class GarminGlowDeliveryTest {
         for (n in 0..2) assertContentEquals(clip(n), Base64.getDecoder().decode(items[n]["data"] as String))
     }
 
+    @Test fun whatTheWatchAppSendsBecomesOneGlow() {
+        val messages = checkNotNull(javaClass.getResourceAsStream("/glow/garmin/watch-window.txt")).bufferedReader().readLines()
+            .map { Base64.getDecoder().decode(it) }
+        // The watch app's own tests print these, and hold them to the same hash.
+        assertEquals("6065e5865007c1fa6461d3d36a6a4ac20234fb098ad2d654a0ddf93c9838d737",
+            messages.fold(ByteArray(0)) { all, one -> all + one }.glowHash().hexDigest())
+        val heard = messages.map { checkNotNull(GarminGlowMessage.parse(it)) }
+        for (message in heard) GarminGlow.receive(root, message, now, PhoneRust::clipPrepare)
+        for (message in heard) assertEquals(1, GarminGlow.standing(root, message)[2])
+        val journal = Journal()
+        journal.sync()
+        assertEquals(setOf(heard[0].window), journal.ids())
+        assertEquals(listOf<String?>(heard[0].session), journal.sessions)
+        assertTrue(queue.conflicts().isEmpty())
+        val items = journal.sent.dropLast(1).map { ((parseJson(it.second.decodeToString()) as Map<*, *>)["items"] as List<*>).single() as Map<*, *> }
+        assertEquals(listOf("voice", "voice", "notes"), items.map { it["kind"] })
+        assertEquals(listOf(null, true), items.take(2).map { it["continues"] })
+        for (n in 0..1) {
+            val clip = messages.subList(2 * n, 2 * n + 2).fold(ByteArray(0)) { all, one -> all + one.copyOfRange(GarminGlowMessage.HEADER, one.size) }
+            assertContentEquals(clip, Base64.getDecoder().decode(items[n]["data"] as String))
+        }
+        assertTrue("thinking of Zoe" in Base64.getDecoder().decode(items[2]["data"] as String).decodeToString())
+        val finish = parseJson(journal.sent.last().second.decodeToString()) as Map<*, *>
+        assertEquals("2000", finish["duration_ms"].toString())
+        assertEquals("2026-11-25T17:00:00.123-07:00", finish["opened_at"])
+    }
+
     @Test fun theProbeIsAClipTheCheckTakesAsItIs() {
         val answer = PhoneRust.clipPrepare(GarminGlow.PROBE)
         assertEquals(listOf<Byte>(0, 3), answer.take(2))

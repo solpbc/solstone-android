@@ -259,9 +259,12 @@ class GarminGlowTest {
                 assertEquals(1, made().size, "$at")
                 assertTrue(windows().isEmpty(), "$at")
                 val kept = GarminGlow.aside(root).resolve("${watch.items[0].id}")
-                if (kept.exists()) assertEquals(made().single().voices.single() == "a", kept.resolve("first-0").exists() || kept.resolve("0").exists(), "$at")
+                // Stopped before the first was moved, it is the second that is asked for twice, and both are the same.
+                assertTrue(kept.resolve("0").exists(), "$at")
+                if (kept.resolve("first-0").exists()) assertEquals("a", made().single().voices.single(), "$at")
             }
             // The same window again a month later, with another item in it, while its first glow still waits here.
+            val again = mutableMapOf<UUID, Window>()
             stoppedEverywhere(failure, { watch ->
                 if (watch.items.isEmpty()) {
                     watch.note(9500, "a")
@@ -271,15 +274,15 @@ class GarminGlowTest {
                 GarminGlow.leave(root, now)
                 now = 1_780_000_000_000L + 40 * DAY
                 GarminGlow.leave(root, now)
-                val again = Window(watch.id)
-                again.note(9600, "b")
-                again.end(10_000)
-                if (!GarminGlow.aside(root).resolve("${watch.id}").exists()) again.push()
+                again.getOrPut(watch.id) { Window(watch.id).apply { note(9600, "b"); end(10_000) } }.push()
                 GarminGlow.leave(root, now)
             }) { watch, at ->
                 assertEquals(listOf("a"), made().single().words, "$at")
                 assertEquals(watch.id.toString(), made().single().id)
-                assertTrue(aside().contains("${watch.id}"), "$at")
+                assertEquals(again.getValue(watch.id).items.map { it.id }.toSet(), again.getValue(watch.id).safe, "$at")
+                val second = GarminGlow.aside(root).resolve("${watch.id}").walk().filter { it.name == "0" }
+                    .map { ((it.json()["items"] as List<*>).single() as Map<*, *>)["data"] as String }.toList()
+                assertTrue("\"text\":\"b\"" in Base64.getDecoder().decode(second.single()).decodeToString(), "$at")
                 assertTrue(windows().isEmpty(), "$at")
             }
         }
