@@ -120,7 +120,13 @@ class CalendarDurabilityAndroidTest {
         assertTrue(rig.ledger().settings().importDone)
     }
 
-    @Test fun oldVersionKeepsItsOwnCalendarWhenAnEventMoves() = Rig().use { rig ->
+    @Test fun oldVersionKeepsItsOwnCalendarWhenAnEventMoves() {
+        for (staged in listOf(false, true)) for (off in listOf(41L, 42L)) {
+            verifyMove(staged, off)
+        }
+    }
+
+    private fun verifyMove(staged: Boolean, off: Long) = Rig().use { rig ->
         rig.rows = listOf(event("walk", 41))
         val runtime = rig.runtime()
         runtime.refreshPreview()
@@ -130,11 +136,55 @@ class CalendarDurabilityAndroidTest {
         assertTrue(runtime.confirm())
         rig.now += 3000
         rig.rows = listOf(event("walk", 42) + (CALENDAR_COL_TITLE to "moved"))
-        assertTrue(runtime.runCheck())
-        assertEquals(2, rig.waiting().size)
-        runtime.setSelected(41, false)
+        rig.refuseSeals = staged
+        assertEquals(!staged, runtime.runCheck())
+        assertEquals(if (staged) 1 else 2, rig.waiting().size)
+        rig.refuseSeals = false
+        runtime.setSelected(off, false)
         assertEquals(listOf("walk"), rig.waiting())
-        assertEquals("moved", decodeCalendarLine(Files.readAllLines(rig.payloadFiles().single()).single()).title)
+        val remaining = decodeCalendarLine(Files.readAllLines(rig.payloadFiles().single()).single())
+        assertEquals(if (off == 41L) "moved" else "walk", remaining.title)
+    }
+
+    @Test fun earlierHoldersDoNotExpandTheNewJournalsHistory() = Rig().use { rig ->
+        val earlier = listOf(event("earlier", 41))
+        rig.rows = earlier
+        val runtime = rig.runtime()
+        runtime.refreshPreview()
+        runtime.setSelected(41, true)
+        runtime.count()
+        assertTrue(runtime.confirm())
+        runtime.restartFirstSetup()
+        rig.now += 3 * 86_400_000L
+        runtime.setHistory(HistoryKind.NONE_BEFORE_TODAY)
+        rig.rows = emptyList()
+        runtime.count()
+        assertEquals(0, runtime.ui.countValue)
+        assertTrue(runtime.confirm())
+        // The routine read includes the last month. Only the original approved copy may wait.
+        rig.rows = earlier
+        assertTrue(runtime.runCheck())
+        assertEquals(listOf("earlier"), rig.waiting())
+    }
+
+    @Test fun mismatchedIntentKeepsTheSwitchAcrossPairing() = Rig().use { rig ->
+        rig.rows = listOf(event("walk", 41))
+        val runtime = rig.runtime()
+        runtime.refreshPreview()
+        runtime.setSelected(41, true)
+        runtime.count()
+        rig.refuseSeals = true
+        assertFalse(runtime.confirm())
+        val intent = rig.db.calendarDao().intents().single()
+        rig.db.openHelper.writableDatabase.execSQL("UPDATE calendar_intent SET id = 'wrong'")
+        assertThrows(IllegalStateException::class.java) { runtime.setSelected(41, false) }
+        runtime.restartFirstSetup()
+        assertTrue(rig.db.segmentDao().calendarHeld())
+        rig.db.openHelper.writableDatabase.execSQL("UPDATE calendar_intent SET id = ?", arrayOf(intent.id))
+        assertTrue(runtime.onProcessStart())
+        assertFalse(rig.db.segmentDao().calendarHeld())
+        assertTrue(rig.ledger().intents().isEmpty())
+        assertTrue(rig.waiting().isEmpty())
     }
 
     @Test fun interruptedQueueInsertAndMissingHoldersUseNameAndAccount() = Rig().use { rig ->

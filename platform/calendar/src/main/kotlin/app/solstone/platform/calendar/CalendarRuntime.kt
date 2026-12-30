@@ -316,7 +316,7 @@ class CalendarRuntime(
         writeImportSealFailed(false)
         val s = ledger.settings()
         // Keep only provenance for waiting notes. Nothing here can suppress a fresh import.
-        ledger.saveIdentities(ledger.identities().map { identity ->
+        ledger.saveIdentities(ledger.identities(includePendingBody = false).map { identity ->
             CalendarIdentityRecord(identity.event, identity.occurrence, holders = identity.holders,
                 publishedChangedAt = identity.pendingChangedAt ?: identity.publishedChangedAt)
         })
@@ -343,7 +343,7 @@ class CalendarRuntime(
     }
 
     private fun hasPendingWork() = ledger.cancellationPending() || ledger.pendingImports().isNotEmpty() ||
-        ledger.intents().any { !it.sealed }
+        ledger.hasUnsealedIntents()
 
     fun suspendChecks() { schedule(hasPendingWork()); publish() }
 

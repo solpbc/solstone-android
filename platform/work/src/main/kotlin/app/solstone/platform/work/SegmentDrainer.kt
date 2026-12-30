@@ -297,6 +297,11 @@ private fun drainBatches(
                     held.add(segment.id)
                     continue
                 }
+                // The owner may have left this journal while we waited for cleanup.
+                if (calendar && !pairingCurrent()) {
+                    state.pairingLeft = true
+                    break
+                }
                 if (!claimForUpload(store, segment, log)) {
                     failed = true
                     if (isWatch) break else continue
@@ -329,6 +334,11 @@ private fun drainBatches(
                         if (calendar && store.calendarHeld()) {
                             store.advanceState(segment.id, QueueEvent.MARK_FAILED)
                             continue
+                        }
+                        if (calendar && !pairingCurrent()) {
+                            store.advanceState(segment.id, QueueEvent.MARK_FAILED)
+                            state.pairingLeft = true
+                            break
                         }
                         val result = try {
                             resolveIngestOutcomes(

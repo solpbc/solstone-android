@@ -95,7 +95,9 @@ fun reconcileScan(
             handled += key
             continue
         }
-        if (previous == null && events.minOf { it.startEpochMs } < lowerBoundEpochMs) {
+        // Holders retained across pairing identify waiting notes, not a prior approval here.
+        val unseen = previous?.publishedFingerprint == null && previous?.pendingFingerprint == null
+        if (unseen && events.minOf { it.startEpochMs } < lowerBoundEpochMs) {
             handled += key
             continue
         }

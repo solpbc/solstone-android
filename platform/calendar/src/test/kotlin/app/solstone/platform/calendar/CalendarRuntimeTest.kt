@@ -782,7 +782,7 @@ class CalendarRuntimeTest {
         override fun saveCalendars(rows: List<CalendarCalendarRow>) {
             calendars = rows
         }
-        override fun identities(): List<CalendarIdentityRecord> = identities
+        override fun identities(includePendingBody: Boolean): List<CalendarIdentityRecord> = identities
         override fun saveIdentities(rows: List<CalendarIdentityRecord>) {
             identities = rows
         }

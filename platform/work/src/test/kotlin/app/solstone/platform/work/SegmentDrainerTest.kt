@@ -324,6 +324,26 @@ class SegmentDrainerTest {
     }
 
     @Test
+    fun leavingTheJournalDuringCalendarCleanupKeepsTheSurvivorForTheNextPairing() {
+        val fixture = TestFixture()
+        val (row, _) = fixture.createSegment("cal", stream = CALENDAR_STREAM)
+        var paired = true
+        val store = object : DrainStore by fixture.store {
+            override fun calendarHeld(): Boolean {
+                if (app.solstone.platform.persistence.room.calendarDeliveryLock.isHeldByCurrentThread) paired = false
+                return false
+            }
+        }
+        drainSegments(store, uploadAll, { _, _ -> error("sent to the old journal") }, openBytes,
+            { NOW }, fixture.store::log, fixture.finisher, pairingCurrent = { paired })
+        assertFalse(paired)
+        assertEquals(QueueState.SEALED, fixture.store.row(row.id).state)
+        drainSegments(fixture.store, uploadAll, acceptedIngest("new"), openBytes,
+            { NOW }, fixture.store::log, fixture.finisher)
+        assertEquals(QueueState.EVICTED, fixture.store.row(row.id).state)
+    }
+
+    @Test
     fun aFullBatchOfHeldCalendarsLeavesRoomForOtherSources() {
         val fixture = TestFixture()
         repeat(DRAIN_SEGMENT_CAP) { fixture.createSegment("cal-$it", stream = CALENDAR_STREAM) }

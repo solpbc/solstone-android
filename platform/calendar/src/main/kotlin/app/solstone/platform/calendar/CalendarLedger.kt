@@ -30,9 +30,10 @@ interface CalendarLedger {
     fun saveSettings(row: CalendarSettingsRow)
     fun calendars(): List<CalendarCalendarRow>
     fun saveCalendars(rows: List<CalendarCalendarRow>)
-    fun identities(): List<CalendarIdentityRecord>
+    fun identities(includePendingBody: Boolean = true): List<CalendarIdentityRecord>
     fun saveIdentities(rows: List<CalendarIdentityRecord>)
     fun intents(): List<CalendarIntentRecord>
+    fun hasUnsealedIntents() = intents().any { !it.sealed }
     fun saveIntents(rows: List<CalendarIntentRecord>)
     fun countFor(generation: Long): CalendarCountRow?
     fun saveCount(row: CalendarCountRow)
@@ -113,7 +114,14 @@ class RoomCalendarLedger(
         }
     }
 
-    override fun identities(): List<CalendarIdentityRecord> = dao.identities().map { it.toRecord().let { row -> row.copy(pendingCanonical = row.pendingCanonical?.let { payloads.read(it).toString(Charsets.UTF_8) }) } }
+    override fun identities(includePendingBody: Boolean): List<CalendarIdentityRecord> = dao.identities().map {
+        val row = it.toRecord()
+        row.copy(pendingCanonical = if (includePendingBody) row.pendingCanonical?.let { ref ->
+            payloads.read(ref).toString(Charsets.UTF_8)
+        } else null)
+    }
+
+    override fun hasUnsealedIntents() = dao.intentBodyRefs().isNotEmpty()
 
     override fun saveIdentities(rows: List<CalendarIdentityRecord>) {
         val stored = payloads.batch { rows.map { storedIdentity(it) } }

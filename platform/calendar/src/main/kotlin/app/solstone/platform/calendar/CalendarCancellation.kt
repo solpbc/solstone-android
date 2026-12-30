@@ -37,15 +37,13 @@ internal fun RoomCalendarLedger.cancelWaiting(
         val identity = byKey[key]
         val holders = identity?.holders.orEmpty()
         // A later move may already have replaced the holder of this older version.
-        val current = identity != null && (identity.publishedChangedAt == note.changedAt ||
-            identity.pendingChangedAt == note.changedAt || identity.publishedChangedAt == null)
+        val latest = identity?.pendingChangedAt ?: identity?.publishedChangedAt
+        val current = identity != null && (latest == null || latest == note.changedAt)
         val cancel = if (holders.isNotEmpty() && current) holders.all { it in off }
         else pending.any { it.displayName == note.calendar &&
             (it.accountName == null || note.account == null || it.accountName?.trim() == note.account) }
-        if (cancel && current) {
-            withdrawn += key
-            if (note.change == CalendarChange.ADDED) additions += key
-        }
+        if (cancel && current) withdrawn += key
+        if (cancel && note.change == CalendarChange.ADDED) additions += key
         return cancel
     }
 
@@ -79,6 +77,7 @@ internal fun RoomCalendarLedger.cancelWaiting(
         if (filter(file.sha256, bytes)) retired += segment.id
     }
     for (intent in intents) {
+        check(intent.id == intent.body) { "calendar intent checksum" }
         if (filter(intent.id, payloads.read(intent.body))) {
             // An interrupted seal can also leave a draft eligible for startup recovery.
             // Its synced intent still owns the full contents until the transaction below.
