@@ -14,10 +14,10 @@
 #                               icons. Its ring is opaque and its beams are not,
 #                               so the two stay distinct in a single tint
 #
-# The phone and the watch differ in their opaque master: cream for the phone,
-# black for Wear OS. They share the adaptive foreground, whose master already
-# draws the mark inside the 66dp safe circle of the 108dp canvas, so it is
-# rendered at the full canvas with no inset added here.
+# Both phone and Wear OS use the flat cream master (#FCF3E4) and share the
+# adaptive foreground, whose master already draws the mark inside the 66dp safe
+# circle of the 108dp canvas, so it is rendered at the full canvas with no inset
+# added here.
 #
 # Only the apps named in the loop at the bottom are rendered. The parked watch
 # and glasses sources keep the icons they were tested with.
@@ -34,8 +34,7 @@ set -eu
 # density : legacy px : adaptive canvas px
 DENSITIES="mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432"
 
-PHONE_MASTER="app-icon/app-icon-cream.svg"
-WEAR_MASTER="app-icon/app-icon-watch.svg"
+CREAM_MASTER="app-icon/app-icon-cream.svg"
 FOREGROUND_MASTER="app-icon/android/ic_launcher_foreground.svg"
 MONOCHROME_MASTER="app-icon/android/ic_launcher_monochrome.svg"
 
@@ -51,7 +50,7 @@ if ! command -v rsvg-convert >/dev/null 2>&1; then
     echo "brand: rsvg-convert (librsvg) not found — apt install librsvg2-bin, or brew install librsvg" >&2
     exit 1
 fi
-for master in "$PHONE_MASTER" "$WEAR_MASTER" "$FOREGROUND_MASTER" "$MONOCHROME_MASTER"; do
+for master in "$CREAM_MASTER" "$FOREGROUND_MASTER" "$MONOCHROME_MASTER"; do
     if [ ! -f "$BRAND_DIR/$master" ]; then
         echo "brand: missing source $BRAND_DIR/$master" >&2
         exit 1
@@ -77,12 +76,9 @@ render() { # px source out
     rsvg-convert -w "$1" -h "$1" "$2" -o "$3"
 }
 
+cp "$BRAND_DIR/$CREAM_MASTER" "$work/square.svg"
 for app in phone wear; do
     res="apps/$app/src/main/res"
-    case $app in
-        phone) cp "$BRAND_DIR/$PHONE_MASTER" "$work/square.svg" ;;
-        wear) cp "$BRAND_DIR/$WEAR_MASTER" "$work/square.svg" ;;
-    esac
     for entry in $DENSITIES; do
         density=$(echo "$entry" | cut -d: -f1)
         legacy=$(echo "$entry" | cut -d: -f2)
