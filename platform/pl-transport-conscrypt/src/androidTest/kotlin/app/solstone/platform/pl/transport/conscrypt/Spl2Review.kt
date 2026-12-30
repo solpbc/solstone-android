@@ -276,15 +276,6 @@ internal fun reviewedVector(op: String, i: JSONObject): Map<String, Any> {
                         }
                         .isSuccess
             )
-        "restore_floor" -> {
-            val match = i.getString("match")
-            val reason = i.getString("reason")
-            val blocked =
-                (match in setOf("exact", "cid") && reason in setOf("revoked", "replaced")) ||
-                    (match == "ancestor" && reason == "revoked") ||
-                    (match != "none" && i.getBoolean("legacy_only") && i.getBoolean("enforced"))
-            mapOf("admit" to !blocked)
-        }
         "transport_leaf" ->
             mapOf(
                 "accept" to
@@ -329,19 +320,26 @@ private fun lifecycle(i: JSONObject): Map<String, Any> {
     var pending = ""
     var active = ""
     val revoked = mutableSetOf<String>()
-    var lineage = false
+    var issued = ""
     var predecessor = start == "move"
     var legacy = start == "migration"
     for (n in 0 until events.length()) {
         when (val event = events.getString(n)) {
             "issue-a",
-            "issue-b" -> pending = event.substringAfter('-')
+            "issue-b" -> {
+                val generation = event.substringAfter('-')
+                if (start == "pair") issued = generation else pending = generation
+            }
+            "commit" -> {
+                require(start == "pair" && issued.isNotEmpty())
+                pending = issued
+                issued = ""
+            }
             "expire" -> pending = ""
             "promote" -> {
                 require(pending.isNotEmpty())
                 active = pending
                 pending = ""
-                if (predecessor) lineage = true
                 predecessor = false
                 legacy = false
             }
@@ -351,7 +349,6 @@ private fun lifecycle(i: JSONObject): Map<String, Any> {
                 active = ""
                 predecessor = false
                 legacy = false
-                lineage = true
             }
             "age91" -> revoked.clear()
             else -> error("unknown lifecycle event $event")
@@ -368,6 +365,5 @@ private fun lifecycle(i: JSONObject): Map<String, Any> {
                 active == "a" -> "ok"
                 else -> "unknown"
             },
-        "lineage" to lineage,
     )
 }

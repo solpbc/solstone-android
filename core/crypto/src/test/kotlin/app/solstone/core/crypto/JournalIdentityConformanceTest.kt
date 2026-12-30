@@ -360,10 +360,10 @@ class JournalIdentityConformanceTest {
 
     private companion object {
         const val AUTHORITY_REPOSITORY = "https://github.com/solpbc/spl"
-        const val AUTHORITY_COMMIT = "8c8fe994b8ec6f98c8cc54176ace4bb3ee3ad9f7"
+        const val AUTHORITY_COMMIT = "78b649b53fe253b9e616c28b992970301a75cc33"
         const val AUTHORITY_MANIFEST_PATH = "proto/definition/bundle/manifest.json"
-        const val AUTHORITY_MANIFEST_SHA256 = "4c6096fb94a70e56784ae66604b698ffb325bed49c4dbaa0165afa456e32287a"
-        const val BUNDLE_SEMVER = "10.1.1"
+        const val AUTHORITY_MANIFEST_SHA256 = "da3444a768018170a082f58ccf82f3ed13413d23cbf17bdd74b605c5b33a6b33"
+        const val BUNDLE_SEMVER = "11.0.0"
         const val BUNDLE_SCHEMA_IDENTITY = "spl.pair-link-definition-bundle.schema.v1"
         const val ADOPTION_SCHEMA_VERSION = 1L
         const val CONSUMER_IDENTIFIER = "solpbc/solstone-android"
