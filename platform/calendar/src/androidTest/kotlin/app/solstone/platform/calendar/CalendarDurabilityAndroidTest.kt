@@ -27,6 +27,35 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Uses only private synthetic storage and a synthetic provider surface, never device calendars. */
 @RunWith(AndroidJUnit4::class)
 class CalendarDurabilityAndroidTest {
+    @Test fun switchingOffWithdrawsTheWaitingCopyAndConfirmationCanSendItAgain() = Rig().use { rig ->
+        rig.rows = listOf(event("walk", 41))
+        val runtime = rig.runtime()
+        runtime.refreshPreview()
+        runtime.setSelected(41, true)
+        runtime.count()
+        assertTrue(runtime.confirm())
+        assertEquals(listOf("walk"), rig.waiting())
+        runtime.setSelected(41, false)
+        rig.reopen()
+        val restarted = rig.runtime()
+        assertTrue(restarted.onProcessStart())
+        assertEquals(emptyList<String>(), rig.waiting())
+        assertEquals(0, rig.db.segmentDao().pendingCount(CALENDAR_STREAM))
+        restarted.setSelected(41, true)
+        restarted.count()
+        assertEquals(1, restarted.ui.countValue)
+        assertTrue(rig.waiting().isEmpty())
+        assertTrue(restarted.confirm())
+        assertEquals(listOf("walk"), rig.waiting())
+    }
+
+    private fun event(uid: String, calendar: Long) = mapOf<String, Any?>(
+        CALENDAR_COL_EVENT_ID to uid.hashCode().toLong(), CALENDAR_COL_CALENDAR_ID to calendar,
+        CALENDAR_COL_UID to uid, CALENDAR_COL_TITLE to uid,
+        CALENDAR_COL_BEGIN to Instant.parse("2026-10-23T16:00:00Z").toEpochMilli(),
+        CALENDAR_COL_END to Instant.parse("2026-10-23T17:00:00Z").toEpochMilli(),
+    )
+
     @Test fun multiMegabyteIntentAndAtomicGuardSurviveRoomReopenAndSealOnce() = Rig().use { rig ->
         val seen = (1..7).map { n ->
             val note = note("large-$n", "n".repeat(600_000))
@@ -311,6 +340,11 @@ class CalendarDurabilityAndroidTest {
         var db = openSolstonePersistenceDatabase(context, name)
         fun ledger() = RoomCalendarLedger(db.calendarDao(), CalendarPayloads(base.resolve("pending")))
         fun reopen() { db.close(); db = openSolstonePersistenceDatabase(context, name) }
+        fun waiting() = db.segmentDao().segmentsForDrain(CALENDAR_STREAM).flatMap { segment ->
+            val file = db.segmentDao().filesBySegmentId(segment.id).single()
+            Files.readAllLines(base.resolve("spool").resolve(segment.id).resolve(file.name))
+                .map { decodeCalendarLine(it).event }
+        }.sorted()
         fun reader() = CalendarReader(object : CalendarQuerySurface {
             override fun query(query: CalendarQuery): CalendarCursor? = when (query.target) {
                 CalendarQueryTarget.CALENDARS -> Cursor(listOf(mapOf(CALENDAR_COL_ID to 41L,
