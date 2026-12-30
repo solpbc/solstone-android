@@ -103,6 +103,8 @@ private val headers = mapOf("X-Solstone-Protocol-Version" to "3", "Content-Type"
 class GlowDelivery(
     private val root: File,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Moves what a Garmin watch has finished to the glows waiting here. False when it should be tried again. */
+    private val leave: () -> Boolean = { true },
     private val changed: () -> Unit = {},
 ) {
     private val cache = root.resolve("cache")
@@ -208,14 +210,8 @@ class GlowDelivery(
             .filter { it.isFile && sealed.resolve(it.name).isDirectory }
     }
 
-    /** What a Garmin watch sent that no journal could take. */
-    private fun aside(): List<File> = if (peer == null) emptyList() else GarminGlow.aside(root).listFiles().orEmpty().toList()
-
     /** Glows this journal would not take. They stay here until the owner removes them. */
-    fun conflicts(): Set<String> = synchronized(monitor) { (refused() + aside()).map { it.name }.toSet() }
-
-    /** Hands them over before anything can change them. */
-    fun conflicts(show: (Set<String>) -> Unit) = synchronized(monitor) { show(conflicts()) }
+    fun conflicts(): Set<String> = synchronized(monitor) { refused().map { it.name }.toSet() }
 
     /**
      * Removes the refused glows the owner confirmed. One refused since then, or still waiting, stays.
@@ -228,8 +224,6 @@ class GlowDelivery(
                 cache.resolve("progress").resolve(marker.name).delete()
                 marker.delete()
             }.exceptionOrNull()
-        } + aside().filter { it.name in confirmed }.mapNotNull { kept ->
-            runCatching { check(kept.deleteRecursively()) }.exceptionOrNull()
         }
         changed()
         failures
@@ -351,7 +345,7 @@ class GlowDelivery(
                 if (runCatching { GlowCapture.composeWatch(root, raw.name) }.isFailure) outcome = GlowResult.RETRY
             }
             // Whatever a Garmin watch left behind that is ready by now.
-            if (runCatching { GarminGlow.leave(root, now()) }.isFailure) outcome = GlowResult.RETRY
+            if (!leave()) outcome = GlowResult.RETRY
             for (dir in root.resolve("sealed").listFiles().orEmpty().filter { it.isDirectory }) {
                 if (!valid()) return GlowResult.CHANGED
                 if (!watch && dir.resolve("parts/watch").exists()) continue

@@ -6,13 +6,14 @@ package app.solstone.observer.phone.garmin
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.solstone.core.observer.GarminGlow
-import app.solstone.core.observer.GarminGlowMessage
 import app.solstone.core.observer.WatchGlow
-import app.solstone.core.rust.PhoneRust
 import app.solstone.core.watch.courier.GarminSlv3Protocol
 import app.solstone.observer.phone.BuildConfig
 import app.solstone.observer.phone.PhoneApplication
+import app.solstone.observer.phone.damagedGlows
+import app.solstone.observer.phone.discardDamagedGlow
+import app.solstone.observer.phone.garminInbox
+import app.solstone.observer.phone.phoneGapStatus
 import com.garmin.android.connectiq.IQApp
 import com.garmin.android.connectiq.IQDevice
 import java.nio.ByteBuffer
@@ -25,7 +26,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A Garmin's glow messages through the installed app, its own storage and its own clip check. */
+/** A Garmin's glow messages through the installed app, its own storage and its own copy of the shared inbox. */
 @RunWith(AndroidJUnit4::class)
 class GarminGlowRuntimeTest {
     private val app = ApplicationProvider.getApplicationContext<PhoneApplication>()
@@ -51,7 +52,7 @@ class GarminGlowRuntimeTest {
         val out = ByteBuffer.allocate(82 + payload.size).put(magic.toByteArray()).put(1).put(0).put(kind.toByte()).put(0)
         for (one in listOf(session, window, item)) out.putLong(one.mostSignificantBits).putLong(one.leastSignificantBits)
         return out.putLong(System.currentTimeMillis()).putShort(0).putShort(0).putShort(1).putInt(0).putInt(0)
-            .putShort(payload.size.toShort()).putShort(GarminGlowMessage.tag(payload).toShort()).put(payload).array()
+            .putShort(payload.size.toShort()).putShort(GarminSlv3Protocol.fastTag16(payload, 0, payload.size).toShort()).put(payload).array()
     }
 
     @Test fun aNoteIsKeptAndBecomesAGlow() {
@@ -73,11 +74,20 @@ class GarminGlowRuntimeTest {
         assertFalse(offer.glow)
     }
 
-    @Test fun theClipCheckIsInTheApp() {
-        assertArrayEquals(byteArrayOf(3), PhoneRust.clipPrepare("not a clip".toByteArray()))
-        // Three packets, and it takes them as they are.
-        val answer = PhoneRust.clipPrepare(GarminGlow.PROBE)
-        assertArrayEquals(byteArrayOf(0, 3), answer.copyOf(2))
-        assertArrayEquals(GarminGlow.PROBE, answer.copyOfRange(18, answer.size))
+    @Test fun whatCannotBeUsedIsListedUntilTheOwnerDeletesIt() {
+        assumeTrue(BuildConfig.GLOW)
+        val inbox = garminInbox(app)
+        assumeTrue(inbox.aside().isEmpty())
+        val item = UUID.randomUUID()
+        hear(message(2, "not a note".toByteArray(), item = item))
+        val piece = damagedGlows(inbox).single()
+        assertEquals("glow", piece.primarySourceId)
+        assertTrue(piece.removable)
+        // It is no glow a journal refused, and yet not everything is in the journal.
+        assertFalse("$item" in app.glow.delivery.conflicts())
+        assertTrue(phoneGapStatus(app).unknownPresent)
+        assertNull(discardDamagedGlow(inbox, "$item"))
+        assertEquals(true, discardDamagedGlow(inbox, piece.segmentId))
+        assertTrue(damagedGlows(inbox).isEmpty())
     }
 }

@@ -254,7 +254,7 @@ internal class PhoneIntakeController(
         val zone = ZoneId.systemDefault()
         val coldRead = wishStore.read()
         val unreadable = coldRead as? WishStoreState.Unreadable
-        val status = coldPhoneStatus(app.filesDir, app.cacheDir, now, zone, unreadableSwitches = unreadable).copy(
+        val status = coldPhoneStatus(app.filesDir, app.cacheDir, now, zone, unreadable, garminInbox(app).aside().size).copy(
             awaitingMarkConfirmation = runCatching { phoneAwaitingMarkConfirmation(app) }.getOrDefault(false),
             refused = runCatching { readStoredRefusal() }.getOrDefault(false),
         )
@@ -877,7 +877,7 @@ internal class PhoneIntakeController(
             }
         }
         val statusModel = applyWidgetPairing(
-            statusRead?.getOrNull() ?: coldPhoneStatus(app.filesDir, app.cacheDir, now, zone, unreadableSwitches = unreadable),
+            statusRead?.getOrNull() ?: coldPhoneStatus(app.filesDir, app.cacheDir, now, zone, unreadable, garminInbox(app).aside().size),
         )
         cachedWidgetModel = renderPhoneObserverWidget(
             readModel = presentedReadModel,

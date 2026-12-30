@@ -11,13 +11,13 @@ import android.os.Looper
 import android.os.SystemClock
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.IdentityState
-import app.solstone.core.observer.GarminGlow
 import app.solstone.core.observer.GlowCapture
 import app.solstone.observer.phone.wear.wearUpdate
 import app.solstone.core.observer.GlowDelivery
 import app.solstone.core.observer.GlowResult
 import app.solstone.core.observer.WatchGlow
 import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.rust.GarminGlowInbox
 import app.solstone.core.screenshots.PrivateScreens
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.KeyedJournal
@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.solstone.platform.work.syncStores
+import app.solstone.observer.formfactor.phone.HeldFailedSegmentUi
 import app.solstone.observer.phone.garmin.GarminGlowOffer
 import java.security.MessageDigest
 import java.util.concurrent.Executors
@@ -74,13 +75,24 @@ internal fun garminOffer(
     return GarminGlowOffer(glow, voice, scene, mark, words?.first.orEmpty().take(16), words?.second.orEmpty())
 }
 
+private const val DAMAGED_GLOW = "damaged-glow/"
+
+/** Pieces of a Garmin's glows that no journal could take, for technical details. */
+internal fun damagedGlows(inbox: GarminGlowInbox): List<HeldFailedSegmentUi> = inbox.aside().map {
+    HeldFailedSegmentUi(DAMAGED_GLOW + it.name, "glow", it.lastModified(), reasonCode = null, attemptCount = 0, removable = true)
+}
+
+/** Null when [id] isn't one of [damagedGlows]. */
+internal fun discardDamagedGlow(inbox: GarminGlowInbox, id: String): Boolean? =
+    if (id.startsWith(DAMAGED_GLOW)) inbox.discard(id.removePrefix(DAMAGED_GLOW)) else null
+
+internal fun garminInbox(context: Context) = GarminGlowInbox(WatchGlow.root(context.noBackupFilesDir)) { at, error ->
+    PhoneDiagLog.appendRaw("kind=glow action=garmin_${at}_failed error=${error.replace(' ', '_')}")
+}
+
 internal class PhoneGlow(private val app: PhoneApplication) {
-    init {
-        GarminGlow.report = { action, error ->
-            PhoneDiagLog.appendRaw("kind=glow action=garmin_${action}_failed error=${error.javaClass.simpleName}")
-        }
-    }
     val root = app.noBackupFilesDir.resolve("glow")
+    val garmin = garminInbox(app)
     val screens = PrivateScreens(root.resolve("visibility"))
     val io = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "solstone-glow-io").apply { isDaemon = true }
@@ -130,7 +142,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         }
     }
 
-    val delivery: GlowDelivery = GlowDelivery(root) {
+    val delivery: GlowDelivery = GlowDelivery(root, leave = { garmin.leave(System.currentTimeMillis()) }) {
         ready.value = deliveryReady()
         conflicts.value = deliveryConflicts()
         val before = supported.value
@@ -163,6 +175,8 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         io.execute {
             if (!GlowCapture.recover(root)) failed.value = true
             root.resolve("retired").listFiles()?.forEach { it.deleteRecursively() }
+            // A glow the app was stopped with, halfway to the ones waiting.
+            garmin.leave(System.currentTimeMillis())
             if (!AgeSignalGate.closed()) reconnected()
         }
     }
@@ -303,9 +317,6 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         // The journal changed while this was put together, and it may be half one and half the other.
         return offer.takeIf { link() == link }
     }
-
-    /** Something a Garmin sent was kept or set aside. */
-    fun refresh() = io.execute { delivery.conflicts { conflicts.value = it } }
 
     fun reconnected() {
         if (delivery.pending() > 0 || delivery.heldForJournal() || (supported.value && !ready.value)) SyncScheduler.enqueueFollowUp(app, phoneSpec.stream)

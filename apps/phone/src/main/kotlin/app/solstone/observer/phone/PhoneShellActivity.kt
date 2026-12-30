@@ -948,7 +948,7 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             }.onFailure { error ->
                 android.util.Log.w("PhoneShellActivity", "failed to load held segments: ${error.javaClass.simpleName}")
-            }.getOrDefault(emptyList())
+            }.getOrDefault(emptyList()) + damagedGlows(garminInbox(applicationContext))
             runOnUiThread {
                 if (destination == stores.segmentDestination(applicationContext)) {
                     heldFailedSegments = destination to items
@@ -967,14 +967,13 @@ class PhoneShellActivity : ComponentActivity() {
                 spoolRoot = container.spoolDirectory(),
                 dao = container.persistenceDatabase().segmentDao(),
             )
-            val result = runCatching {
+            val retired = discardDamagedGlow(garminInbox(applicationContext), segmentId) ?: runCatching {
                 stores.retireFailedSegment(segmentId, retirer) { stores.segmentDestination(applicationContext) }
             }
                 .onFailure { error ->
                     android.util.Log.w("PhoneShellActivity", "failed to retire held segment: ${error.javaClass.simpleName}")
                 }
-                .getOrDefault(app.solstone.platform.persistence.room.FailedSegmentRetirementResult.IoError)
-            val retired = result == app.solstone.platform.persistence.room.FailedSegmentRetirementResult.Retired
+                .getOrNull().let { it == app.solstone.platform.persistence.room.FailedSegmentRetirementResult.Retired }
             if (retired) {
                 ObsidianRuntimes.current?.observeDelivery()
                 ScreenshotsRuntimes.current?.observeDelivery()

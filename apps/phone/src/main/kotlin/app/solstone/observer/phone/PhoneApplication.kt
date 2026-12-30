@@ -416,8 +416,8 @@ class PhoneApplication : ObserverApplication(
             SolstoneTileHost.initTileProcess(this)
             return
         }
-        if (BuildConfig.GLOW) glow.recover()
         PhoneDiagLog.install(applicationContext.filesDir)
+        if (BuildConfig.GLOW) glow.recover()
         ObserverForegroundService.lifecycleDiag = { PhoneDiagLog.appendRaw(it) }
         SyncWorker.syncDiag = { PhoneDiagLog.appendRaw(it) }
         DialDiagnostics.sink = { PhoneDiagLog.appendRaw(it) }
@@ -984,7 +984,7 @@ internal fun phoneGapStatus(
     context: Context,
     nowEpochMs: Long = System.currentTimeMillis(),
     zone: ZoneId = ZoneId.systemDefault(),
-): PhoneGapStatus = liveGapStatus(context.filesDir, nowEpochMs, zone)
+): PhoneGapStatus = liveGapStatus(context.filesDir, nowEpochMs, zone, garminInbox(context).aside().size)
 
 internal fun coldPhoneStatus(
     filesDir: File,
@@ -992,8 +992,9 @@ internal fun coldPhoneStatus(
     nowEpochMs: Long,
     zone: ZoneId,
     unreadableSwitches: WishStoreState.Unreadable? = null,
+    damagedGlows: Int = 0,
 ): PhoneStatusModel {
-    val gaps = coldGapStatus(filesDir, nowEpochMs, zone)
+    val gaps = liveGapStatus(filesDir, nowEpochMs, zone, damagedGlows)
     return PhoneStatusModel(
         paired = coldPaired(filesDir),
         online = false,
@@ -1016,19 +1017,17 @@ internal fun coldPaired(filesDir: File): Boolean {
     return marker?.status == CommitMarkerStatus.COMMITTED
 }
 
-internal fun liveGapStatus(filesDir: File, nowEpochMs: Long, zone: ZoneId): PhoneGapStatus {
+/** [damagedGlows]: pieces of a Garmin's glows that no journal could take. While one is kept, not everything is in the journal. */
+internal fun liveGapStatus(filesDir: File, nowEpochMs: Long, zone: ZoneId, damagedGlows: Int = 0): PhoneGapStatus {
     val snapshot = gapStore(filesDir).snapshot(zone)
         ?: return PhoneGapStatus(unknownPresent = true, technicalDetails = "unreadable")
     val technical = formatGapTechnicalDetails(snapshot.rows, snapshot.conversion, nowEpochMs, zone) +
         if (snapshot.unknownItems.isEmpty()) "" else "\nunknown items kept=${snapshot.unknownItems.size}"
     return PhoneGapStatus(
-        unknownPresent = snapshot.unknownItems.isNotEmpty(),
+        unknownPresent = snapshot.unknownItems.isNotEmpty() || damagedGlows > 0,
         technicalDetails = technical,
     )
 }
-
-private fun coldGapStatus(filesDir: File, nowEpochMs: Long, zone: ZoneId): PhoneGapStatus =
-    liveGapStatus(filesDir, nowEpochMs, zone)
 
 private fun gapStore(filesDir: File): GapNoticeStore {
     val directory = filesDir.resolve("gap").toPath()

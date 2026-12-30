@@ -7,7 +7,7 @@ import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
-import app.solstone.core.rust.PhoneRust
+import app.solstone.core.rust.GarminGlowInbox
 import java.io.File
 import java.nio.ByteBuffer
 import java.time.OffsetDateTime
@@ -16,15 +16,25 @@ import java.util.UUID
 import kotlin.io.path.createTempDirectory
 import kotlin.test.*
 
-/** A Garmin watch's own messages, through the real clip check, the inbox and the sender. */
+/** A Garmin watch's own messages, through the shared inbox and the sender. */
 class GarminGlowDeliveryTest {
     private val root = createTempDirectory("garmin-delivery").toFile()
     private val now = 1_780_000_000_000L
-    private val queue = GlowDelivery(root, now = { now }).apply { pair("a") }
+    private val problems = mutableListOf<String>()
+    private val inbox = GarminGlowInbox(root) { at, _ -> problems.add(at) }
+    private val queue = GlowDelivery(root, now = { now }, leave = { inbox.leave(now) }).apply { pair("a") }
     @AfterTest fun cleanup() { root.deleteRecursively() }
 
     private fun clip(n: Int) = checkNotNull(javaClass.getResourceAsStream("/glow/garmin/clip-$n.opus")).use { it.readBytes() }
     private fun id(n: Int) = UUID.fromString("00000000-0000-4000-8000-%012d".format(n))
+
+    /** The watch's own check of a part. */
+    private fun tag(part: ByteArray): Int {
+        val samples = minOf(part.size, 16)
+        return (0 until samples).fold(part.size) { tag, k ->
+            (tag * 33 + (part[if (samples == 1) 0 else k * (part.size - 1) / (samples - 1)].toInt() and 255) + k) and 65535
+        }
+    }
 
     private fun send(kind: Int, window: Int, item: Int, at: Int, length: Int, bytes: ByteArray, continues: Boolean = false) {
         val parts = if (bytes.isEmpty()) listOf(bytes) else bytes.toList().chunked(8192).map { it.toByteArray() }
@@ -32,10 +42,9 @@ class GarminGlowDeliveryTest {
             val raw = ByteBuffer.allocate(82 + part.size).put("SLG1".toByteArray()).put(1).put(if (continues) 64 else 0).put(kind.toByte()).put(0)
             for (one in listOf(id(1), id(window), id(item))) raw.putLong(one.mostSignificantBits).putLong(one.leastSignificantBits)
             raw.putLong(1_779_999_000_000L).putShort(-420).putShort(n.toShort()).putShort(parts.size.toShort()).putInt(at).putInt(length)
-                .putShort(part.size.toShort()).putShort(GarminGlowMessage.tag(part).toShort()).put(part)
-            val message = checkNotNull(GarminGlowMessage.parse(raw.array()))
-            GarminGlow.receive(root, message, now, PhoneRust::clipPrepare)
-            assertEquals(if (n == parts.lastIndex) 1 else 0, GarminGlow.standing(root, message)[2])
+                .putShort(part.size.toShort()).putShort(tag(part).toShort()).put(part)
+            assertNotNull(inbox.receive(raw.array(), now))
+            assertEquals(n == parts.lastIndex, inbox.standing(raw.array())?.done)
         }
     }
 
@@ -103,31 +112,25 @@ class GarminGlowDeliveryTest {
         // The watch app's own tests print these, and hold them to the same hash.
         assertEquals("6065e5865007c1fa6461d3d36a6a4ac20234fb098ad2d654a0ddf93c9838d737",
             messages.fold(ByteArray(0)) { all, one -> all + one }.glowHash().hexDigest())
-        val heard = messages.map { checkNotNull(GarminGlowMessage.parse(it)) }
-        for (message in heard) GarminGlow.receive(root, message, now, PhoneRust::clipPrepare)
-        for (message in heard) assertEquals(1, GarminGlow.standing(root, message)[2])
+        for (message in messages) assertNotNull(inbox.receive(message, now))
+        for (message in messages) assertEquals(true, inbox.standing(message)?.done)
+        fun id(at: Int) = ByteBuffer.wrap(messages[0]).let { UUID(it.getLong(at), it.getLong(at + 8)).toString() }
         val journal = Journal()
         journal.sync()
-        assertEquals(setOf(heard[0].window), journal.ids())
-        assertEquals(listOf<String?>(heard[0].session), journal.sessions)
+        assertEquals(setOf(id(24)), journal.ids())
+        assertEquals(listOf<String?>(id(8)), journal.sessions)
         assertTrue(queue.conflicts().isEmpty())
         val items = journal.sent.dropLast(1).map { ((parseJson(it.second.decodeToString()) as Map<*, *>)["items"] as List<*>).single() as Map<*, *> }
         assertEquals(listOf("voice", "voice", "notes"), items.map { it["kind"] })
         assertEquals(listOf(null, true), items.take(2).map { it["continues"] })
         for (n in 0..1) {
-            val clip = messages.subList(2 * n, 2 * n + 2).fold(ByteArray(0)) { all, one -> all + one.copyOfRange(GarminGlowMessage.HEADER, one.size) }
+            val clip = messages.subList(2 * n, 2 * n + 2).fold(ByteArray(0)) { all, one -> all + one.copyOfRange(GarminGlowInbox.HEADER, one.size) }
             assertContentEquals(clip, Base64.getDecoder().decode(items[n]["data"] as String))
         }
         assertTrue("thinking of Zoe" in Base64.getDecoder().decode(items[2]["data"] as String).decodeToString())
         val finish = parseJson(journal.sent.last().second.decodeToString()) as Map<*, *>
         assertEquals("2000", finish["duration_ms"].toString())
         assertEquals("2026-11-25T17:00:00.123-07:00", finish["opened_at"])
-    }
-
-    @Test fun theProbeIsAClipTheCheckTakesAsItIs() {
-        val answer = PhoneRust.clipPrepare(GarminGlow.PROBE)
-        assertEquals(listOf<Byte>(0, 3), answer.take(2))
-        assertContentEquals(GarminGlow.PROBE, answer.copyOfRange(18, answer.size))
     }
 
     @Test fun aDamagedClipKeepsWhatItCan() {
@@ -142,14 +145,55 @@ class GarminGlowDeliveryTest {
         val item = ((parseJson(journal.sent[0].second.decodeToString()) as Map<*, *>)["items"] as List<*>).single() as Map<*, *>
         assertEquals("2000", item["at_ms"].toString())
         assertTrue(Base64.getDecoder().decode(item["data"] as String).size in 12_000 until pages.size)
-        // The original is beside the refused glows, for the owner to remove.
-        assertEquals(setOf(id(10).toString()), queue.conflicts())
-        assertContentEquals(pages, GarminGlow.aside(root).resolve("${id(10)}/0").readBytes() + GarminGlow.aside(root).resolve("${id(10)}/1").readBytes() +
-            GarminGlow.aside(root).resolve("${id(10)}/2").readBytes())
-        assertTrue(queue.discardConflicts(setOf(id(99).toString())).isEmpty())
-        assertEquals(1, queue.conflicts().size)
-        assertTrue(queue.discardConflicts(queue.conflicts()).isEmpty())
+        // The original stays until the owner deletes it. No journal refused it, so it isn't among those.
+        val kept = inbox.aside().single()
+        assertEquals(id(10).toString(), kept.name)
+        assertContentEquals(pages, (0..2).fold(ByteArray(0)) { all, n -> all + kept.resolve("$n").readBytes() })
         assertTrue(queue.conflicts().isEmpty())
+        assertEquals(0, queue.pending())
+        assertTrue(inbox.discard(id(99).toString()))
+        assertEquals(1, inbox.aside().size)
+        assertTrue(inbox.discard(kept.name))
+        assertTrue(inbox.aside().isEmpty())
+    }
+
+    @Test fun aGlowStuckOnItsWayIsTriedAgain() {
+        val journal = Journal()
+        root.resolve("cache/refreshed").writeText("$now")
+        assertEquals(GlowResult.CLEAN, journal.sync())
+        // Something else is among the lists of what has left.
+        val wrong = root.resolve("garmin/received/${id(9)}").apply { mkdirs() }
+        note(2, 10, 100)
+        end(2, 11, 200, 10)
+        assertEquals(GlowResult.RETRY, journal.sync())
+        assertEquals(setOf("leave"), problems.toSet())
+        assertTrue(journal.sent.isEmpty())
+        assertTrue(wrong.delete())
+        assertEquals(GlowResult.CLEAN, journal.sync())
+        assertEquals(setOf(id(2).toString()), journal.ids())
+    }
+
+    @Test fun whatIsNotAGlowMessageGetsNoAnswer() {
+        val hello = ByteBuffer.allocate(82).put("SLG1".toByteArray()).put(1).put(4).put(4).array()
+        assertEquals(GarminGlowInbox.Kind.HELLO, inbox.receive(hello, now)?.kind)
+        assertTrue(GarminGlowInbox.isGlow(hello))
+        assertFalse(GarminGlowInbox.isGlow(hello.copyOf(81)))
+        assertFalse(GarminGlowInbox.isGlow(hello.copyOf().also { it[2] = 'V'.code.toByte() }))
+        assertNull(inbox.receive(hello.copyOf().also { it[4] = 2 }, now))
+        assertTrue(problems.isEmpty())
+    }
+
+    @Test fun nothingIsAnsweredWhileTheSharedCodeCannotRun() {
+        note(2, 10, 100)
+        val hello = ByteBuffer.allocate(82).put("SLG1".toByteArray()).put(1).put(4).put(4).array()
+        for (failure in listOf(UnsatisfiedLinkError(), IllegalStateException())) {
+            problems.clear()
+            val broken = GarminGlowInbox(root, { throw failure }) { at, _ -> problems.add(at) }
+            assertNull(broken.receive(hello, now))
+            assertNull(broken.standing(hello))
+            assertFalse(broken.leave(now))
+            assertEquals(listOf("call", "call", "call"), problems)
+        }
     }
 
     @Test fun voiceWaitsForAJournalThatCanTakeIt() {

@@ -21,10 +21,9 @@ int32_t solstone_notice_dispatch_json(
 
 void solstone_notice_free(uint8_t *ptr, size_t len);
 
-// Gets a watch's Ogg Opus clip ready for the journal. Same buffers and freeing as above. The
-// answer's first byte is 0 sound, 1 no sound, 2 too long, 3 unusable. See src/clip.rs.
-// Returning 0 means it couldn't run, and says nothing about the clip.
-int32_t solstone_clip_prepare(
+// Keeps a Garmin watch's glow messages until a glow is whole. Same buffers and freeing as above.
+// The request's layout is in src/garmin.rs. The answer is JSON, or empty when the message isn't ours.
+int32_t solstone_garmin_glow(
     const uint8_t *data,
     size_t len,
     uint8_t **out_ptr,

@@ -230,6 +230,12 @@ class ColdGapStatusTest {
             val freshPane = statusPaneCopy(freshStatus, now, zone)!!
             assertEquals("all caught up", freshPane.lead)
             assertEquals(listOf("everything is in your journal"), freshPane.lines)
+
+            // A piece of a Garmin's glow that came damaged is kept here, and nothing asks for the owner.
+            assertTrue(coldPhoneStatus(fresh, File(root, "cache"), now, zone, damagedGlows = 1).unknownPresent)
+            val damagedPane = statusPaneCopy(freshStatus.copy(unknownPresent = liveGapStatus(fresh, now, zone, 1).unknownPresent), now, zone)!!
+            assertEquals("nothing waiting to sync", damagedPane.lead)
+            assertTrue(damagedPane.lines.isEmpty())
         } finally {
             root.deleteRecursively()
         }

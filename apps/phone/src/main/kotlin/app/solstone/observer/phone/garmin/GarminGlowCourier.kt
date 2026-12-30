@@ -3,11 +3,9 @@
 
 package app.solstone.observer.phone.garmin
 
-import app.solstone.core.observer.GarminGlow
-import app.solstone.core.observer.GarminGlowMessage
 import app.solstone.core.observer.WatchGlow
+import app.solstone.core.rust.GarminGlowInbox
 import app.solstone.core.watch.courier.GarminSlv3Protocol
-import java.io.File
 
 /**
  * What a Garmin watch may offer its owner. [mark] is the same for as long as the phone has the same
@@ -23,12 +21,11 @@ internal class GarminGlowOffer(
  * One answer covers all a watch has sent since the last. Everything here runs on the courier's one thread.
  */
 internal class GarminGlowCourier<Watch : Any>(
-    private val root: File,
-    private val prepare: (ByteArray) -> ByteArray,
+    private val inbox: GarminGlowInbox,
     /** Null while the phone doesn't know its pairing yet. The watch then keeps the last offer it had. */
     private val offer: () -> GarminGlowOffer?,
-    /** An item is safe now, or was set aside. True when a glow is ready to send too. */
-    private val took: (Boolean) -> Unit,
+    /** A glow is ready to send. */
+    private val made: () -> Unit,
     /** Runs something on this same thread after a while, and returns how to call it off. */
     private val after: (Long, () -> Unit) -> () -> Unit,
     /** False when nothing can be sent yet. [flush] is called once it can. */
@@ -36,8 +33,10 @@ internal class GarminGlowCourier<Watch : Any>(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private class Owed<Watch>(val watch: Watch) {
-        val heard = LinkedHashMap<String, GarminGlowMessage>()
+        /** The start of the last message of each item, to ask where it stands. */
+        val items = LinkedHashMap<String, ByteArray>()
         val done = mutableListOf<() -> Unit>()
+        var wanted = false
         var offer = false
         var piece: Int? = null
         var waits = 0
@@ -47,23 +46,24 @@ internal class GarminGlowCourier<Watch : Any>(
     private val owed = LinkedHashMap<Long, Owed<Watch>>()
 
     /** True when [done] will be called once the answer is out. */
-    fun receive(id: Long, watch: Watch, message: GarminGlowMessage, done: (() -> Unit)?): Boolean {
+    fun receive(id: Long, watch: Watch, message: ByteArray, done: (() -> Unit)?): Boolean {
+        val heard = inbox.receive(message, now()) ?: return false
+        if (heard.took == GarminGlowInbox.Took.GLOW) made()
         val answer = owed.getOrPut(id) { Owed(watch) }
-        when (message.kind) {
-            GarminGlowMessage.HELLO -> answer.offer = true
-            GarminGlowMessage.WORDS -> answer.piece = message.part
+        when (heard.kind) {
+            GarminGlowInbox.Kind.HELLO -> answer.offer = true
+            GarminGlowInbox.Kind.WORDS -> answer.piece = heard.part
             else -> {
-                val what = GarminGlow.receive(root, message, now(), prepare)
-                if (what != GarminGlow.Took.NOTHING) took(what == GarminGlow.Took.GLOW)
-                answer.heard.remove(message.item)
-                answer.heard[message.item] = message
-                if (answer.heard.size > MOST) answer.heard.remove(answer.heard.keys.first())
+                answer.items.remove(heard.item)
+                answer.items[heard.item] = message.copyOf(GarminGlowInbox.HEADER)
+                if (answer.items.size > MOST) answer.items.remove(answer.items.keys.first())
             }
         }
-        if (!message.replyWanted) return false
+        if (!heard.reply) return false
+        answer.wanted = true
         done?.let(answer.done::add)
         // The watch's background part has to be gone before an answer can wake it.
-        if (!message.background) reply(id) else if (answer.callOff == null) {
+        if (!heard.background) reply(id) else if (answer.callOff == null) {
             answer.callOff = after(GarminSlv3Protocol.BG_DOORBELL_DELAY_MS) { reply(id) }
         }
         return done != null
@@ -73,12 +73,7 @@ internal class GarminGlowCourier<Watch : Any>(
         val answer = owed[id] ?: return
         answer.callOff?.invoke()
         answer.callOff = null
-        val current = try {
-            offer()
-        } catch (error: Exception) {
-            GarminGlow.report("offer", error)
-            null
-        }
+        val current = offer()
         if (current == null && (answer.offer || answer.piece != null) && answer.waits < WAITS) {
             // The watch's message may be what started the app. It waits longer than this for its answer.
             answer.waits++
@@ -86,8 +81,9 @@ internal class GarminGlowCourier<Watch : Any>(
             return
         }
         val body = linkedMapOf<String, Any>("v" to 1)
-        if (answer.heard.isNotEmpty()) body["g"] = answer.heard.values.map { GarminGlow.standing(root, it) }
-        if (current != null && (answer.heard.isNotEmpty() || answer.offer)) {
+        if (answer.items.isNotEmpty()) body["g"] = answer.items.values.mapNotNull(inbox::standing)
+            .map { listOf(it.item, it.next, if (it.done) 1 else 0) }
+        if (current != null && (answer.items.isNotEmpty() || answer.offer)) {
             body["c"] = listOf(if (current.glow) 1 else 0, if (current.voice) 1 else 0, current.scene, current.mark, current.revision)
         }
         val piece = answer.piece
@@ -100,8 +96,7 @@ internal class GarminGlowCourier<Watch : Any>(
     }
 
     /** Sends what couldn't be sent before. */
-    fun flush() = owed.filterValues { it.callOff == null && (it.offer || it.piece != null || it.heard.values.any(GarminGlowMessage::replyWanted)) }
-        .keys.toList().forEach(::reply)
+    fun flush() = owed.filterValues { it.callOff == null && it.wanted }.keys.toList().forEach(::reply)
 
     /** Nothing can be sent. The watch asks again. */
     fun release() {

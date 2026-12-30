@@ -3,8 +3,8 @@
 
 package app.solstone.observer.phone.garmin
 
-import app.solstone.core.observer.GarminGlowMessage
 import app.solstone.core.observer.WatchGlow
+import app.solstone.core.rust.GarminGlowInbox
 import app.solstone.core.watch.courier.GarminSlv3Protocol
 import java.nio.ByteBuffer
 import java.util.UUID
@@ -26,13 +26,11 @@ class GarminGlowCourierTest {
     private val waiting = mutableListOf<Pair<Long, () -> Unit>>()
     private var ready = true
     private var made = 0
-    private var took = 0
     private var finished = 0
     private val courier = GarminGlowCourier<String>(
-        root = root,
-        prepare = { byteArrayOf(1) },
+        inbox = GarminGlowInbox(root),
         offer = { offer },
-        took = { ready -> took++; if (ready) made++ },
+        made = { made++ },
         after = { delay, run -> (delay to run).let { waiting.add(it); { waiting.remove(it) } } },
         send = { watch, body, done -> ready.also { if (it) { sent.add(watch to body); done() } } },
         now = { 1_780_000_000_000L },
@@ -40,25 +38,18 @@ class GarminGlowCourierTest {
 
     @AfterTest fun clean() { root.deleteRecursively() }
 
-    private fun message(kind: Int, flags: Int, item: UUID = UUID.randomUUID(), part: Int = 0, payload: String = "", window: UUID = this.window): GarminGlowMessage {
+    private fun message(kind: Int, flags: Int, item: UUID = UUID.randomUUID(), part: Int = 0, payload: String = "", window: UUID = this.window): ByteArray {
         val bytes = payload.toByteArray()
         val raw = ByteBuffer.allocate(82 + bytes.size).put("SLG1".toByteArray()).put(1).put(flags.toByte()).put(kind.toByte()).put(0)
         if (kind < 4) for (one in listOf(session, window, item)) raw.putLong(one.mostSignificantBits).putLong(one.leastSignificantBits)
         raw.position(56)
         raw.putLong(if (kind < 4) 1_779_999_000_000L else 0L).putShort(0).putShort(part.toShort()).putShort(if (kind < 4) 1 else 0)
-            .putInt(100).putInt(0).putShort(bytes.size.toShort()).putShort(GarminGlowMessage.tag(bytes).toShort()).put(bytes)
-        return checkNotNull(GarminGlowMessage.parse(raw.array()))
+            .putInt(100).putInt(0).putShort(bytes.size.toShort()).putShort(GarminSlv3Protocol.fastTag16(bytes, 0, bytes.size).toShort()).put(bytes)
+        return raw.array()
     }
     private fun note(item: UUID, flags: Int) =
         message(2, flags, item, payload = """{"text":"tired","category":"body","parts":["body","tired"]}""")
-    private fun hear(message: GarminGlowMessage, id: Long = 7L) = courier.receive(id, "watch $id", message) { finished++ }
-
-    @Test fun itsTagIsTheRecordersOwn() {
-        for (size in listOf(0, 1, 2, 15, 16, 17, 82, 8192)) {
-            val bytes = ByteArray(size) { (it * 37).toByte() }
-            assertEquals(GarminSlv3Protocol.fastTag16(bytes, 0, size), GarminGlowMessage.tag(bytes))
-        }
-    }
+    private fun hear(message: ByteArray, id: Long = 7L) = courier.receive(id, "watch $id", message) { finished++ }
 
     @Test fun oneAnswerCoversWhatWasHeard() {
         val items = List(3) { UUID.randomUUID() }
@@ -78,7 +69,6 @@ class GarminGlowCourierTest {
         hear(message(3, 4, end, payload = """{"items":[${items.joinToString { "\"$it\"" }}],"duration":500}"""))
         assertEquals(listOf(listOf("$end", 1, 1)), sent.last().second["g"])
         assertEquals(1, made)
-        assertEquals(4, took)
         assertEquals(1, root.resolve("sealed").list()!!.size)
     }
 

@@ -228,6 +228,7 @@ class GlowCapture private constructor(
         private fun freeze(dir: File, failedEdit: Boolean = false) {
             val root = dir.parentFile!!.parentFile!!
             val queue = root.resolve("sealed").apply { mkdirs() }
+            root.forceDirectory()
             val packed = dir.resolve("packed")
             if (packed.exists()) return publish(dir, packed, queue)
             val media = checkNotNull(dir.listFiles()).filter { it.extension == "media" || it.extension == "clip" }
@@ -329,7 +330,9 @@ class GlowCapture private constructor(
         // A receipt may be lost even after the phone uploaded the entire glow.
         // Replays must produce identical window IDs, part bytes and finish receipts.
         internal fun composeWatch(dir: File) {
-            val queue = dir.parentFile!!.parentFile!!.resolve("sealed").apply { mkdirs() }
+            val root = dir.parentFile!!.parentFile!!
+            val queue = root.resolve("sealed").apply { mkdirs() }
+            root.forceDirectory()
             val packed = dir.resolve("packed")
             if (packed.exists()) return publish(dir, packed, queue)
             val meta = dir.resolve("manifest").json()

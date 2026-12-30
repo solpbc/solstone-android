@@ -24,15 +24,19 @@ cargo deny --manifest-path Rust/Cargo.toml --locked --offline check licenses ban
 
 Use cargo-deny 0.20.2. Run the release advisory check against a fresh authenticated database separately. Commit the lock and notices together.
 
-## Refresh the clip check
+## Refresh the Garmin glow inbox
 
-The check for a watch's voice clips comes from the same checkout, and must be the one the journal itself uses.
+Change the rules and run their tests in solpbc/solstone-journal. Set `JOURNAL` and `REV` as for the transcript reader. Take both crates from the same commit. The clip check must be the one the journal itself uses.
 
 ```sh
-python3 "$JOURNAL/scripts/vendor-structured-exports.py" --crate solstone-core-ogg-opus --rev "$REV" .
-python3 "$JOURNAL/scripts/vendor-structured-exports.py" --crate solstone-core-ogg-opus --rev "$REV" --check .
-git diff -- vendor/solstone-core-ogg-opus*
+for CRATE in solstone-core-ogg-opus solstone-core-garmin-glow; do
+  python3 "$JOURNAL/scripts/vendor-structured-exports.py" --rev "$REV" --crate "$CRATE" .
+  python3 "$JOURNAL/scripts/vendor-structured-exports.py" --rev "$REV" --crate "$CRATE" --check .
+done
+git diff -- vendor/solstone-core-ogg-opus* vendor/solstone-core-garmin-glow*
 ```
+
+This is the one call that writes files. The app passes the folder and the time, and the crate keeps the watch's messages there. `GlowDelivery` sends the finished glows it puts in `sealed`. What it can't use stays in `aside` until the owner deletes it. The queue, the settings and the link to the watch stay in the app.
 
 ## Refresh the import rules
 
@@ -48,7 +52,7 @@ The app checks identifiers and field types. Rust checks the reply against the re
 
 ## Add a call
 
-Add a reviewed path dependency to `Rust/Cargo.toml`. Reuse the static library. Keep the format rules and examples upstream. Declare the entry point in `Rust/include/SolstoneRust.h`, validate lengths before borrowing memory and contain panics. The bridge receives bytes for one call. File access, settings and delivery stay in native code.
+Add a reviewed path dependency to `Rust/Cargo.toml`. Reuse the static library. Keep the format rules and examples upstream. Declare the entry point in `Rust/include/SolstoneRust.h`, validate lengths before borrowing memory and contain panics. The bridge receives bytes for one call. File access, settings and delivery stay in native code, except for the Garmin glow inbox above.
 
 For structured exports, keep no match, transcript, unreadable and bridge failure distinct. Only no match can fall through to document handling. The parser runs serially. A mobile guard checks JSON structural density before the shared parser builds a tree. A refusal withholds contents even for an otherwise valid export. The budget estimates expansion and does not measure process memory.
 

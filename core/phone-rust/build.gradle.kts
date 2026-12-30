@@ -7,6 +7,10 @@ kotlin {
     jvmToolchain(17)
 }
 
+dependencies {
+    implementation(project(":core:json"))
+}
+
 val hostLibraries = layout.buildDirectory.dir("rust/host")
 val hostRust = tasks.register<Exec>("hostRust") {
     inputs.files(rootProject.fileTree("Rust") { exclude("build/**") }, rootProject.fileTree("vendor"))

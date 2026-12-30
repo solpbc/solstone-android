@@ -6,9 +6,7 @@ package app.solstone.observer.phone.garmin
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import app.solstone.core.observer.GarminGlowMessage
-import app.solstone.core.observer.WatchGlow
-import app.solstone.core.rust.PhoneRust
+import app.solstone.core.rust.GarminGlowInbox
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.core.watch.courier.DecodedBundle
 import app.solstone.core.watch.courier.GarminSlabSpool
@@ -17,6 +15,8 @@ import app.solstone.core.watch.courier.SunZonePointLookup
 import app.solstone.observer.phone.AgeSignalGate
 import app.solstone.observer.phone.BuildConfig
 import app.solstone.observer.phone.PhoneApplication
+import app.solstone.observer.phone.PhoneDiagLog
+import app.solstone.observer.phone.garminInbox
 import app.solstone.observer.phone.wear.PhoneWatchContactStore
 import app.solstone.observer.scaffold.ObserverApplication
 import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
@@ -125,13 +125,13 @@ object GarminCourierRuntime {
     private var glowCourier: GarminGlowCourier<Pair<IQDevice, IQApp>>? = null
 
     private fun glow(appCtx: Context) = glowCourier ?: GarminGlowCourier<Pair<IQDevice, IQApp>>(
-        root = WatchGlow.root(appCtx.noBackupFilesDir),
-        prepare = PhoneRust::clipPrepare,
-        offer = { (appCtx as? PhoneApplication)?.garminOffer() },
-        took = { ready ->
-            (appCtx as? PhoneApplication)?.glow?.refresh()
-            if (ready) SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM)
+        inbox = garminInbox(appCtx),
+        offer = {
+            runCatching { (appCtx as? PhoneApplication)?.garminOffer() }.onFailure {
+                PhoneDiagLog.appendRaw("kind=glow action=garmin_offer_failed error=${it.javaClass.simpleName}")
+            }.getOrNull()
         },
+        made = { SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM) },
         after = { delayMs, run ->
             val future = ioExecutor.schedule(run, delayMs, TimeUnit.MILLISECONDS)
             ({ future.cancel(false) })
@@ -322,8 +322,8 @@ object GarminCourierRuntime {
             return false
         }
 
-        if (BuildConfig.GLOW) GarminGlowMessage.parse(rawBytes)?.let { message ->
-            return glow(appCtx).receive(device.deviceIdentifier, device to app, message, completion?.let { it::complete })
+        if (BuildConfig.GLOW && GarminGlowInbox.isGlow(rawBytes)) {
+            return glow(appCtx).receive(device.deviceIdentifier, device to app, rawBytes, completion?.let { it::complete })
         }
 
         if (!GarminSlv3Protocol.isSlv3(rawBytes)) return false
