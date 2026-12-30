@@ -943,7 +943,7 @@ android.import.note.update = ghi chú này được lưu trên thiết bị này
 
 android.import.notgoingjournalright = chưa đi vào nhật ký của bạn lúc này. mỗi mục đều nêu lý do.
 
-android.import.nothing.changed.may.have.moved = chưa có gì thay đổi. mục này có thể đã chuyển sang bước khác; kiểm tra danh sách.
+android.import.nothing.changed.may.have.moved = không có gì thay đổi. mục có thể đã sang bước khác; kiểm tra danh sách.
 
 android.import.nothing.yet = chưa có gì.
 
@@ -3113,7 +3113,7 @@ android.wear.glow.ok = đã hiểu
 
 android.wear.glow.open = mở glow
 
-android.wear.glow.open.failed = hiện không mở được glow. thử lại sau một lát.
+android.wear.glow.open.failed = không mở được glow. thử lại sau một lát.
 
 android.wear.glow.pending = những gì bạn chia sẻ trong glow ở lại đây cho đến khi điện thoại nhận.
 
