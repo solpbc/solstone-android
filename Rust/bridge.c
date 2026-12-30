@@ -437,15 +437,21 @@ static jbyteArray jni_detect_folder_packages(JNIEnv *env, jobject self, jbyteArr
     return out;
 }
 
-static jbyteArray notice_dispatch(JNIEnv *env, jobject self, jbyteArray request) {
-    (void)self;
+typedef int32_t (*answer_bytes)(const uint8_t *, size_t, uint8_t **, size_t *);
+
+static jbyteArray answer(JNIEnv *env, jbyteArray request, answer_bytes call) {
     if (!request) return NULL;
     jsize n = (*env)->GetArrayLength(env, request);
     if (n < 0 || n > 16 * 1024 * 1024) return NULL;
     uint8_t *copy = NULL;
     if (n > 0) {
         copy = (uint8_t *)malloc((size_t)n);
-        if (!copy) return NULL;
+        if (!copy) {
+            // Nothing ran, so this must not look like an answer about these bytes.
+            jclass type = (*env)->FindClass(env, "java/lang/OutOfMemoryError");
+            if (type) (*env)->ThrowNew(env, type, "no room for the request");
+            return NULL;
+        }
         (*env)->GetByteArrayRegion(env, request, 0, n, (jbyte *)copy);
         if ((*env)->ExceptionCheck(env)) {
             free(copy);
@@ -454,7 +460,7 @@ static jbyteArray notice_dispatch(JNIEnv *env, jobject self, jbyteArray request)
     }
     uint8_t *out_ptr = NULL;
     size_t out_len = 0;
-    int32_t ok = solstone_notice_dispatch_json(copy, (size_t)n, &out_ptr, &out_len);
+    int32_t ok = call(copy, (size_t)n, &out_ptr, &out_len);
     free(copy);
     if (!ok || (out_len > 0 && !out_ptr) || out_len > (size_t)INT32_MAX) {
         if (out_ptr) solstone_notice_free(out_ptr, out_len);
@@ -467,6 +473,16 @@ static jbyteArray notice_dispatch(JNIEnv *env, jobject self, jbyteArray request)
     solstone_notice_free(out_ptr, out_len);
     if (!out || (*env)->ExceptionCheck(env)) return NULL;
     return out;
+}
+
+static jbyteArray notice_dispatch(JNIEnv *env, jobject self, jbyteArray request) {
+    (void)self;
+    return answer(env, request, solstone_notice_dispatch_json);
+}
+
+static jbyteArray clip_prepare(JNIEnv *env, jobject self, jbyteArray clip) {
+    (void)self;
+    return answer(env, clip, solstone_clip_prepare);
 }
 
 static jint download(JNIEnv *env, jobject self, jlong total, jlong saved, jboolean seekable,
@@ -530,6 +546,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"nativeClassifyFolderDir", "([B)I", (void *)jni_classify_folder_dir},
         {"nativeDetectFolderPackages", "([B)[B", (void *)jni_detect_folder_packages},
         {"nativeNoticeDispatch", "([B)[B", (void *)notice_dispatch},
+        {"nativeClipPrepare", "([B)[B", (void *)clip_prepare},
         {"recognize", "(I[B)I", (void *)recognize},
         {"nativeSpl2Invite", "([B)[B", (void *)jni_spl2_invite},
         {"nativeSpl2Compare", "([B)[B", (void *)jni_spl2_compare},

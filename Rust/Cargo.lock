@@ -1066,6 +1066,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "solstone-core-ogg-opus"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "solstone-core-structured-exports"
 version = "0.1.0"
 dependencies = [
@@ -1081,6 +1088,7 @@ version = "0.1.0"
 name = "solstone-mobile"
 version = "0.1.0"
 dependencies = [
+ "solstone-core-ogg-opus",
  "solstone-core-structured-exports",
  "solstone-import-transfer",
  "solstone-notice-presentation",

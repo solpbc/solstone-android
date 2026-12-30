@@ -20,3 +20,12 @@ int32_t solstone_notice_dispatch_json(
     size_t *out_len);
 
 void solstone_notice_free(uint8_t *ptr, size_t len);
+
+// Gets a watch's Ogg Opus clip ready for the journal. Same buffers and freeing as above. The
+// answer's first byte is 0 sound, 1 no sound, 2 too long, 3 unusable. See src/clip.rs.
+// Returning 0 means it couldn't run, and says nothing about the clip.
+int32_t solstone_clip_prepare(
+    const uint8_t *data,
+    size_t len,
+    uint8_t **out_ptr,
+    size_t *out_len);

@@ -15,4 +15,5 @@ dependencies {
     implementation(project(":core:spool"))
     implementation(project(":core:pl"))
     testImplementation(kotlin("test"))
+    testImplementation(project(":core:phone-rust"))
 }

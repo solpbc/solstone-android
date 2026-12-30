@@ -66,6 +66,14 @@ object PhoneRust {
 
     private external fun nativeNoticeDispatch(request: ByteArray): ByteArray?
 
+    /** The answer is laid out in Rust/src/clip.rs. A throw means the check couldn't run, and says nothing about the clip. */
+    fun clipPrepare(clip: ByteArray): ByteArray {
+        loaded
+        return nativeClipPrepare(clip) ?: error("clipPrepare failed")
+    }
+
+    private external fun nativeClipPrepare(clip: ByteArray): ByteArray?
+
     internal fun exportDecision(total: Long, saved: Long, seekable: Boolean, status: Int, fields: ByteArray): Int {
         loaded
         return download(total, saved, seekable, status, fields)

@@ -11,15 +11,18 @@ import android.os.Looper
 import android.os.SystemClock
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.IdentityState
+import app.solstone.core.observer.GarminGlow
 import app.solstone.core.observer.GlowCapture
 import app.solstone.observer.phone.wear.wearUpdate
 import app.solstone.core.observer.GlowDelivery
 import app.solstone.core.observer.GlowResult
+import app.solstone.core.observer.WatchGlow
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.screenshots.PrivateScreens
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.authorizedPairing
+import app.solstone.platform.work.displayPairing
 import app.solstone.platform.work.pairingIdentity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.solstone.platform.work.syncStores
+import app.solstone.observer.phone.garmin.GarminGlowOffer
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -55,7 +59,27 @@ internal fun glowDiscardFailure(failures: List<Throwable>): String? =
         listOfNotNull(error.javaClass.simpleName, reason).joinToString(": ")
     }?.distinct()?.joinToString("\n")
 
+/**
+ * Null says nothing to the watch, and it keeps what it has. An empty mark has it forget the owner's
+ * words, so it is sent only when there is no journal at all.
+ */
+internal fun garminOffer(
+    known: Boolean, key: String?, paired: () -> Boolean,
+    glow: Boolean, voice: Boolean, scene: String, words: Pair<String, List<WatchGlow.Word>>?,
+): GarminGlowOffer? {
+    if (!known || key == null && paired()) return null
+    if (key == null) return GarminGlowOffer(false, false, scene, "", "", emptyList())
+    val mark = MessageDigest.getInstance("SHA-256").digest("garmin glow $key".toByteArray())
+        .take(8).joinToString("") { "%02x".format(it) }
+    return GarminGlowOffer(glow, voice, scene, mark, words?.first.orEmpty().take(16), words?.second.orEmpty())
+}
+
 internal class PhoneGlow(private val app: PhoneApplication) {
+    init {
+        GarminGlow.report = { action, error ->
+            PhoneDiagLog.appendRaw("kind=glow action=garmin_${action}_failed error=${error.javaClass.simpleName}")
+        }
+    }
     val root = app.noBackupFilesDir.resolve("glow")
     val screens = PrivateScreens(root.resolve("visibility"))
     val io = Executors.newSingleThreadExecutor { runnable ->
@@ -260,6 +284,28 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         reconcile()
         return !AgeSignalGate.closed()
     }
+
+    /** What a Garmin watch may offer. Reads the pairing store, so not on the main thread. */
+    fun garminOffer(): GarminGlowOffer? {
+        fun link() = synchronized(links) { (settled.value && warmed) to peer.value }
+        val link = link()
+        val (known, key) = link
+        val offer = garminOffer(
+            known, key,
+            // A pairing the journal turned away, or one that can't be read, is still a pairing.
+            paired = {
+                stores.displayPairing(includeOfflineKeyed = true) != null ||
+                    app.keyedSyncEnabled && !stores.keyedJournal().vacant()
+            },
+            glow = delivery.takesWatch(), voice = delivery.takesOpus(),
+            scene = preferences.getString("scene", null) ?: "stars", words = delivery.typedWords(),
+        )
+        // The journal changed while this was put together, and it may be half one and half the other.
+        return offer.takeIf { link() == link }
+    }
+
+    /** Something a Garmin sent was kept or set aside. */
+    fun refresh() = io.execute { delivery.conflicts { conflicts.value = it } }
 
     fun reconnected() {
         if (delivery.pending() > 0 || delivery.heldForJournal() || (supported.value && !ready.value)) SyncScheduler.enqueueFollowUp(app, phoneSpec.stream)

@@ -24,6 +24,16 @@ cargo deny --manifest-path Rust/Cargo.toml --locked --offline check licenses ban
 
 Use cargo-deny 0.20.2. Run the release advisory check against a fresh authenticated database separately. Commit the lock and notices together.
 
+## Refresh the clip check
+
+The check for a watch's voice clips comes from the same checkout, and must be the one the journal itself uses.
+
+```sh
+python3 "$JOURNAL/scripts/vendor-structured-exports.py" --crate solstone-core-ogg-opus --rev "$REV" .
+python3 "$JOURNAL/scripts/vendor-structured-exports.py" --crate solstone-core-ogg-opus --rev "$REV" --check .
+git diff -- vendor/solstone-core-ogg-opus*
+```
+
 ## Refresh the import rules
 
 Set `LINUX` to your solpbc/solstone-linux checkout and `REV` to the reviewed commit. Run these commands from the app root.

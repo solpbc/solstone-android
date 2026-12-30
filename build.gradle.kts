@@ -40,6 +40,7 @@ subprojects {
             ":apps:phone",
             ":apps:glasses",
             ":apps:watch",
+            ":core:observer",
             ":core:phone-rust",
         )
     ) {

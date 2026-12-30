@@ -53,6 +53,7 @@ import app.solstone.platform.work.observeAuthorizedPairing
 import app.solstone.platform.work.openAuthorizedClient
 import app.solstone.platform.work.segmentDestination
 import app.solstone.platform.work.syncStores
+import app.solstone.observer.phone.garmin.GarminGlowOffer
 import java.io.File
 import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArraySet
@@ -107,6 +108,13 @@ class PhoneApplication : ObserverApplication(
         if (!BuildConfig.GLOW || AgeSignalGate.closed()) return false
         runtime.container()
         return glow.awaitPairing()
+    }
+
+    /** A Garmin's message may be what started the app. This starts the rest of it, and doesn't wait. */
+    internal fun garminOffer(): GarminGlowOffer? {
+        if (!BuildConfig.GLOW || AgeSignalGate.closed()) return null
+        runtime.container()
+        return glow.garminOffer()
     }
 
     override fun pendingGlows() =

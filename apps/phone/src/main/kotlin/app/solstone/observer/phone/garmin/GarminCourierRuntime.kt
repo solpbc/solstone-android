@@ -6,12 +6,17 @@ package app.solstone.observer.phone.garmin
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import app.solstone.core.observer.GarminGlowMessage
+import app.solstone.core.observer.WatchGlow
+import app.solstone.core.rust.PhoneRust
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.core.watch.courier.DecodedBundle
 import app.solstone.core.watch.courier.GarminSlabSpool
 import app.solstone.core.watch.courier.GarminSlv3Protocol
 import app.solstone.core.watch.courier.SunZonePointLookup
 import app.solstone.observer.phone.AgeSignalGate
+import app.solstone.observer.phone.BuildConfig
+import app.solstone.observer.phone.PhoneApplication
 import app.solstone.observer.phone.wear.PhoneWatchContactStore
 import app.solstone.observer.scaffold.ObserverApplication
 import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
@@ -115,6 +120,39 @@ object GarminCourierRuntime {
         val future: ScheduledFuture<*>,
         val completion: OnceCompletion?,
     )
+
+    /** Only touched on [ioExecutor]. */
+    private var glowCourier: GarminGlowCourier<Pair<IQDevice, IQApp>>? = null
+
+    private fun glow(appCtx: Context) = glowCourier ?: GarminGlowCourier<Pair<IQDevice, IQApp>>(
+        root = WatchGlow.root(appCtx.noBackupFilesDir),
+        prepare = PhoneRust::clipPrepare,
+        offer = { (appCtx as? PhoneApplication)?.garminOffer() },
+        took = { ready ->
+            (appCtx as? PhoneApplication)?.glow?.refresh()
+            if (ready) SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM)
+        },
+        after = { delayMs, run ->
+            val future = ioExecutor.schedule(run, delayMs, TimeUnit.MILLISECONDS)
+            ({ future.cancel(false) })
+        },
+        send = send@{ (device, app), payload, done ->
+            val ciq = connectIQ
+            if (ciq == null || !sdkInitialized.get()) {
+                startSdkOnMain(appCtx)
+                return@send false
+            }
+            val posted = mainHandler.post {
+                try {
+                    ciq.sendMessage(device, app, payload) { _, _, _ -> done() }
+                } catch (_: Throwable) {
+                    done()
+                }
+            }
+            if (!posted) done()
+            true
+        },
+    ).also { glowCourier = it }
 
     fun isSdkRegistered(): Boolean = sdkInitialized.get()
 
@@ -282,6 +320,10 @@ object GarminCourierRuntime {
                 return true
             }
             return false
+        }
+
+        if (BuildConfig.GLOW) GarminGlowMessage.parse(rawBytes)?.let { message ->
+            return glow(appCtx).receive(device.deviceIdentifier, device to app, message, completion?.let { it::complete })
         }
 
         if (!GarminSlv3Protocol.isSlv3(rawBytes)) return false
@@ -565,11 +607,13 @@ object GarminCourierRuntime {
                     sendAckNow(pending.device, pending.app, pending.ackSeq, pending.completion)
                 }
             }
+            glowCourier?.flush()
         }
     }
 
     private fun failPendingColdAcks() {
         ioExecutor.execute {
+            glowCourier?.release()
             for ((_, tracked) in ackGate.takeAllColdAcks()) {
                 tracked.payload.completion?.complete()
             }

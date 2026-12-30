@@ -20,6 +20,30 @@ pub unsafe extern "C" fn solstone_notice_dispatch_json(
     out_ptr: *mut *mut u8,
     out_len: *mut usize,
 ) -> i32 {
+    // SAFETY: the same contract as this function's own.
+    unsafe {
+        answer_bytes(
+            data,
+            len,
+            out_ptr,
+            out_len,
+            solstone_notice_presentation::ffi_json::dispatch_json,
+        )
+    }
+}
+
+/// Lends the caller's bytes to `answer` and hands its answer back in a new
+/// buffer. Free it with [`solstone_notice_free`].
+///
+/// # Safety
+/// As [`solstone_notice_dispatch_json`].
+pub(crate) unsafe fn answer_bytes(
+    data: *const u8,
+    len: usize,
+    out_ptr: *mut *mut u8,
+    out_len: *mut usize,
+    answer: fn(&[u8]) -> Vec<u8>,
+) -> i32 {
     if out_ptr.is_null() || out_len.is_null() {
         return 0;
     }
@@ -37,9 +61,7 @@ pub unsafe extern "C" fn solstone_notice_dispatch_json(
     } else {
         unsafe { std::slice::from_raw_parts(data, len) }
     };
-    let Ok(bytes) =
-        std::panic::catch_unwind(|| solstone_notice_presentation::ffi_json::dispatch_json(input))
-    else {
+    let Ok(bytes) = std::panic::catch_unwind(|| answer(input)) else {
         return 0;
     };
     let boxed: Box<[u8]> = bytes.into_boxed_slice();
@@ -57,17 +79,17 @@ pub unsafe extern "C" fn solstone_notice_dispatch_json(
     1
 }
 
-/// Frees a buffer previously allocated by [`solstone_notice_dispatch_json`].
+/// Frees a buffer previously allocated by [`answer_bytes`].
 ///
 /// # Safety
 /// `ptr` and `len` must either be null/zero or have come from a single
-/// [`solstone_notice_dispatch_json`] call and not yet been freed.
+/// [`answer_bytes`] call and not yet been freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn solstone_notice_free(ptr: *mut u8, len: usize) {
     if ptr.is_null() || len == 0 {
         return;
     }
-    // SAFETY: `ptr` and `len` came from `Box<[u8]>` in `solstone_notice_dispatch_json`.
+    // SAFETY: `ptr` and `len` came from `Box<[u8]>` in `answer_bytes`.
     unsafe {
         let slice = ptr::slice_from_raw_parts_mut(ptr, len);
         drop(Box::from_raw(slice));

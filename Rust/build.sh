@@ -6,6 +6,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 shasum -a 256 -c vendor/solstone-folder-eligibility.sha256
 cmp Rust/include/folder.h vendor/solstone-folder-eligibility/ffi/folder.h
 shasum -a 256 -c vendor/solstone-core-structured-exports.sha256
+shasum -a 256 -c vendor/solstone-core-ogg-opus.sha256
 shasum -a 256 -c vendor/solstone-import-transfer.sha256
 shasum -a 256 -c vendor/solstone-notice-presentation.sha256
 cd Rust
@@ -42,7 +43,7 @@ with (cache / "mobile.lock").open("a") as lock:
         # Include each Cargo.toml path dependency here. Inline modules build with solstone-mobile.
         clean = ["cargo", "clean", "--locked", "-p", "solstone-mobile",
                  "-p", "solstone-import-transfer", "-p", "solstone-core-structured-exports",
-                 "-p", "solstone-notice-presentation"]
+                 "-p", "solstone-notice-presentation", "-p", "solstone-core-ogg-opus"]
         targets = re.search(r"targets\s*=\s*\[([^]]+)\]", Path("rust-toolchain.toml").read_text())
         for target in re.findall(r'"([^"]+)"', targets.group(1)):
             clean.extend(["--target", target])

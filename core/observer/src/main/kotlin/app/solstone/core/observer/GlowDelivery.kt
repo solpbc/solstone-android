@@ -8,6 +8,7 @@ import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.StreamingBody
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.parseJournalCapability
+import app.solstone.core.pl.parseJournalVersionCurrent
 import app.solstone.core.pl.readSystemStatus
 import app.solstone.core.pl.toJson
 import java.io.File
@@ -93,6 +94,9 @@ private fun glowPartCount(finish: ByteArray): Int = runCatching {
 }.getOrNull()?.takeIf { it >= 0 } ?: throw BrokenGlow()
 
 private const val BASE = "/app/devices/ingest/glow"
+
+/** Marks a refused glow with the version of the journal that couldn't read it. */
+private const val UNREAD = "unread by "
 private val headers = mapOf("X-Solstone-Protocol-Version" to "3", "Content-Type" to "application/json")
 
 /** Cache lifetime follows a confirmed link. Held sends instead follow the device. */
@@ -108,12 +112,23 @@ class GlowDelivery(
     private val typed = cache.resolve("typed")
     private val typedAt = cache.resolve("typedAt")
     private val watchCapable = cache.resolve("glow_watch")
+    private val opusCapable = cache.resolve("glow_opus")
     private val watchKey = cache.resolve("watchKey")
 
     fun watchSnapshot(): ByteArray? = synchronized(monitor) {
         if (!supported() || !watchCapable.exists()) return null
         if (!watchKey.exists()) watchKey.commitBytes(java.util.UUID.randomUUID().toString().toByteArray())
         watchKey.readBytes() + if (typed.isFile) typed.readBytes() else byteArrayOf()
+    }
+
+    fun takesWatch(): Boolean = synchronized(monitor) { supported() && watchCapable.isFile }
+
+    fun takesOpus(): Boolean = synchronized(monitor) { takesWatch() && opusCapable.isFile }
+
+    /** The owner's words with their revision, for a watch that can't keep the whole list as it comes. */
+    fun typedWords(): Pair<String, List<WatchGlow.Word>>? = synchronized(monitor) {
+        if (!takesWatch() || !typed.isFile) return null
+        runCatching { (typed.json()["rev"] as String) to WatchGlow.decode(typed.readBytes()) }.getOrNull()
     }
 
     private fun refreshWords(client: PlHttpClient, advertised: Boolean, current: () -> Boolean) {
@@ -193,8 +208,14 @@ class GlowDelivery(
             .filter { it.isFile && sealed.resolve(it.name).isDirectory }
     }
 
+    /** What a Garmin watch sent that no journal could take. */
+    private fun aside(): List<File> = if (peer == null) emptyList() else GarminGlow.aside(root).listFiles().orEmpty().toList()
+
     /** Glows this journal would not take. They stay here until the owner removes them. */
-    fun conflicts(): Set<String> = synchronized(monitor) { refused().map { it.name }.toSet() }
+    fun conflicts(): Set<String> = synchronized(monitor) { (refused() + aside()).map { it.name }.toSet() }
+
+    /** Hands them over before anything can change them. */
+    fun conflicts(show: (Set<String>) -> Unit) = synchronized(monitor) { show(conflicts()) }
 
     /**
      * Removes the refused glows the owner confirmed. One refused since then, or still waiting, stays.
@@ -207,6 +228,8 @@ class GlowDelivery(
                 cache.resolve("progress").resolve(marker.name).delete()
                 marker.delete()
             }.exceptionOrNull()
+        } + aside().filter { it.name in confirmed }.mapNotNull { kept ->
+            runCatching { check(kept.deleteRecursively()) }.exceptionOrNull()
         }
         changed()
         failures
@@ -215,15 +238,17 @@ class GlowDelivery(
     // `glow_watch` is written before `capable` in the same sync, so its absence here is an answer.
     private fun holdsWatchGlows() = supported() && !watchCapable.isFile
 
+    /** A sealed glow of a kind the paired journal is too old to take. */
+    private fun held(glow: File) = supported() && (
+        glow.resolve("parts/watch").exists() && !watchCapable.isFile ||
+            glow.resolve("parts/opus").exists() && !opusCapable.isFile
+        )
+
     /** Watch glows the paired journal is too old to take. */
     fun heldForJournal(): Boolean = synchronized(monitor) {
         val conflicts = cache.resolve("conflicts")
-        holdsWatchGlows() && (
-            root.resolve("watch").listFiles().orEmpty().any { it.isDirectory } ||
-                root.resolve("sealed").listFiles().orEmpty().any {
-                    it.resolve("parts/watch").exists() && !conflicts.resolve(it.name).isFile
-                }
-            )
+        holdsWatchGlows() && root.resolve("watch").listFiles().orEmpty().any { it.isDirectory } ||
+            root.resolve("sealed").listFiles().orEmpty().any { held(it) && !conflicts.resolve(it.name).isFile }
     }
 
     private fun withdraw() {
@@ -236,11 +261,9 @@ class GlowDelivery(
 
     fun pending(): Int = synchronized(monitor) {
         val conflicts = cache.resolve("conflicts")
-        val held = holdsWatchGlows()
-        val watch = if (held) 0 else root.resolve("watch").listFiles().orEmpty().count { it.isDirectory }
+        val watch = if (holdsWatchGlows()) 0 else root.resolve("watch").listFiles().orEmpty().count { it.isDirectory }
         watch + root.resolve("sealed").listFiles().orEmpty().count { dir ->
-            dir.isDirectory && !conflicts.resolve(dir.name).isFile &&
-                !(held && dir.resolve("parts/watch").exists())
+            dir.isDirectory && !conflicts.resolve(dir.name).isFile && !held(dir)
         }
     }
 
@@ -254,6 +277,8 @@ class GlowDelivery(
             if (status.status in listOf(401, 403)) return GlowResult.REFUSED
             val supported = parseJournalCapability(status.status, status.body.decodeToString(throwOnInvalidSequence = true), "glow") ?: return GlowResult.RETRY
             val watch = supported && parseJournalCapability(status.status, status.body.decodeToString(), "glow_watch") == true
+            val opus = watch && parseJournalCapability(status.status, status.body.decodeToString(), "glow_opus") == true
+            val version = parseJournalVersionCurrent(status.body.decodeToString()).orEmpty()
             var outcome = GlowResult.CLEAN
             val fetch = synchronized(monitor) {
                 if (!valid()) return GlowResult.CHANGED
@@ -263,6 +288,10 @@ class GlowDelivery(
                         typed.delete()
                         typedAt.delete()
                     }
+                    changed()
+                }
+                if (opus != opusCapable.isFile) {
+                    if (opus) opusCapable.commitBytes(byteArrayOf(1)) else check(opusCapable.delete())
                     changed()
                 }
                 if (!supported) {
@@ -321,11 +350,14 @@ class GlowDelivery(
                 if (!valid()) return GlowResult.CHANGED
                 if (runCatching { GlowCapture.composeWatch(root, raw.name) }.isFailure) outcome = GlowResult.RETRY
             }
+            // Whatever a Garmin watch left behind that is ready by now.
+            if (runCatching { GarminGlow.leave(root, now()) }.isFailure) outcome = GlowResult.RETRY
             for (dir in root.resolve("sealed").listFiles().orEmpty().filter { it.isDirectory }) {
                 if (!valid()) return GlowResult.CHANGED
                 if (!watch && dir.resolve("parts/watch").exists()) continue
+                if (!opus && dir.resolve("parts/opus").exists()) continue
                 val result = try {
-                    send(dir, client, ::valid)
+                    send(dir, client, version, ::valid)
                 } catch (_: BrokenGlow) {
                     // It stays here, still waiting. The others can go.
                     continue
@@ -357,7 +389,7 @@ class GlowDelivery(
         return GlowResult.CHANGED
     }
 
-    private fun send(dir: File, client: PlHttpClient, current: () -> Boolean): GlowResult {
+    private fun send(dir: File, client: PlHttpClient, version: String, current: () -> Boolean): GlowResult {
         val parts = dir.resolve("parts")
         val finish = parts.resolve("finish")
         val count = glowPartCount(glowBytes(finish))
@@ -366,7 +398,14 @@ class GlowDelivery(
         val conflict = cache.resolve("conflicts").resolve(dir.name)
         val saved = synchronized(monitor) {
             if (!current()) return GlowResult.CHANGED
-            if (conflict.isFile) return GlowResult.CLEAN
+            if (conflict.isFile) {
+                // A clip this journal couldn't read may be fine by a later one.
+                val by = conflict.readText()
+                if (version.isEmpty() || !by.startsWith(UNREAD) || by == UNREAD + version) return GlowResult.CLEAN
+                progress.delete()
+                check(conflict.delete())
+                changed()
+            }
             // Progress that can't be right starts this glow over. The journal takes the same parts again.
             runCatching { progress.json() }.getOrNull()?.takeIf { (it["index"] as? Number)?.toInt() in 0..count }
         }
@@ -391,6 +430,14 @@ class GlowDelivery(
             if (response.status in listOf(404, 405)) return refreshAfterMissing(client, current)
             val receipt = runCatching { parseJson(response.body.decodeToString(throwOnInvalidSequence = true)) as? Map<*, *> }
                 .getOrNull() ?: return GlowResult.RETRY
+            if (response.status == 400 && receipt["reason_code"] == "glow_invalid" && parts.resolve("opus").exists()) {
+                synchronized(monitor) {
+                    if (!current()) return GlowResult.CHANGED
+                    conflict.commitBytes((UNREAD + version).toByteArray())
+                    changed()
+                    return GlowResult.CLEAN
+                }
+            }
             if (response.status == 409) {
                 if (receipt["reason_code"] == "glow_conflict") synchronized(monitor) {
                     if (!current()) return GlowResult.CHANGED
