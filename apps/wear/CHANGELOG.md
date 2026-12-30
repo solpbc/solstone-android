@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-30
+
 ### Added
 
 - the solstone app on your watch now comes in Vietnamese.

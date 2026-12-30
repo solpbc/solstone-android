@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.86] - 2026-12-30
+
 ### Added
 
 - the solstone app on android now comes in Vietnamese.
