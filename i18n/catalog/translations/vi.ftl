@@ -190,7 +190,7 @@ android.calendar.what.s.already.journal.stays = những gì đã có trong nhậ
 
 android.calendar.while.calendar.solstone.app.checks = khi lịch đang bật, ứng dụng solstone kiểm tra lịch trong nền. android có thể làm chậm các lần kiểm tra đó.
 
-android.dashboard.cancelled = chưa mở khóa xong. thử lại.
+android.dashboard.cancelled = mở khóa không hoàn tất. thử lại.
 
 android.dashboard.confirm = xác nhận đúng là bạn
 
@@ -719,13 +719,13 @@ android.glow.guide.footer.cameras.off = khi camera đang bật, kéo khung xem t
 
 android.glow.guide.footer.shortcuts.android = bạn cũng có thể nhấn và giữ biểu tượng solstone để mở glow, hoặc thêm ô Cài đặt nhanh của glow.
 
-android.glow.guide.mobile.body.both = micrô bật khi ở chế độ giọng nói, và cả hai camera bật khi glow đang mở. những gì bạn chia sẻ đi thẳng vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói và khuôn mặt của bạn.
+android.glow.guide.mobile.body.both = micrô bật khi ở chế độ giọng nói, và cả hai camera bật khi glow đang mở. những gì bạn chia sẻ đi trực tiếp vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói và khuôn mặt của bạn.
 
-android.glow.guide.mobile.body.cameras.off = micrô bật khi ở chế độ giọng nói, và camera đang tắt. những gì bạn chia sẻ đi thẳng vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói của bạn, và khuôn mặt của bạn nếu bạn bật camera trước.
+android.glow.guide.mobile.body.cameras.off = micrô bật khi ở chế độ giọng nói, và camera đang tắt. những gì bạn chia sẻ đi trực tiếp vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói của bạn, và khuôn mặt của bạn nếu bạn bật camera trước.
 
-android.glow.guide.mobile.body.front = micrô bật khi ở chế độ giọng nói, và camera trước bật khi glow đang mở. những gì bạn chia sẻ đi thẳng vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói và khuôn mặt của bạn.
+android.glow.guide.mobile.body.front = micrô bật khi ở chế độ giọng nói, và camera trước bật khi glow đang mở. những gì bạn chia sẻ đi trực tiếp vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói và khuôn mặt của bạn.
 
-android.glow.guide.mobile.body.rear = micrô bật khi ở chế độ giọng nói, và camera sau bật khi glow đang mở. những gì bạn chia sẻ đi thẳng vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói của bạn, và khuôn mặt của bạn khi camera trước bật.
+android.glow.guide.mobile.body.rear = micrô bật khi ở chế độ giọng nói, và camera sau bật khi glow đang mở. những gì bạn chia sẻ đi trực tiếp vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói của bạn, và khuôn mặt của bạn khi camera trước bật.
 
 android.glow.guide.mobile.cta = đã hiểu
 
@@ -860,9 +860,9 @@ android.glow.state.not.ready = glow chưa sẵn sàng trên thiết bị này. g
 
 android.glow.state.not.ready.retry = thử lại
 
-android.glow.state.open.failed = hiện không mở được glow. thử lại sau ít phút.
+android.glow.state.open.failed = hiện không mở được glow. thử lại sau một lát.
 
-android.glow.state.save.failed.generic = không lưu được glow trên thiết bị này. thử lại sau ít phút.
+android.glow.state.save.failed.generic = không lưu được glow trên thiết bị này. thử lại sau một lát.
 
 android.glow.state.save.failed.storage.full = không lưu được glow vì dung lượng lưu trữ đã đầy. giải phóng dung lượng trên thiết bị này rồi thử lại.
 
@@ -977,11 +977,11 @@ android.import.recent.complete.a11y = { $name }, nhập hoàn tất, { $relative
 
 android.import.recent.complete.open.a11y = { $name }, nhập hoàn tất, { $relative }. mở trong nhật ký của bạn.
 
-android.import.recent.failed = nhập thất bại · { $relative }
+android.import.recent.failed = không nhập được · { $relative }
 
-android.import.recent.failed.a11y = { $name }, nhập thất bại, { $relative }.
+android.import.recent.failed.a11y = { $name }, không nhập được, { $relative }.
 
-android.import.recent.failed.open.a11y = { $name }, nhập thất bại, { $relative }. mở trong nhật ký của bạn.
+android.import.recent.failed.open.a11y = { $name }, không nhập được, { $relative }. mở trong nhật ký của bạn.
 
 android.import.recent.in.journal = đã đến nhật ký của bạn · { $relative }
 
@@ -1062,7 +1062,7 @@ android.import.sending.journal = đang gửi tới nhật ký của bạn.
 
 android.import.setupscreenshots = thiết lập ảnh chụp màn hình
 
-android.import.something.were.adding.didn.t = có thứ bạn đang thêm chưa lưu xong. thêm lại.
+android.import.something.were.adding.didn.t = việc lưu mục bạn đang thêm không hoàn tất. thêm lại mục đó.
 
 android.import.state.items.size.share.sheet =
     { $count ->
@@ -1250,7 +1250,7 @@ android.journal.join.held.still.not.ready = vừa kiểm tra xong. nhật ký c�
 
 android.journal.join.held.try.again = thử lại
 
-android.journal.join.held.unreachable = hiện không kiểm tra được nhật ký của bạn. lời mời vẫn lưu trên thiết bị này. thử lại sau ít phút.
+android.journal.join.held.unreachable = hiện không kiểm tra được nhật ký của bạn. lời mời vẫn lưu trên thiết bị này. thử lại sau một lát.
 
 android.journal.lost.connection.journal.keep.solstone = đã mất kết nối tới nhật ký của bạn. giữ ứng dụng solstone mở rồi thử lại.
 
@@ -1260,7 +1260,7 @@ android.journalmark.cancel.pairing = dừng ghép nối
 
 android.journalmark.cancel.pairing.discard.attempt = dừng ghép nối và bỏ lần thử này
 
-android.journalmark.check.journal.s.mark.didn = chưa kiểm tra xong dấu nhận biết của nhật ký. điều đó không có nghĩa là dấu nhận biết không khớp.
+android.journalmark.check.journal.s.mark.didn = việc kiểm tra dấu nhận biết của nhật ký không hoàn tất. điều đó không có nghĩa là dấu nhận biết không khớp.
 
 android.journalmark.connecting = đang kết nối…
 
@@ -1603,7 +1603,7 @@ android.pairing.pairing.didn.t.go.through = không ghép nối được. hiện 
 
 android.pairing.pairing.link = liên kết ghép nối
 
-android.pairing.pairing.window.closed.show.new = đã hết thời gian ghép nối. hiện mã ghép nối mới trên nhật ký của bạn, rồi thử lại.
+android.pairing.pairing.window.closed.show.new = hiện không có mã ghép nối nào còn hiệu lực. hiển thị mã ghép nối mới trên nhật ký của bạn, rồi thử lại.
 
 android.pairing.paste.link = dán liên kết
 
@@ -1656,7 +1656,7 @@ android.phone.not.now = để sau
 
 android.phone.notice.channel.blocked = danh mục thông báo "từ nhật ký của bạn" đang bị tắt tiếng trong cài đặt android.
 
-android.phone.notice.history.caughtup = đã xử lý xong tất cả. vẫn dùng được khi tắt cảnh báo.
+android.phone.notice.history.caughtup = không còn thông báo nào chưa đọc. vẫn dùng được khi tắt cảnh báo.
 
 android.phone.notice.history.connection = chi tiết kết nối
 
@@ -1915,7 +1915,7 @@ android.setup.local.dashboard = mở trang tổng quan của nhật ký trên m�
 
 android.setup.local.demodevices = thiết bị
 
-android.setup.local.demonetwork = mạng
+android.setup.local.demonetwork = kết nối mạng
 
 android.setup.local.demopair = ghép nối thiết bị
 
@@ -1945,7 +1945,7 @@ android.setup.photos.files = ảnh và tệp
 
 android.setup.scanpairingcode = dán liên kết ghép nối hoặc quét mã
 
-android.setup.send.yourself.link = tự gửi liên kết cho bạn
+android.setup.send.yourself.link = gửi liên kết cho chính bạn
 
 android.setup.setupjournal = thiết lập nhật ký
 
@@ -1953,7 +1953,7 @@ android.setup.solstone.app.takes.what.share = ứng dụng solstone nhận nhữ
 
 android.setup.sources = nguồn
 
-android.setup.today.journal.lives.computer.own = hôm nay, nhật ký nằm trên máy tính của chính bạn.
+android.setup.today.journal.lives.computer.own = hiện nay, nhật ký nằm trên máy tính của chính bạn.
 
 android.setup.welcome.solstone = chào mừng bạn đến với solstone.
 
@@ -2035,7 +2035,7 @@ android.shelf.nothing.yet.fills.as.app = chưa có gì. mục này sẽ đầy l
 
 android.shelf.notifications.from.journal.need.separate = thông báo từ nhật ký của bạn cần một ứng dụng riêng để đến điện thoại này, nhưng chưa có ứng dụng nào được cài. cài ntfy, mở một lần, rồi quay lại đây.
 
-android.shelf.off.until.turn.journal.encrypts = đang tắt cho đến khi bạn bật. nhật ký của bạn mã hóa từng thông báo theo khóa riêng của điện thoại này.
+android.shelf.off.until.turn.journal.encrypts = đang tắt cho đến khi bạn bật. nhật ký của bạn mã hóa từng thông báo theo khóa của chính điện thoại này.
 
 android.shelf.open.notification.settings = mở cài đặt thông báo
 
@@ -2232,7 +2232,7 @@ android.source.other.sources.stopped.unexpectedly = nguồn khác đã dừng b�
 
 android.source.paused = đã tạm dừng
 
-android.source.paused.resume.start.intake.again = bạn đã tạm dừng mục này. tiếp tục để bắt đầu lại việc tiếp nhận.
+android.source.paused.resume.start.intake.again = bạn đã tạm dừng mục này. tiếp tục để tiếp nhận lại.
 
 android.source.permissions.needed = cần quyền
 
@@ -2439,7 +2439,7 @@ android.unknownjournal.claimednotverified = tự khai, chưa xác minh
 
 android.unknownjournal.seenat = thấy nhật ký không rõ tại { $it }
 
-android.unknownjournal.somethingansweredinsteadjournal = một nơi khác đã phản hồi thay cho nhật ký của bạn
+android.unknownjournal.somethingansweredinsteadjournal = một nơi khác đã phản hồi thay vì nhật ký của bạn
 
 android.unknownjournal.unknownjournalseenthrough = thấy nhật ký không rõ qua máy chủ chuyển tiếp
 
@@ -2493,7 +2493,7 @@ android.wear.glow.mute = micrô không có sẵn · chỉ nhấn chọn
 
 android.wear.glow.note.a.crowd = đám đông
 
-android.wear.glow.note.a.date = một buổi hẹn
+android.wear.glow.note.a.date = một ngày
 
 android.wear.glow.note.a.deadline = một hạn chót
 
@@ -2507,7 +2507,7 @@ android.wear.glow.note.a.good.laugh = cười rất vui
 
 android.wear.glow.note.a.goodbye = lời tạm biệt
 
-android.wear.glow.note.a.hard.talk = một cuộc nói chuyện khó
+android.wear.glow.note.a.hard.talk = một cuộc trò chuyện khó
 
 android.wear.glow.note.a.kind.moment = một khoảnh khắc ấm áp
 
@@ -2551,7 +2551,7 @@ android.wear.glow.note.back.home = về nhà
 
 android.wear.glow.note.back.pain = đau lưng
 
-android.wear.glow.note.bad.dreams = mơ xấu
+android.wear.glow.note.bad.dreams = gặp ác mộng
 
 android.wear.glow.note.bad.news = tin xấu
 
@@ -2577,7 +2577,7 @@ android.wear.glow.note.call.someone = gọi cho ai đó
 
 android.wear.glow.note.calm = bình tĩnh
 
-android.wear.glow.note.clear = rõ ràng
+android.wear.glow.note.clear = tỉnh táo
 
 android.wear.glow.note.cold.or.flu = cảm lạnh hoặc cúm
 
@@ -2607,7 +2607,7 @@ android.wear.glow.note.excited = hào hứng
 
 android.wear.glow.note.family = gia đình
 
-android.wear.glow.note.feel = cảm thấy
+android.wear.glow.note.feel = cảm xúc
 
 android.wear.glow.note.finish.something = làm xong việc gì đó
 
@@ -2623,7 +2623,7 @@ android.wear.glow.note.good.news = tin vui
 
 android.wear.glow.note.grateful = biết ơn
 
-android.wear.glow.note.had.a.nap = ngủ trưa một giấc
+android.wear.glow.note.had.a.nap = chợp mắt một lúc
 
 android.wear.glow.note.happy = vui
 
@@ -2705,7 +2705,7 @@ android.wear.glow.note.i.had.an.idea.about.work = tôi vừa có ý tưởng v�
 
 android.wear.glow.note.i.had.an.idea.for.something.to.make = tôi vừa có ý tưởng làm thứ gì đó
 
-android.wear.glow.note.i.had.bad.dreams = tôi mơ xấu
+android.wear.glow.note.i.had.bad.dreams = tôi gặp ác mộng
 
 android.wear.glow.note.i.have.a.fever = tôi bị sốt
 
@@ -2731,9 +2731,9 @@ android.wear.glow.note.i.just.got.good.news = tôi vừa nhận tin vui
 
 android.wear.glow.note.i.just.had.a.good.laugh = tôi vừa cười rất vui
 
-android.wear.glow.note.i.just.had.a.hard.conversation = tôi vừa có một cuộc nói chuyện khó
+android.wear.glow.note.i.just.had.a.hard.conversation = tôi vừa có một cuộc trò chuyện khó
 
-android.wear.glow.note.i.just.had.a.nap = tôi vừa ngủ trưa một giấc
+android.wear.glow.note.i.just.had.a.nap = tôi vừa chợp mắt một lúc
 
 android.wear.glow.note.i.just.had.a.scare = tôi vừa gặp một phen hú vía
 
@@ -2865,7 +2865,7 @@ android.wear.glow.note.i.m.worried.about.the.future = tôi đang lo về tương
 
 android.wear.glow.note.i.m.worried.about.work = tôi đang lo về công việc
 
-android.wear.glow.note.i.made.a.decision.about.home = tôi đã quyết định một chuyện ở nhà
+android.wear.glow.note.i.made.a.decision.about.home = tôi đã quyết định về chuyện nhà
 
 android.wear.glow.note.i.made.a.decision.about.money = tôi đã quyết định một chuyện về tiền bạc
 
@@ -2877,7 +2877,7 @@ android.wear.glow.note.i.made.a.decision.about.someone = tôi đã quyết đị
 
 android.wear.glow.note.i.made.a.decision.about.work = tôi đã quyết định một chuyện về công việc
 
-android.wear.glow.note.i.need.a.moment = tôi cần nghỉ một chút
+android.wear.glow.note.i.need.a.moment = tôi cần một chút thời gian
 
 android.wear.glow.note.i.skipped.a.meal = tôi đã bỏ bữa
 
@@ -2941,7 +2941,7 @@ android.wear.glow.note.my.mind.is = tâm trí tôi …
 
 android.wear.glow.note.my.mind.is.busy = tâm trí tôi đang bận rộn
 
-android.wear.glow.note.my.mind.is.clear = tâm trí tôi rõ ràng
+android.wear.glow.note.my.mind.is.clear = tâm trí tôi tỉnh táo
 
 android.wear.glow.note.my.mind.is.racing = tâm trí tôi đang quay cuồng
 
@@ -3113,7 +3113,7 @@ android.wear.glow.ok = đã hiểu
 
 android.wear.glow.open = mở glow
 
-android.wear.glow.open.failed = hiện không mở được glow. thử lại sau ít phút.
+android.wear.glow.open.failed = hiện không mở được glow. thử lại sau một lát.
 
 android.wear.glow.pending = những gì bạn chia sẻ trong glow ở lại đây cho đến khi điện thoại nhận.
 
@@ -3121,7 +3121,7 @@ android.wear.glow.permission = cho phép quyền truy cập micrô trong cài đ
 
 android.wear.glow.recent = gần đây
 
-android.wear.glow.save = không lưu được glow trên thiết bị này. thử lại sau ít phút.
+android.wear.glow.save = không lưu được glow trên thiết bị này. thử lại sau một lát.
 
 android.wear.glow.setup = glow chưa sẵn sàng trên đồng hồ này. mở solstone trên điện thoại để thiết lập xong.
 
@@ -3263,7 +3263,7 @@ android.webtile.notice.busy = có quá nhiều ô đang mở trên nhật ký c�
 
 android.webtile.notice.closed = ô này đã đóng. mở lại từ trang chính nếu còn ở đó.
 
-android.webtile.notice.failed = ô này không mở được. thử lại sau ít phút.
+android.webtile.notice.failed = ô này không mở được. thử lại sau một lát.
 
 android.webtile.notice.offline = hiện không kết nối được tới nhật ký của bạn. kết nối lại để mở ô này.
 
