@@ -174,6 +174,35 @@ class CalendarRuntimeTest {
     }
 
     @Test
+    fun onlyUnprocessedImportPagesWaitForSetupAfterPairing() {
+        val begin = Instant.parse("2026-10-20T15:00:00Z").toEpochMilli()
+        val events = (1..65).map { id -> mapOf(CALENDAR_COL_EVENT_ID to id.toLong(),
+            CALENDAR_COL_CALENDAR_ID to 1L, CALENDAR_COL_UID to "earlier-$id",
+            CALENDAR_COL_BEGIN to begin, CALENDAR_COL_END to begin + 1_800_000L) }
+        for (newPairing in listOf(true, false)) {
+            val first = Harness(instances = events, failSealer = { true })
+            first.runtime.count()
+            assertFalse(first.runtime.confirm())
+            assertEquals(64, first.ledger.pendingImports().single().importCursor)
+            if (newPairing) first.runtime.restartFirstSetup() else first.runtime.turnOff()
+            // The provider is now empty. Only the frozen page can produce the last note.
+            val next = Harness(sharedLedger = first.ledger)
+            assertTrue(next.runtime.onProcessStart())
+            assertTrue(next.runtime.runCheck())
+            if (newPairing) {
+                assertEquals(64, next.sealedEvents.size)
+                assertFalse(next.scheduled.last())
+                next.runtime.count()
+                assertEquals(0, next.runtime.ui.countValue)
+                assertEquals(64, next.ledger.pendingImports().single().importCursor)
+                assertTrue(next.runtime.confirm())
+            }
+            assertEquals((1..65).map { "earlier-$it" }.sorted(), next.sealedEvents.sorted())
+            assertTrue(next.ledger.pendingImports().isEmpty())
+        }
+    }
+
+    @Test
     fun aNewPairingAsksHowFarBackAgainKeepsTheCalendarsAndBringsTheEventsInAgain() {
         val begin = Instant.parse("2026-10-20T15:00:00Z").toEpochMilli()
         val harness = Harness(instances = listOf(mapOf(CALENDAR_COL_EVENT_ID to 5L, CALENDAR_COL_CALENDAR_ID to 1L,
@@ -728,6 +757,11 @@ class CalendarRuntimeTest {
         val enabledCalls = mutableListOf<Boolean>()
         val scheduled = mutableListOf<Boolean>()
         var sealed = 0
+        private val sealedBodies = mutableListOf<ByteArray>()
+        val sealedEvents get() = sealedBodies.flatMap { body ->
+            body.decodeToString().lineSequence().filter { it.isNotEmpty() }
+                .map { app.solstone.core.calendar.decodeCalendarLine(it).event }.toList()
+        }
         val sealedNames = mutableSetOf<String>()
         var now = Instant.parse("2026-10-22T16:00:00Z").toEpochMilli()
         val ledger = sharedLedger
@@ -743,6 +777,7 @@ class CalendarRuntimeTest {
             sealer = {
                 if (failSealer()) return@CalendarRuntime false
                 sealed += 1
+                sealedBodies += it.bytes
                 sealedNames += it.name
                 true
             },

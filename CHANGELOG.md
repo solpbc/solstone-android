@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - when you switched a calendar off, events still waiting on your phone could go to your journal. now they stay out. what's already in your journal stays there.
+- after you paired with a new journal, an unfinished calendar import could continue before you confirmed the new event count. now it waits. events already queued can still go through.
 
 ## [2.1.86] - 2026-12-30
 

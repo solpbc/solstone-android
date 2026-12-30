@@ -305,10 +305,9 @@ class CalendarRuntime(
     }
 
     /**
-     * A new pairing: the page asks how far back again, with a fresh count, and nothing new comes in
-     * until the owner confirms. What was sent before is forgotten, so the confirm brings in every
-     * counted event. The calendars switched on stay chosen, and what is already waiting (a sealed
-     * file, an import still going out) goes to the journal paired now.
+     * A new pairing keeps the selection and asks how far back again. Staged notes finish
+     * sealing and queued files can go to the paired journal. The rest of an earlier import
+     * waits for the owner to confirm the new count.
      */
     fun restartFirstSetup() {
         invalidate()
@@ -342,8 +341,8 @@ class CalendarRuntime(
         publish()
     }
 
-    private fun hasPendingWork() = ledger.cancellationPending() || ledger.pendingImports().isNotEmpty() ||
-        ledger.hasUnsealedIntents()
+    private fun hasPendingWork() = ledger.cancellationPending() || ledger.hasUnsealedIntents() ||
+        (ledger.settings().confirmedGeneration != null && ledger.pendingImports().isNotEmpty())
 
     fun suspendChecks() { schedule(hasPendingWork()); publish() }
 
@@ -420,9 +419,10 @@ class CalendarRuntime(
             if (still(token, t, cancelled)) recordImportSealFailure(interactive = interactive)
             return false
         }
-        // These records were already read and explicitly approved. Publishing them needs no
-        // Calendar Provider access, and pause/revocation never erases the waiting batch.
-        for (queued in ledger.pendingImports()) {
+        // A pause or loss of provider access keeps the approval. A new pairing clears it.
+        // Leave every remaining page at its saved cursor until setup is confirmed again.
+        val imports = if (ledger.settings().confirmedGeneration == null) emptyList() else ledger.pendingImports()
+        for (queued in imports) {
             var batch = queued
             val span = CountSpan.decode(batch.span) ?: return false
             val ids = span.calendars.ifEmpty { ledger.calendars().filter { it.confirmed }.map { it.providerId }.toSet() }
