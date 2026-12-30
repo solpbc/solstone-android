@@ -488,15 +488,15 @@ push-i18n-dev:
 	test -x "$$binary" || { echo "error: i18n-catalog binary not found or not executable at $$binary" >&2; exit 1; }; \
 	work=$$(mktemp -d /var/tmp/android-push-i18n-dev.XXXXXX); \
 	trap 'rm -rf "$$work"' EXIT INT TERM; \
-	locale_flags="--locale en-US --locale es-419 --locale de --locale it --locale fr --locale th --locale hi --locale te --locale my --locale zh-Hans --locale pt-BR --locale id --locale ja --locale ko --locale mr"; \
-	"$$binary" import "$$PUSH_CATALOG_COMPILER/contracts/push-i18n/r8" --dest "$$work/import"; \
+	locale_flags="--locale en-US --locale es-419 --locale de --locale it --locale fr --locale th --locale hi --locale te --locale my --locale zh-Hans --locale pt-BR --locale id --locale ja --locale ko --locale mr --locale vi"; \
+	"$$binary" import "$$PUSH_CATALOG_COMPILER/contracts/push-i18n/r9" --dest "$$work/import"; \
 	"$$binary" compile "$$work/import" --channel development --fallback-stale $$locale_flags; \
 	"$$binary" emit "$$work/import" --channel development --fallback-stale $$locale_flags --out "$$work/ir.json"; \
 	"$$binary" targets "$$work/import" --channel development --fallback-stale $$locale_flags --target android --out "$$work/out"; \
 	cp "$$work/ir.json" contracts/push-i18n/production/ir.json; \
 	cp -R "$$work/out/android/PushMessages"/values* apps/phone/src/main/res/; \
 	cp "$$work/out/android/PushMessages/Select.java" apps/phone/src/main/java/solstone/i18n/Select.java; \
-	echo "push-i18n-dev updated (en-US, es-419, de, it, fr, th, hi, te, my, zh-Hans, pt-BR, id, ja, ko, mr); run 'make i18n-dev' next to refresh push-locales"
+	echo "push-i18n-dev updated (en-US, es-419, de, it, fr, th, hi, te, my, zh-Hans, pt-BR, id, ja, ko, mr, vi); run 'make i18n-dev' next to refresh push-locales"
 
 check-i18n:
 	python3 scripts/i18n.py --check

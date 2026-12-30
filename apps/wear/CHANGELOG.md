@@ -4,6 +4,7 @@
 
 ### Added
 
+- the solstone app on your watch now comes in Vietnamese.
 - the solstone app on your watch now comes in Marathi.
 
 ### Changed

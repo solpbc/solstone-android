@@ -345,7 +345,7 @@ tasks.register("checkPushPresentationPackaging") {
             // The renderer reads this string to choose the language. Without a language's copy, its pushes show in English.
             val localeDump = resourceDump.split("resource ").firstOrNull { it.contains("string/push_catalog_locale") }
                 ?: throw GradleException("push_catalog_locale missing from ${apk.name}")
-            for (qualifier in listOf("de", "en-rUS", "es-r419", "fr", "hi", "in", "it", "ja", "ko", "mr", "my", "pt-rBR", "te", "th", "b+zh+Hans")) {
+            for (qualifier in listOf("de", "en-rUS", "es-r419", "fr", "hi", "in", "it", "ja", "ko", "mr", "my", "pt-rBR", "te", "th", "vi", "b+zh+Hans")) {
                 if (!localeDump.contains("($qualifier)")) {
                     throw GradleException("Expected '$qualifier' configuration missing from push_catalog_locale of ${apk.name}")
                 }

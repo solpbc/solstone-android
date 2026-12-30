@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- the solstone app on android now comes in Vietnamese.
 - the solstone app on android now comes in Marathi.
 
 ### Changed

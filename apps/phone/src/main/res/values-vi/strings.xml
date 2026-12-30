@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="m707573682e70726f6f662e636f756e74">
+    <item quantity="other">"⁨%1$s⁩ mục đã sẵn sàng."</item>
+  </plurals>
+  <string name="m707573682e70726f6f662e6e6577">"tin nhắn kiểm tra mới đã sẵn sàng."</string>
+  <string name="m707573682e70726f6f662e7374617465_v7265616479">"sẵn sàng kiểm tra."</string>
+  <string name="m707573682e70726f6f662e7374617465_v77616974696e67">"đang chờ kiểm tra."</string>
+  <string name="m707573682e746573742e626f6479">"thông báo thử từ nhật ký của bạn."</string>
+  <string name="m707573682e746573742e7469746c65">"solstone"</string>
+</resources>
