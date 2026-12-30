@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.86] - 2026-12-30
+
 ### Added
 
 - the solstone app on android now comes in Vietnamese.
@@ -13,24 +15,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- the solstone app on android does less work while it's open. it pauses the preloaded journal view once ready until you open your journal, and avoids duplicate status and notification checks.
-- the solstone app writes less to phone storage when checks on chosen folders find nothing new and checks folders with many subfolders faster. it also finishes faster when you set up a large folder, bring in older files, or after you delete many files from one.
+- the solstone app on android does less work while it's open.
+- the solstone app writes less to phone storage when a check on a chosen folder finds nothing new. it also checks folders with many subfolders faster, and finishes faster when you set up a large folder, bring in older files, or delete many files from one.
 - checks on your screenshots folder finish faster when it's large: the solstone app skips re-reading unchanged screenshots that are too big, couldn't be read, or fall outside what you chose to bring in.
-- receiving audio from a Garmin watch reads and writes far less to phone storage as each clip comes in.
+- receiving audio from a Garmin watch reads and writes less to phone storage as each clip comes in.
 
 ### Fixed
 
 - changing the app's language could close your journal. the page you were reading now stays open.
-- if your phone lost its connection to your journal, you sometimes had to close a tile and open it again. you can now try again with the tile still open.
+- if your phone lost its connection to your journal, you sometimes had to close a tile and open it again. now an open tile reconnects the next time it needs your journal.
 - the glow guide showed the wrong half to tap for the rear camera. when you start with the front camera and split the view, the guide now shows a tap on the bottom half.
 - in Thai, the words for "your journal" now appear in the right order before you pair your phone.
 - in Burmese, counts, dates, file sizes, and other numbers in the app could show Myanmar digits instead of the 0-9 digits used in the surrounding text. they now use 0-9 digits.
 - in tile names and page titles, some letters in Vietnamese names and words, like the "Đ" in "Đặng", could show in a different typeface from the rest of the word. now the whole word matches.
-- on some phones, saving a file from a page in your journal always failed. it now saves. if a save fails, the app removes the unfinished file it made, but doesn't delete one that already had something in it or has changed since.
+- on some phones, saving a file from a page in your journal always failed. it now saves. if a save fails, the app removes the unfinished file it made. it doesn't remove a file that already had something in it, or one that changed after the app made it.
 - on some phones, a file you brought in through a page in your journal could disappear from that page once it arrived. the page now shows that it's in your journal.
-- if you'd changed an unfinished journal export file, continuing or canceling the export could add to it or delete it. the app now checks that the file holds only what it saved. if it doesn't, or the app can't tell, it leaves the file alone.
+- if you'd changed an unfinished journal export file, continuing or canceling the export could add to it or delete it. the app now checks that the file holds only what the app saved. if it holds anything else, or the app can't tell, the app leaves the file alone.
 - pausing a journal export could leave it looking like it was still saving, with no resume button. it now stays paused until you resume or cancel it.
-- if the app restarted while a journal export was paused, resuming could fail and delete the unfinished file. if you'd paired with another journal by then, the app could ask that one for the export. resuming now continues the unfinished file. if you've paired with another journal, the export ends and that journal isn't asked for it.
+- if the app restarted while a journal export was paused, resuming could fail and delete the unfinished file. now resuming continues the unfinished file.
+- if you'd paired with another journal while a journal export was paused and the app restarted, resuming could ask that journal for the export. now the export ends, and that journal isn't asked for it.
 - notifications from your journal could stay on screen after you turned them off or unpaired your phone, if the app couldn't write to phone storage. they now clear, including after the app restarts.
 - with large text, the status at the top of a page could be cut off. now it gets smaller to fit.
 - with large text, settings in some languages could lose a row's arrow and split the version number or a long word across lines. now the arrow stays, and numbers and words stay in one piece.

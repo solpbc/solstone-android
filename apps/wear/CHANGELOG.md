@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-30
+
 ### Added
 
 - the solstone app on your watch now comes in Vietnamese.
@@ -9,7 +11,7 @@
 
 ### Changed
 
-- the solstone app on your watch now does less storage work during an audio session and stops waking up in the background when nothing is waiting to send to your phone.
+- the solstone app on your watch now does even less storage work during an audio session.
 - the solstone app icon on your watch now uses a warm cream background instead of black, matching the icon on your phone in light mode.
 
 ### Fixed
