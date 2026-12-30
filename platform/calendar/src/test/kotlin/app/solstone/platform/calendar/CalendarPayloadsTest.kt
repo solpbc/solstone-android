@@ -9,6 +9,7 @@ import app.solstone.core.calendar.CalendarIntentRecord
 import app.solstone.core.calendar.CalendarNote
 import app.solstone.core.calendar.SeenEvent
 import app.solstone.platform.persistence.room.CalendarCalendarRow
+import app.solstone.platform.persistence.room.CalendarCancellationRow
 import app.solstone.platform.persistence.room.CalendarCapabilityRow
 import app.solstone.platform.persistence.room.CalendarCountRow
 import app.solstone.platform.persistence.room.CalendarDao
@@ -218,7 +219,7 @@ class CalendarPayloadsTest {
                 events += if (path == dir) "sync:dir" else "sync:parent"
             }
             val dao = RecordingCalendarDao(events)
-            val ledger = RoomCalendarLedger(dao, payloads)
+            val ledger = RoomCalendarLedger(dao, payloads, root) { error("unexpected queue access") }
 
             // 1. appendPreview with 5 distinct events: 1 parent + 1 dir sync BEFORE dao.upsertPreview
             val preview = (1..5).map { n ->
@@ -302,6 +303,13 @@ class CalendarPayloadsTest {
     )
 
     private class RecordingCalendarDao(private val events: MutableList<String>) : CalendarDao {
+        override fun cancellations(): List<CalendarCancellationRow> = emptyList()
+        override fun beginCancellation(row: CalendarCancellationRow) = Unit
+        override fun clearCancellations() = Unit
+        override fun deleteIntent(id: String) = Unit
+        override fun withdrawPreview(generation: Long, ids: List<Long>) = Unit
+        override fun processedCount(generation: Long, boundary: String) = 0
+        override fun discardCalendarSegment(id: String) = 0
         override fun settings(): CalendarSettingsRow? = null
         override fun upsertSettings(row: CalendarSettingsRow) = Unit
         override fun calendars(): List<CalendarCalendarRow> = emptyList()

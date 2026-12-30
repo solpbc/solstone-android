@@ -49,6 +49,117 @@ class CalendarDurabilityAndroidTest {
         assertEquals(listOf("walk"), rig.waiting())
     }
 
+    @Test fun afterPairingKeepSharedAndOtherEventsFromTheSameFile() = Rig().use { rig ->
+        rig.rows = listOf(event("walk", 41), event("class", 42), event("lunch", 41), event("lunch", 42))
+        val runtime = rig.runtime()
+        runtime.refreshPreview()
+        runtime.setSelected(41, true)
+        runtime.setSelected(42, true)
+        runtime.count()
+        assertTrue(runtime.confirm())
+        assertEquals(1, rig.payloadFiles().size)
+        runtime.turnOff()
+        runtime.restartFirstSetup()
+        assertEquals(listOf("class", "lunch", "walk"), rig.waiting())
+        runtime.setSelected(41, false)
+        rig.reopen()
+        assertTrue(rig.runtime().onProcessStart())
+        assertEquals(listOf("class", "lunch"), rig.waiting())
+        assertEquals(1, rig.db.segmentDao().pendingCount(CALENDAR_STREAM))
+        rig.runtime().setSelected(42, false)
+        assertTrue(rig.waiting().isEmpty())
+    }
+
+    @Test fun anUnreadableFileHoldsTheQueueAcrossPairingAndNewConsent() = Rig().use { rig ->
+        rig.rows = listOf(event("walk", 41))
+        val runtime = rig.runtime()
+        runtime.refreshPreview()
+        runtime.setSelected(41, true)
+        runtime.count()
+        assertTrue(runtime.confirm())
+        val file = rig.payloadFiles().single()
+        val bytes = Files.readAllBytes(file)
+        Files.delete(file)
+        assertThrows(IllegalStateException::class.java) { runtime.setSelected(41, false) }
+        assertFalse(rig.ledger().calendars().first().selected)
+        assertTrue(rig.db.segmentDao().calendarHeld())
+        runtime.turnOff()
+        runtime.restartFirstSetup()
+        assertTrue(rig.scheduled)
+        rig.reopen()
+        val next = rig.runtime()
+        next.setSelected(41, true)
+        next.count()
+        assertThrows(IllegalStateException::class.java) { next.confirm() }
+        assertTrue(rig.ledger().pendingImports().isEmpty())
+        assertTrue(rig.db.segmentDao().calendarHeld())
+        Files.write(file, bytes)
+        assertTrue(next.confirm())
+        assertFalse(rig.db.segmentDao().calendarHeld())
+        assertEquals(listOf("walk"), rig.waiting())
+    }
+
+    @Test fun cancellationFiltersBothSidesOfTheImportCursorAndTheUnsealedPage() = Rig().use { rig ->
+        rig.rows = (1..90).flatMap { listOf(event("off-$it", 41), event("keep-$it", 42)) }
+        val runtime = rig.runtime()
+        runtime.refreshPreview()
+        runtime.setSelected(41, true)
+        runtime.setSelected(42, true)
+        runtime.count()
+        rig.refuseSeals = true
+        assertFalse(runtime.confirm())
+        assertEquals(64, runtime.ui.importCompleted)
+        runtime.setSelected(41, false)
+        assertEquals(90, runtime.ui.importTotal)
+        assertTrue(runtime.ui.importCompleted in 1..63)
+        rig.reopen()
+        rig.refuseSeals = false
+        assertTrue(rig.runtime().onProcessStart())
+        assertEquals((1..90).map { "keep-$it" }.sorted(), rig.waiting())
+        assertTrue(rig.ledger().pendingImports().isEmpty())
+        assertTrue(rig.ledger().settings().importDone)
+    }
+
+    @Test fun oldVersionKeepsItsOwnCalendarWhenAnEventMoves() = Rig().use { rig ->
+        rig.rows = listOf(event("walk", 41))
+        val runtime = rig.runtime()
+        runtime.refreshPreview()
+        runtime.setSelected(41, true)
+        runtime.setSelected(42, true)
+        runtime.count()
+        assertTrue(runtime.confirm())
+        rig.now += 3000
+        rig.rows = listOf(event("walk", 42) + (CALENDAR_COL_TITLE to "moved"))
+        assertTrue(runtime.runCheck())
+        assertEquals(2, rig.waiting().size)
+        runtime.setSelected(41, false)
+        assertEquals(listOf("walk"), rig.waiting())
+        assertEquals("moved", decodeCalendarLine(Files.readAllLines(rig.payloadFiles().single()).single()).title)
+    }
+
+    @Test fun interruptedQueueInsertAndMissingHoldersUseNameAndAccount() = Rig().use { rig ->
+        rig.rows = listOf(event("walk", 41), event("work", 42))
+        val runtime = rig.runtime()
+        runtime.refreshPreview()
+        runtime.setSelected(41, true)
+        runtime.setSelected(42, true)
+        runtime.count()
+        rig.refuseSeals = true
+        assertFalse(runtime.confirm())
+        val intent = rig.ledger().intents().single()
+        val file = encodeCalendarFiles(intent.bytes.decodeToString().trim().lines().map(::decodeCalendarLine)).single()
+        assertTrue(sealCalendarFile(rig.db, rig.base.resolve("spool"), file))
+        rig.db.openHelper.writableDatabase.execSQL("DELETE FROM segment")
+        rig.ledger().saveIdentities(emptyList())
+        rig.refuseSeals = false
+        runtime.setSelected(41, false)
+        assertEquals(listOf("work"), rig.waiting())
+        rig.reopen()
+        SpoolRoomReconciler(rig.base.resolve("spool"), rig.db.segmentDao()).reconcile()
+        assertTrue(rig.runtime().onProcessStart())
+        assertEquals(listOf("work"), rig.waiting())
+    }
+
     private fun event(uid: String, calendar: Long) = mapOf<String, Any?>(
         CALENDAR_COL_EVENT_ID to uid.hashCode().toLong(), CALENDAR_COL_CALENDAR_ID to calendar,
         CALENDAR_COL_UID to uid, CALENDAR_COL_TITLE to uid,
@@ -334,11 +445,12 @@ class CalendarDurabilityAndroidTest {
         var now = Instant.parse("2026-10-22T16:00:00Z").toEpochMilli()
         @Volatile var wish = false
         var refuseSeals = false
+        var scheduled = false
         var failInstances = false
         var rows = emptyList<Map<String, Any?>>()
         var onInstances: () -> Unit = {}
         var db = openSolstonePersistenceDatabase(context, name)
-        fun ledger() = RoomCalendarLedger(db.calendarDao(), CalendarPayloads(base.resolve("pending")))
+        fun ledger() = RoomCalendarLedger(db.calendarDao(), CalendarPayloads(base.resolve("pending")), base.resolve("spool")) { db }
         fun reopen() { db.close(); db = openSolstonePersistenceDatabase(context, name) }
         fun waiting() = db.segmentDao().segmentsForDrain(CALENDAR_STREAM).flatMap { segment ->
             val file = db.segmentDao().filesBySegmentId(segment.id).single()
@@ -347,14 +459,21 @@ class CalendarDurabilityAndroidTest {
         }.sorted()
         fun reader() = CalendarReader(object : CalendarQuerySurface {
             override fun query(query: CalendarQuery): CalendarCursor? = when (query.target) {
-                CalendarQueryTarget.CALENDARS -> Cursor(listOf(mapOf(CALENDAR_COL_ID to 41L,
-                    CALENDAR_COL_DISPLAY_NAME to "Synthetic", CALENDAR_COL_VISIBLE to 0)))
-                CalendarQueryTarget.INSTANCES -> { onInstances(); if (failInstances) null else Cursor(rows) }
+                CalendarQueryTarget.CALENDARS -> Cursor(listOf(41L, 42L).map { id ->
+                    mapOf(CALENDAR_COL_ID to id, CALENDAR_COL_DISPLAY_NAME to "Synthetic",
+                        CALENDAR_COL_ACCOUNT_NAME to "account-$id", CALENDAR_COL_VISIBLE to 0)
+                })
+                CalendarQueryTarget.INSTANCES -> {
+                    onInstances()
+                    if (failInstances) null else Cursor(rows.filter {
+                        it[CALENDAR_COL_CALENDAR_ID].toString() in query.selectionArgs.orEmpty()
+                    })
+                }
                 else -> Cursor(emptyList())
             }
         })
         fun runtime() = CalendarRuntime(ledger(), reader(), { !refuseSeals && sealCalendarFile(db, base.resolve("spool"), it) },
-            { calendarSegmentExists(db, it) }, { true }, { wish }, { wish = it; true }, {}, clock = { now }, zone = { zone })
+            { calendarSegmentExists(db, it) }, { true }, { wish }, { wish = it; true }, { scheduled = it }, clock = { now }, zone = { zone })
         fun payloadFiles(): List<java.nio.file.Path> {
             val spool = base.resolve("spool")
             if (!Files.exists(spool)) return emptyList()

@@ -762,6 +762,12 @@ class CalendarRuntimeTest {
     }
 
     private class MemoryLedger : CalendarLedger {
+        override fun withdraw(settings: CalendarSettingsRow, rows: List<CalendarCalendarRow>, off: CalendarCalendarRow) {
+            saveConfiguration(settings, rows)
+            saveIdentities(app.solstone.core.calendar.dropCalendar(identities, off.providerId))
+        }
+        override fun cancellationPending() = false
+        override fun finishCancellations() = Unit
         private var settings = defaultCalendarSettings().copy(fallbackNamespace = "ns")
         private var calendars = listOf(CalendarCalendarRow(1, "Synthetic", null, null, true, false, true))
         private var identities = emptyList<CalendarIdentityRecord>()

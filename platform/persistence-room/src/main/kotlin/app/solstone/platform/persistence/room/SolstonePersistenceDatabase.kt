@@ -20,6 +20,7 @@ import app.solstone.core.model.QueueState
         ImportRecentReceiptRow::class,
         CalendarSettingsRow::class,
         CalendarCalendarRow::class,
+        CalendarCancellationRow::class,
         CalendarCountRow::class,
         CalendarIdentityRow::class,
         CalendarIntentRow::class,
@@ -30,7 +31,7 @@ import app.solstone.core.model.QueueState
         SourceIntakeFixRow::class,
         SourceIntakeSeenRow::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 @TypeConverters(QueueStateConverters::class)

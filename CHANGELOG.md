@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- when you switched a calendar off, events still waiting on your phone could go to your journal. now they stay out. what's already in your journal stays there.
+
 ## [2.1.86] - 2026-12-30
 
 ### Added

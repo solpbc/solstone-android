@@ -305,6 +305,39 @@ class SegmentDrainerTest {
     }
 
     @Test
+    fun aCalendarSwitchAfterClaimPreventsTheRequestAndItsRetry() {
+        val fixture = TestFixture()
+        val (calendar, _) = fixture.createSegment("cal", stream = CALENDAR_STREAM)
+        var switched = false
+        val store = object : DrainStore by fixture.store {
+            override fun calendarHeld() = switched
+        }
+        repeat(2) {
+            drainSegments(store, uploadAll, { _, _ -> error("withdrawn calendar reached ingest") },
+                openBytes, { NOW }, fixture.store::log, fixture.finisher, readStoredZone = {
+                    switched = true
+                    null
+                })
+        }
+        assertTrue(switched)
+        assertEquals(QueueState.FAILED, fixture.store.row(calendar.id).state)
+    }
+
+    @Test
+    fun aFullBatchOfHeldCalendarsLeavesRoomForOtherSources() {
+        val fixture = TestFixture()
+        repeat(DRAIN_SEGMENT_CAP) { fixture.createSegment("cal-$it", stream = CALENDAR_STREAM) }
+        val (main, _) = fixture.createSegment("audio", sealedAt = 2)
+        val store = object : DrainStore by fixture.store {
+            override fun calendarHeld() = true
+        }
+        drainSegments(store, uploadAll, acceptedIngest("srv"), openBytes, { NOW },
+            fixture.store::log, fixture.finisher)
+        assertEquals(QueueState.EVICTED, fixture.store.row(main.id).state)
+        assertEquals(DRAIN_SEGMENT_CAP, fixture.store.pendingCount(CALENDAR_STREAM))
+    }
+
+    @Test
     fun holdingCalendarLeavesItSealedWhileObserverFilesDrain() {
         val fixture = TestFixture()
         val (calendar, _) = fixture.createSegment("cal", stream = CALENDAR_STREAM, sealedAt = 1)

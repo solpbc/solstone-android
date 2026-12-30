@@ -5,6 +5,7 @@ package app.solstone.platform.persistence.room
 
 import app.solstone.core.model.QueueState
 import app.solstone.core.sources.WATCH_STREAM
+import app.solstone.core.sources.CALENDAR_STREAM
 import app.solstone.core.spool.ParsedManifest
 import app.solstone.core.spool.parseManifest
 import java.io.File
@@ -19,6 +20,21 @@ class SpoolRoomReconciler(
     private val log: (String) -> Unit = {},
 ) {
     private val baseDirFile = File(baseDir.toString())
+
+    /** A seal can have reached disk before its queue insert. Refuse an incomplete inventory. */
+    fun recoverCalendarDay(day: String) {
+        val dayDir = baseDir.resolve(day)
+        val stream = dayDir.resolve(CALENDAR_STREAM)
+        if (Files.notExists(stream)) return
+        Files.newDirectoryStream(stream).use { dirs ->
+            for (dir in dirs) {
+                val id = segmentRowId(day, CALENDAR_STREAM, dir.fileName.toString())
+                if (dao.segmentById(id) != null) continue
+                check(insertNonWatchManifest(dir.resolve("manifest").toFile(), dayDir.toFile(), stream.toFile(), dir.toFile()) ||
+                    dao.segmentById(id) != null) { "calendar seal unreadable" }
+            }
+        }
+    }
 
     fun reconcile(): Int {
         if (!baseDirFile.exists()) return 0

@@ -19,7 +19,6 @@ import app.solstone.core.calendar.SeenEvent
 import app.solstone.core.calendar.completeSeal
 import app.solstone.core.calendar.confirmedLowerBound
 import app.solstone.core.calendar.defaultLowerBound
-import app.solstone.core.calendar.dropCalendar
 import app.solstone.core.calendar.epochDayOf
 import app.solstone.core.calendar.horizonExclusiveEnd
 import app.solstone.core.calendar.nextDeepSlice
@@ -66,7 +65,7 @@ data class CalendarUiState(
     val enabled: Boolean = false,
 )
 
-private data class CountSpan(val kind: String, val lower: Long, val upper: Long, val observedAt: Long, val zone: String, val calendars: Set<Long> = emptySet()) {
+internal data class CountSpan(val kind: String, val lower: Long, val upper: Long, val observedAt: Long, val zone: String, val calendars: Set<Long> = emptySet()) {
     fun encode(): String = toJson(linkedMapOf("kind" to kind, "lower" to lower, "upper" to upper,
         "observed_at" to observedAt, "zone" to zone, "calendars" to calendars.sorted()))
     val label: String get() {
@@ -179,9 +178,20 @@ class CalendarRuntime(
         val s = ledger.settings()
         val next = rows.map { if (it.providerId == id) it.copy(selected = selected,
             confirmed = if (!selected) false else it.confirmed) else it }
-        ledger.saveConfiguration(s.copy(countGeneration = s.countGeneration + 1,
-            consentToken = s.consentToken + 1), next)
-        if (!selected && row.confirmed) ledger.saveIdentities(dropCalendar(ledger.identities(), id))
+        val settings = s.copy(countGeneration = s.countGeneration + 1, consentToken = s.consentToken + 1)
+        if (selected) {
+            ledger.saveConfiguration(settings, next)
+        } else {
+            ledger.withdraw(settings, next, row)
+            schedule(true)
+            publish()
+            ledger.finishCancellations()
+            if (!sealOutstanding(settings.consentToken, ticket.get()) && hasPendingWork()) {
+                recordImportSealFailure(interactive = true)
+            }
+            if (!hasPendingWork()) writeImportSealFailed(false)
+            schedule(hasPendingWork() || (settings.enabled && wishOn() && permission()))
+        }
         publish()
     }
 
@@ -231,6 +241,8 @@ class CalendarRuntime(
     }
 
     fun confirm(expectedTicket: Long = ticket.get()): Boolean {
+        // A fresh approval must never be folded into an earlier withdrawal.
+        ledger.finishCancellations()
         val s = ledger.settings()
         if (!still(s.consentToken, expectedTicket)) return false
         val rows = ledger.calendars()
@@ -271,7 +283,7 @@ class CalendarRuntime(
         val s = ledger.settings()
         if (s.confirmedGeneration == null) {
             if (wishOn()) setEnabled(false)
-            schedule(false)
+            schedule(hasPendingWork())
             ledger.saveSettings(s.copy(enabled = false, countGeneration = s.countGeneration + 1,
                 consentToken = s.consentToken + 1))
         } else if (!selectionMatches() || !spanMatches()) {
@@ -288,7 +300,7 @@ class CalendarRuntime(
         writeImportSealFailed(false)
         ledger.saveSettings(s.copy(enabled = false, consentToken = s.consentToken + 1, lastReadFailed = false))
         setEnabled(false)
-        schedule(ledger.pendingImports().isNotEmpty())
+        schedule(hasPendingWork())
         publish()
     }
 
@@ -303,14 +315,17 @@ class CalendarRuntime(
         writeReadFailureStreak(0)
         writeImportSealFailed(false)
         val s = ledger.settings()
-        // Identities first: a restart cut short still leaves nothing that skips the next first setup.
-        ledger.saveIdentities(emptyList())
+        // Keep only provenance for waiting notes. Nothing here can suppress a fresh import.
+        ledger.saveIdentities(ledger.identities().map { identity ->
+            CalendarIdentityRecord(identity.event, identity.occurrence, holders = identity.holders,
+                publishedChangedAt = identity.pendingChangedAt ?: identity.publishedChangedAt)
+        })
         ledger.saveConfiguration(s.copy(enabled = false, confirmedGeneration = null, confirmedHistoryKind = null,
             confirmedLowerBoundEpochDay = null, countGeneration = s.countGeneration + 1, consentToken = s.consentToken + 1,
             importDone = true, importTotal = null, importCompleted = 0, importSliceCursor = null,
             lastSuccessAt = null, lastReadFailed = false), ledger.calendars().map { it.copy(confirmed = false) })
         if (wishOn()) setEnabled(false)
-        schedule(ledger.pendingImports().isNotEmpty())
+        schedule(hasPendingWork())
         publish()
     }
 
@@ -319,7 +334,7 @@ class CalendarRuntime(
                 val s = ledger.settings()
             ledger.saveSettings(s.copy(consentToken = s.consentToken + 1))
             if (s.confirmedGeneration == null && wishOn()) setEnabled(false)
-            schedule(ledger.pendingImports().isNotEmpty())
+            schedule(hasPendingWork())
             publish()
             return
         }
@@ -327,13 +342,17 @@ class CalendarRuntime(
         publish()
     }
 
-    fun suspendChecks() { schedule(ledger.pendingImports().isNotEmpty()); publish() }
+    private fun hasPendingWork() = ledger.cancellationPending() || ledger.pendingImports().isNotEmpty() ||
+        ledger.intents().any { !it.sealed }
+
+    fun suspendChecks() { schedule(hasPendingWork()); publish() }
 
     fun onProcessStart(): Boolean {
         val s = ledger.settings()
+        if (ledger.cancellationPending()) schedule(true)
         val ok = finishImports(s.consentToken, ticket.get(), interactive = false)
         if (ok) ledger.prune()
-        schedule(shouldScheduleCalendarWork(s.confirmedGeneration != null && s.enabled, wishOn(), permission()) || ledger.pendingImports().isNotEmpty())
+        schedule(shouldScheduleCalendarWork(s.confirmedGeneration != null && s.enabled, wishOn(), permission()) || hasPendingWork())
         publish()
         return ok
     }
@@ -349,7 +368,7 @@ class CalendarRuntime(
         val t = expectedTicket
         if (!finishImports(token, t, interactive = interactive, cancelled = cancelled)) return false
         if (!shouldScheduleCalendarWork(s.confirmedGeneration != null && s.enabled, wishOn(), permission())) {
-            schedule(ledger.pendingImports().isNotEmpty())
+            schedule(hasPendingWork())
             publish()
             return true
         }
@@ -394,7 +413,8 @@ class CalendarRuntime(
         interactive: Boolean = false,
         cancelled: () -> Boolean = { false },
     ): Boolean {
-        val hadPendingWork = ledger.intents().any { !it.sealed } || ledger.pendingImports().isNotEmpty()
+        ledger.finishCancellations()
+        val hadPendingWork = hasPendingWork()
         val hadImportSealFailure = importSealFailed
         if (!sealOutstanding(token, t, cancelled)) {
             if (still(token, t, cancelled)) recordImportSealFailure(interactive = interactive)
@@ -531,8 +551,8 @@ class CalendarRuntime(
         // A calendar the app has not seen before starts off; the owner switches on the ones they want.
         // A calendar already stored keeps the owner's earlier choice.
         val merged = listed.map { c -> existing[c.id]?.copy(displayName = c.name,
-            ownerAccount = c.ownerAccount, accountType = c.accountType, visible = c.visible)
-            ?: CalendarCalendarRow(c.id, c.name, c.ownerAccount, c.accountType, false, false, c.visible) } +
+            ownerAccount = c.ownerAccount, accountType = c.accountType, visible = c.visible, accountName = c.accountName)
+            ?: CalendarCalendarRow(c.id, c.name, c.ownerAccount, c.accountType, false, false, c.visible, c.accountName) } +
             existing.values.filter { prior -> listed.none { it.id == prior.providerId } }
         val s = ledger.settings()
         ledger.saveConfiguration(if (added) s.copy(countGeneration = s.countGeneration + 1,

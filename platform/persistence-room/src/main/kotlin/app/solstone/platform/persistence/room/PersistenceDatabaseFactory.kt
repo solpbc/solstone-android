@@ -178,6 +178,13 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
     }
 }
 
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE calendar_calendar ADD COLUMN account_name TEXT")
+        db.execSQL("CREATE TABLE calendar_cancellation (provider_id INTEGER NOT NULL PRIMARY KEY, display_name TEXT NOT NULL, account_name TEXT)")
+    }
+}
+
 fun openSolstonePersistenceDatabase(
     context: Context,
     name: String = "solstone-persistence.db",
@@ -196,6 +203,7 @@ fun openSolstonePersistenceDatabase(
             MIGRATION_10_11,
             MIGRATION_11_12,
             MIGRATION_12_13,
+            MIGRATION_13_14,
         )
         .build()
 

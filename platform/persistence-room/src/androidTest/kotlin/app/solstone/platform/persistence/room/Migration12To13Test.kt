@@ -109,7 +109,7 @@ class Migration12To13Test {
             SolstonePersistenceDatabase::class.java,
             TEST_DB,
         )
-            .addMigrations(MIGRATION_12_13)
+            .addMigrations(MIGRATION_12_13, MIGRATION_13_14)
             .allowMainThreadQueries()
             .build()
         try {

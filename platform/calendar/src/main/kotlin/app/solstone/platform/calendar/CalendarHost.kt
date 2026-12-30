@@ -27,6 +27,7 @@ import app.solstone.core.spool.GapNoticeStore
 import app.solstone.core.spool.PayloadBytesProvider
 import app.solstone.core.spool.SealState
 import app.solstone.platform.persistence.room.RoomSealedSegmentSink
+import app.solstone.platform.persistence.room.SEGMENT_DISCARDED_LOCALLY
 import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
 import app.solstone.platform.persistence.room.occupiedDirSegments
 import java.io.ByteArrayInputStream
@@ -99,7 +100,7 @@ class CalendarSession(
     @Volatile private var paneListener: () -> Unit = {}
     private lateinit var watch: CalendarWatch
     private val runtime = CalendarRuntime(
-        ledger = RoomCalendarLedger(database.calendarDao(), CalendarPayloads(spoolDir.parent.resolve("calendar-pending"))),
+        ledger = RoomCalendarLedger(database.calendarDao(), CalendarPayloads(spoolDir.parent.resolve("calendar-pending")), spoolDir) { database },
         reader = readerOverride ?: CalendarReader(ContentResolverCalendarQuery(appContext.contentResolver)),
         sealer = { file -> sealCalendarFile(database, spoolDir, file, gaps) },
         segmentExists = { intent -> calendarSegmentExists(database, intent) },
@@ -109,7 +110,7 @@ class CalendarSession(
         schedule = { run: Boolean ->
             if (run) {
                 enqueueCalendarWork(appContext)
-                watch.start()
+                if (permission() && wishOn()) watch.start() else watch.stop()
             } else {
                 cancelCalendarWork(appContext)
                 watch.stop()
@@ -265,7 +266,8 @@ internal fun sealCalendarFile(
 internal fun calendarSegmentExists(database: SolstonePersistenceDatabase, intent: CalendarIntentRecord): Boolean {
     val name = "calendar_${intent.id}.jsonl"
     return database.segmentDao().segmentsByDay(intent.day).any { row ->
-        row.stream == CALENDAR_STREAM && database.segmentDao().filesBySegmentId(row.id).any { it.name == name }
+        row.stream == CALENDAR_STREAM && row.lastError != SEGMENT_DISCARDED_LOCALLY &&
+            database.segmentDao().filesBySegmentId(row.id).any { it.name == name }
     }
 }
 

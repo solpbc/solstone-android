@@ -8,6 +8,10 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import java.util.concurrent.locks.ReentrantLock
+
+/** The switch is saved independently. Cleanup waits for the one upload already in progress. */
+val calendarDeliveryLock = ReentrantLock(true)
 
 // Before Android 12 the database takes at most 999 values in one query.
 private const val KEY_BATCH = 500
@@ -17,6 +21,28 @@ internal fun inKeyBatches(keys: List<String>, query: (List<String>) -> List<Stri
 
 @Dao
 interface CalendarDao {
+    @Query("SELECT * FROM calendar_cancellation")
+    fun cancellations(): List<CalendarCancellationRow>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun beginCancellation(row: CalendarCancellationRow)
+
+    @Query("DELETE FROM calendar_cancellation")
+    fun clearCancellations()
+
+    @Query("DELETE FROM calendar_intent WHERE id = :id")
+    fun deleteIntent(id: String)
+
+    @Query("DELETE FROM calendar_preview WHERE generation = :generation AND calendar_id IN (:ids)")
+    fun withdrawPreview(generation: Long, ids: List<Long>)
+
+    @Query("SELECT COUNT(DISTINCT identity_key) FROM calendar_preview WHERE generation = :generation AND identity_key < :boundary")
+    fun processedCount(generation: Long, boundary: String): Int
+
+    @Query("UPDATE segment SET state = 'EVICTED', last_error = '$SEGMENT_DISCARDED_LOCALLY' " +
+        "WHERE id = :id AND stream = 'calendar' AND state IN ('SEALED','FAILED','UPLOADING')")
+    fun discardCalendarSegment(id: String): Int
+
     @Query("SELECT * FROM calendar_settings WHERE id = 0")
     fun settings(): CalendarSettingsRow?
 

@@ -11,6 +11,8 @@ import app.solstone.core.sources.OBSIDIAN_STREAM
  * The database dao is generated from [SegmentDao] itself and does not use this class.
  */
 abstract class SegmentDaoWithoutIntake : SegmentDao() {
+    override fun calendarHeld() = false
+
     private val intake = mutableMapOf<String, SourceIntakeRow>()
     private val fixes = mutableMapOf<String, SourceIntakeFixRow>()
     private val seen = mutableSetOf<Pair<String, String>>()

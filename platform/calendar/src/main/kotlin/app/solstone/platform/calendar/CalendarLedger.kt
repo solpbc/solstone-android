@@ -18,8 +18,14 @@ import app.solstone.platform.persistence.room.CalendarIdentityRow
 import app.solstone.platform.persistence.room.CalendarIntentRow
 import app.solstone.platform.persistence.room.CalendarSettingsRow
 import java.util.UUID
+import java.nio.file.Path
+import app.solstone.platform.persistence.room.CalendarCancellationRow
+import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
 
 interface CalendarLedger {
+    fun withdraw(settings: CalendarSettingsRow, rows: List<CalendarCalendarRow>, off: CalendarCalendarRow)
+    fun cancellationPending(): Boolean
+    fun finishCancellations()
     fun settings(): CalendarSettingsRow
     fun saveSettings(row: CalendarSettingsRow)
     fun calendars(): List<CalendarCalendarRow>
@@ -72,7 +78,23 @@ fun defaultCalendarSettings(): CalendarSettingsRow = CalendarSettingsRow(
 class RoomCalendarLedger(
     private val dao: CalendarDao,
     private val payloads: CalendarPayloads,
+    private val spoolDir: Path,
+    private val database: () -> SolstonePersistenceDatabase,
 ) : CalendarLedger {
+    override fun withdraw(settings: CalendarSettingsRow, rows: List<CalendarCalendarRow>, off: CalendarCalendarRow) {
+        database().runInTransaction {
+            dao.saveConfiguration(settings, rows)
+            dao.beginCancellation(CalendarCancellationRow(off.providerId, off.displayName, off.accountName))
+        }
+    }
+
+    override fun cancellationPending() = dao.cancellations().isNotEmpty()
+
+    override fun finishCancellations() {
+        val pending = dao.cancellations()
+        if (pending.isNotEmpty()) cancelWaiting(database(), spoolDir, payloads, pending)
+    }
+
     override fun settings(): CalendarSettingsRow =
         dao.settings() ?: defaultCalendarSettings().also { dao.upsertSettings(it) }
 
@@ -251,7 +273,7 @@ private fun CalendarIntentRow.toRecord(payload: ByteArray): CalendarIntentRecord
     identityKeys = decodeIdentityKeys(identityKeys),
 )
 
-private fun CalendarIntentRecord.toRow(bodyReference: String): CalendarIntentRow = CalendarIntentRow(
+internal fun CalendarIntentRecord.toRow(bodyReference: String): CalendarIntentRow = CalendarIntentRow(
     id = id,
     day = day,
     segment = segment,

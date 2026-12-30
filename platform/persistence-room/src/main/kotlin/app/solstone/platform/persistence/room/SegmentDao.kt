@@ -138,6 +138,9 @@ internal const val SQL_IS_WAITING_SEGMENT =
 
 @Dao
 abstract class SegmentDao : ConfirmedCopyStore {
+    @Query("SELECT EXISTS(SELECT 1 FROM calendar_cancellation)")
+    abstract fun calendarHeld(): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract fun insertSegment(segment: SegmentRow)
 

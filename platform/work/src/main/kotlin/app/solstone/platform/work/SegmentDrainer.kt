@@ -18,6 +18,7 @@ import app.solstone.core.sources.DELIVERY_STREAMS
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.core.sources.WATCH_STREAM
 import app.solstone.platform.persistence.room.ConfirmedCopyFinisher
+import app.solstone.platform.persistence.room.calendarDeliveryLock
 import app.solstone.platform.persistence.room.JournalCachePathRefusal
 import app.solstone.platform.persistence.room.SegmentDao
 import app.solstone.platform.persistence.room.SegmentFileRow
@@ -43,6 +44,7 @@ fun advanceLastSuccess(prior: Long?, cleanDrain: Boolean, now: Long): Long? =
     if (cleanDrain) now else prior
 
 interface DrainStore {
+    fun calendarHeld(): Boolean = false
     fun syncState(): SyncStateRow?
     fun segmentsForDrain(): List<SegmentRow>
     fun filesBySegmentId(id: String): List<SegmentFileRow>
@@ -59,6 +61,7 @@ interface DrainStore {
 }
 
 class RoomDrainStore(private val dao: SegmentDao) : DrainStore {
+    override fun calendarHeld() = dao.calendarHeld()
     override fun syncState(): SyncStateRow? = dao.syncState()
     override fun segmentsForDrain(): List<SegmentRow> =
         DELIVERY_STREAMS.flatMap(dao::segmentsForDrain)
@@ -105,9 +108,10 @@ internal fun drainSegments(
     var failedThisRun = false
     var dueRemaining = false
     while (!state.halted && !failedThisRun && !state.pairingLeft) {
+        val calendarAllowed = postCalendar && !store.calendarHeld()
         val due = dueSegments(store, now(), homeInstanceId)
             .filter { it.id !in taken && it.id !in held }
-            .filter { postCalendar || it.stream != CALENDAR_STREAM }
+            .filter { calendarAllowed || it.stream != CALENDAR_STREAM }
             .filter { it.stream != OBSIDIAN_STREAM || (postObsidian && obsidianCurrent()) }
             .filter { it.stream != SCREENSHOTS_STREAM || (postScreenshots && screenshotsCurrent(null)) }
         if (due.isEmpty()) break
@@ -285,103 +289,119 @@ private fun drainBatches(
                     }
                 }
             }
-            if (!claimForUpload(store, segment, log)) {
-                failed = true
-                if (isWatch) break else continue
-            }
-            store.recordAttempt(segment.id, nextAttemptCount(segment, homeInstanceId), now(), homeInstanceId)
-
-            when (actions.getValue(segment.id)) {
-                is DrainAction.Skip -> {
-                    confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
-                        failed = true
-                        state.lastFailureAt = now()
-                        state.lastErrorReason = reason
-                    }
+            val calendar = segment.stream == CALENDAR_STREAM
+            if (calendar) calendarDeliveryLock.lock()
+            try {
+                if (calendar && (store.calendarHeld() || store.segmentRow(segment.id)?.state == QueueState.EVICTED)) {
+                    taken.remove(segment.id)
+                    held.add(segment.id)
+                    continue
                 }
-                is DrainAction.Upload -> {
-                    val stored = readStoredZone(segment)
-                    val uploading = stored?.let {
-                        if (isWatch) {
-                            manifest.copy(zoneId = it.zoneId, utcOffsetSeconds = it.utcOffsetSeconds)
-                        } else {
-                            manifest.copy(
-                                zoneId = it.zoneId,
-                                utcOffsetSeconds = it.utcOffsetSeconds,
-                                screenshotCapturedAt = it.screenshotCapturedAt,
-                                screenshotTakenFrom = it.screenshotTakenFrom,
-                            )
-                        }
-                    } ?: manifest
-                    val result = try {
-                        resolveIngestOutcomes(
-                            uploading,
-                            ingest(uploading) { file -> openPayload(segment, file) },
-                        )
-                    } catch (e: RelayWebSocketClosedException) {
-                        throw e
-                    } catch (e: FileNotFoundException) {
-                        val reason = "payload missing"
-                        log("${logPrefix}payload missing ${segment.id}", e)
-                        markPayloadFailed(store, segment, reason)
-                        failed = true
-                        state.lastFailureAt = now()
-                        state.lastErrorReason = reason
-                        if (isWatch) break else continue
-                    } catch (e: IllegalArgumentException) {
-                        val reason = "payload unreadable"
-                        log("${logPrefix}payload unreadable ${segment.id}", e)
-                        markPayloadFailed(store, segment, reason)
-                        failed = true
-                        state.lastFailureAt = now()
-                        state.lastErrorReason = reason
-                        if (isWatch) break else continue
-                    } catch (e: IOException) {
-                        log("${logPrefix}ingest io ${segment.id}", e)
-                        resolveIoError()
-                    }
+                if (!claimForUpload(store, segment, log)) {
+                    failed = true
+                    if (isWatch) break else continue
+                }
+                store.recordAttempt(segment.id, nextAttemptCount(segment, homeInstanceId), now(), homeInstanceId)
 
-                    when (result) {
-                        is SegmentSyncResult.Uploaded,
-                        is SegmentSyncResult.JournalRemoved -> {
-                            confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
+                when (actions.getValue(segment.id)) {
+                    is DrainAction.Skip -> {
+                        confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
+                            failed = true
+                            state.lastFailureAt = now()
+                            state.lastErrorReason = reason
+                        }
+                    }
+                    is DrainAction.Upload -> {
+                        val stored = readStoredZone(segment)
+                        val uploading = stored?.let {
+                            if (isWatch) {
+                                manifest.copy(zoneId = it.zoneId, utcOffsetSeconds = it.utcOffsetSeconds)
+                            } else {
+                                manifest.copy(
+                                    zoneId = it.zoneId,
+                                    utcOffsetSeconds = it.utcOffsetSeconds,
+                                    screenshotCapturedAt = it.screenshotCapturedAt,
+                                    screenshotTakenFrom = it.screenshotTakenFrom,
+                                )
+                            }
+                        } ?: manifest
+                        // The switch can be saved while we claim a row or read its manifest.
+                        if (calendar && store.calendarHeld()) {
+                            store.advanceState(segment.id, QueueEvent.MARK_FAILED)
+                            continue
+                        }
+                        val result = try {
+                            resolveIngestOutcomes(
+                                uploading,
+                                ingest(uploading) { file -> openPayload(segment, file) },
+                            )
+                        } catch (e: RelayWebSocketClosedException) {
+                            throw e
+                        } catch (e: FileNotFoundException) {
+                            val reason = "payload missing"
+                            log("${logPrefix}payload missing ${segment.id}", e)
+                            markPayloadFailed(store, segment, reason)
+                            failed = true
+                            state.lastFailureAt = now()
+                            state.lastErrorReason = reason
+                            if (isWatch) break else continue
+                        } catch (e: IllegalArgumentException) {
+                            val reason = "payload unreadable"
+                            log("${logPrefix}payload unreadable ${segment.id}", e)
+                            markPayloadFailed(store, segment, reason)
+                            failed = true
+                            state.lastFailureAt = now()
+                            state.lastErrorReason = reason
+                            if (isWatch) break else continue
+                        } catch (e: IOException) {
+                            log("${logPrefix}ingest io ${segment.id}", e)
+                            resolveIoError()
+                        }
+
+                        when (result) {
+                            is SegmentSyncResult.Uploaded,
+                            is SegmentSyncResult.JournalRemoved -> {
+                                confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
+                                    failed = true
+                                    state.lastFailureAt = now()
+                                    state.lastErrorReason = reason
+                                }
+                            }
+                            is SegmentSyncResult.Retry -> {
+                                store.advanceState(segment.id, QueueEvent.MARK_FAILED)
+                                store.recordFailure(segment.id, result.status, result.error)
                                 failed = true
                                 state.lastFailureAt = now()
-                                state.lastErrorReason = reason
+                                state.lastErrorReason = result.error + (result.status?.let { " ($it)" } ?: "")
                             }
-                        }
-                        is SegmentSyncResult.Retry -> {
-                            store.advanceState(segment.id, QueueEvent.MARK_FAILED)
-                            store.recordFailure(segment.id, result.status, result.error)
-                            failed = true
-                            state.lastFailureAt = now()
-                            state.lastErrorReason = result.error + (result.status?.let { " ($it)" } ?: "")
-                        }
-                        is SegmentSyncResult.HardFail -> {
-                            store.advanceState(segment.id, QueueEvent.MARK_FAILED)
-                            store.recordFailure(segment.id, result.status, result.error)
-                            failed = true
-                            state.lastFailureAt = now()
-                            state.lastErrorReason = "${result.error} (${result.status})"
-                        }
-                        is SegmentSyncResult.AuthHalt -> {
-                            store.advanceState(segment.id, QueueEvent.MARK_FAILED)
-                            store.recordFailure(segment.id, result.status, "auth halted")
-                            failed = true
-                            state.halted = haltsDrain(result)
-                            state.lastFailureAt = now()
-                            state.lastErrorReason = "auth halted (${result.status})"
-                        }
-                        is SegmentSyncResult.NeedsAttention -> {
-                            store.advanceState(segment.id, QueueEvent.MARK_FAILED)
-                            store.recordFailure(segment.id, null, result.error)
-                            if (isWatch) failed = true
+                            is SegmentSyncResult.HardFail -> {
+                                store.advanceState(segment.id, QueueEvent.MARK_FAILED)
+                                store.recordFailure(segment.id, result.status, result.error)
+                                failed = true
+                                state.lastFailureAt = now()
+                                state.lastErrorReason = "${result.error} (${result.status})"
+                            }
+                            is SegmentSyncResult.AuthHalt -> {
+                                store.advanceState(segment.id, QueueEvent.MARK_FAILED)
+                                store.recordFailure(segment.id, result.status, "auth halted")
+                                failed = true
+                                state.halted = haltsDrain(result)
+                                state.lastFailureAt = now()
+                                state.lastErrorReason = "auth halted (${result.status})"
+                            }
+                            is SegmentSyncResult.NeedsAttention -> {
+                                store.advanceState(segment.id, QueueEvent.MARK_FAILED)
+                                store.recordFailure(segment.id, null, result.error)
+                                if (isWatch) failed = true
+                            }
                         }
                     }
                 }
-            }
 
-            if (state.halted || (isWatch && failed)) break
+                if (state.halted || (isWatch && failed)) break
+            } finally {
+                if (calendar) calendarDeliveryLock.unlock()
+            }
         }
 
         if (state.halted || state.pairingLeft || (isWatch && failed)) break

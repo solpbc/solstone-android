@@ -37,6 +37,15 @@ data class CalendarCalendarRow(
     val selected: Boolean,
     val confirmed: Boolean,
     val visible: Boolean,
+    @ColumnInfo(name = "account_name") val accountName: String? = null,
+)
+
+/** Snapshot of an explicit withdrawal, kept even if the chooser has since changed. */
+@Entity(tableName = "calendar_cancellation")
+data class CalendarCancellationRow(
+    @PrimaryKey @ColumnInfo(name = "provider_id") val providerId: Long,
+    @ColumnInfo(name = "display_name") val displayName: String,
+    @ColumnInfo(name = "account_name") val accountName: String?,
 )
 
 /** A preview count. It holds no note bodies. */
