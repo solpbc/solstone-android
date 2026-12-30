@@ -86,7 +86,7 @@ class WearMainActivity : ComponentActivity() {
         }
         setContentView(curtain)
         lifecycle.addObserver(ambientObserver)
-        WatchTransferWorker.enqueue(applicationContext)
+        WatchTransferWorker.enqueueIfPendingAsync(applicationContext)
     }
 
     override fun onResume() {

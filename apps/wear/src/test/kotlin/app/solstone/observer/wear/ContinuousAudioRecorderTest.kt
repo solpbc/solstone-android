@@ -557,6 +557,84 @@ class ContinuousAudioRecorderTest {
     }
 
     @Test
+    fun boundarySyncFailureDuringRolloverStopsCleanlyAndSavesPriorWindowOnce() {
+        val dir = Files.createTempDirectory("recorder-boundary-sync-failure").toFile()
+        val syncs = java.util.concurrent.atomic.AtomicInteger()
+        fun openStore(generation: String) = WatchSpoolStore(
+            spoolDir = dir,
+            remuxer = copyingRemuxer,
+            processGeneration = generation,
+            // Sync 1 = frame 0 immediate sync; frame 1 is dirty; sync 2 = rotateOpenSession boundary sync.
+            syncOpenFrameStream = { if (syncs.incrementAndGet() == 2) throw java.io.IOException("disk") else it.fd.sync() },
+            elapsedClock = { 0L },
+        )
+        val store = openStore("now")
+        val recorder = recordFrames(dir, store, listOf(ten, ten + 64, ten + 300_000)) {
+            it.snapshot().terminalReason != null && store.listPendingFiles().isNotEmpty()
+        }
+        assertEquals(WatchSessionEndReason.SENSOR_FAILURE, recorder.snapshot().terminalReason)
+        waitFor("the raw audio to be let go") { File(dir, "sessions").listFiles().orEmpty().isEmpty() }
+
+        openStore("restarted").recoverAbandonedSessions()
+
+        assertEquals(listOf<Byte>(0, 1), audioIn(store.listPendingFiles().single()))
+        assertFalse(store.hasLostMarker())
+    }
+
+    @Test
+    fun readFramesLoopNotifiesImmediatelyOnFirstFrameAndTenSecondGapWithUpdatedSnapshot() {
+        val dir = Files.createTempDirectory("recorder-status-push").toFile()
+        val store = WatchSpoolStore(dir)
+        // Elapsed clock: start() reads 1_000L; frame 0 -> 1_064L (fires); frame 1 -> 11_063L (+9_999 ms, no fire);
+        // frame 2 -> 21_063L (+10_000 ms, fires).
+        val elapsedQueue = java.util.concurrent.ConcurrentLinkedQueue(listOf(1_000L, 1_064L, 11_063L, 21_063L))
+        val wallQueue = java.util.concurrent.ConcurrentLinkedQueue(listOf(ten, ten + 64L, ten + 10_063L, ten + 20_063L))
+        val output = PipedOutputStream()
+        val observedSnapshots = java.util.Collections.synchronizedList(mutableListOf<Pair<Long?, Long?>>())
+        lateinit var recorder: ContinuousAudioRecorder
+        recorder = ContinuousAudioRecorder(
+            context = createTestContext(dir),
+            spoolStore = store,
+            captureDeviceFactory = { FakeAudioCaptureDevice(customInputStream = PipedInputStream(output, 1 shl 16)) },
+            elapsedClock = { elapsedQueue.poll() ?: 21_063L },
+            wallClock = { wallQueue.poll() ?: (ten + 20_063L) },
+            remuxer = copyingRemuxer,
+            startSending = {},
+            onSessionStatusChanged = {
+                val snap = recorder.snapshot()
+                if (snap.lastInputElapsedMs != null) {
+                    observedSnapshots += snap.lastInputElapsedMs to snap.lastInputTimestampEpochMs
+                }
+            },
+        )
+        try {
+            recorder.start()
+            // Frame 0: first accepted frame -> immediate notification with fresh snapshot.
+            output.write(buildAdtsFrame(byteArrayOf(0)))
+            output.flush()
+            waitFor("first frame status notification") { observedSnapshots.size >= 1 }
+            assertEquals(1, observedSnapshots.size)
+            assertEquals(1_064L to (ten + 64L), observedSnapshots[0])
+
+            // Frame 1: 9_999 ms elapsed gap -> must NOT trigger status notification.
+            output.write(buildAdtsFrame(byteArrayOf(1)))
+            output.flush()
+            waitFor("frame 1 accepted") { recorder.snapshot().lastInputElapsedMs == 11_063L }
+            assertEquals(1, observedSnapshots.size, "9,999 ms gap must not fire status notification")
+
+            // Frame 2: 10_000 ms elapsed gap -> fires once with fresh snapshot already visible.
+            output.write(buildAdtsFrame(byteArrayOf(2)))
+            output.flush()
+            waitFor("gap recovery status notification") { observedSnapshots.size >= 2 }
+            assertEquals(2, observedSnapshots.size)
+            assertEquals(21_063L to (ten + 20_063L), observedSnapshots[1])
+        } finally {
+            recorder.stop()
+            runCatching { output.close() }
+        }
+    }
+
+    @Test
     fun completedWindowWithNoValidAudioRecordsFailureStopsAndTriggersSending() {
         val dir = Files.createTempDirectory("recorder-no-valid-audio").toFile()
         val store = WatchSpoolStore(dir)

@@ -319,15 +319,19 @@ class ContinuousAudioRecorder(
                         spoolStore.rotateOpenSession()
                     }
 
-                    // Fsync frame into durable open session
+                    // Write frame to open session (sync batched to ~1 s + session boundaries)
                     spoolStore.appendOpenFrame(frame, ZoneId.systemDefault())
 
                     accepted = windowPump.feed(nowMs, frameDurationMs)
                 }
 
                 if (accepted) {
+                    val previousElapsed = lastInputElapsedMs
                     lastInputElapsedMs = inputElapsedMs
                     lastInputTimestampEpochMs = nowMs
+                    if (previousElapsed == null || inputElapsedMs - previousElapsed >= RESUME_STATUS_NOTIFY_GAP_MS) {
+                        onSessionStatusChanged()
+                    }
                 }
             }
         } catch (_: Exception) {
@@ -470,3 +474,4 @@ internal fun carriedLocationFix(latest: WatchLocationFix?, windowEndEpochMs: Lon
 // without asking the provider for thirty fixes a segment.
 internal const val LOCATION_INTERVAL_MS = 60_000L
 internal const val LOCATION_MIN_DISTANCE_M = 100f
+internal const val RESUME_STATUS_NOTIFY_GAP_MS = 10_000L

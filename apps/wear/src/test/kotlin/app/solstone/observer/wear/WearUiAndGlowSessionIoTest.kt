@@ -2,6 +2,9 @@
 // Copyright (c) 2026 sol pbc
 package app.solstone.observer.wear
 
+import app.solstone.core.watch.courier.WatchSessionState
+import app.solstone.observer.wear.service.captureServiceTickIntervalMs
+import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -27,6 +30,52 @@ class WearUiAndGlowSessionIoTest {
         assertEquals(5_000L, watchFaceTickIntervalMs(starting = false, running = true, elapsedMs = 300_000L))
         assertEquals(5_000L, watchFaceTickIntervalMs(starting = false, running = false, elapsedMs = null))
         assertEquals(5_000L, watchFaceTickIntervalMs(starting = false, running = false, elapsedMs = 15_000L))
+    }
+
+    @Test
+    fun captureServiceTickIntervalRelaxesToFiveSecondsInSteadyStatesAndTightensWhileStartingOrInterrupted() {
+        assertEquals(1_000L, captureServiceTickIntervalMs(null))
+        assertEquals(1_000L, captureServiceTickIntervalMs(WatchSessionState.STARTING))
+        assertEquals(1_000L, captureServiceTickIntervalMs(WatchSessionState.INTERRUPTED))
+        assertEquals(5_000L, captureServiceTickIntervalMs(WatchSessionState.ACTIVE))
+        assertEquals(5_000L, captureServiceTickIntervalMs(WatchSessionState.ATTENTION))
+        assertEquals(0L, captureServiceTickIntervalMs(WatchSessionState.ENDED))
+    }
+
+    @Test
+    fun watchSessionsRecoverSweepsOpenedLessOrphanWhilePreservingLiveAndFailedOpenedSessions() {
+        val root = Files.createTempDirectory("watch-sessions-recover-sweep").toFile()
+        val live = WatchSessions.open(root)
+        try {
+            val liveDir = root.resolve("active/${live.id}")
+            assertTrue(liveDir.isDirectory)
+
+            // Orphan left behind before GlowCapture wrote opened.
+            val orphanDir = root.resolve("active/orphan-without-opened").apply { mkdirs() }
+            orphanDir.resolve("partial").writeText("stray")
+
+            // Live-only Glow + opened-less orphan: recovery-active is true, deliverable/recoverable is false.
+            assertTrue(WatchSessions.hasActiveOrPending(root))
+            assertFalse(WatchSessions.hasRecoverableOrSealed(root))
+
+            // Unsealed session with opened that fails recovery (corrupt tap payload) must be kept intact.
+            val failedOpenedDir = root.resolve("active/00000000-0000-4000-8000-000000000001").apply { mkdirs() }
+            failedOpenedDir.resolve("watch").writeText("1")
+            failedOpenedDir.resolve("opened").writeText("2026-12-29T12:00:00Z")
+            failedOpenedDir.resolve("0-tap-10.json").writeText("{not-json")
+            assertTrue(WatchSessions.hasRecoverableOrSealed(root))
+
+            val recoveredOk = WatchSessions.recover(root)
+
+            assertFalse(recoveredOk, "Corrupt opened session must report recovery failure")
+            assertFalse(orphanDir.exists(), "Opened-less orphan active/ directory must be swept")
+            assertTrue(liveDir.isDirectory, "Live Glow session must be preserved")
+            assertTrue(failedOpenedDir.isDirectory, "Failed opened session must be preserved for retry")
+            assertTrue(failedOpenedDir.resolve("opened").isFile)
+        } finally {
+            WatchSessions.release(live)
+            root.deleteRecursively()
+        }
     }
 
     @Test

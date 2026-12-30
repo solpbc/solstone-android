@@ -4,6 +4,7 @@
 package app.solstone.observer.wear.worker
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -20,12 +21,15 @@ import app.solstone.core.watch.courier.WatchCourierCodec
 import app.solstone.core.watch.courier.WatchCourierHello
 import app.solstone.core.watch.courier.WatchCourierProtocol
 import app.solstone.core.watch.courier.WatchTransferPlanner
+import app.solstone.observer.wear.WatchSessions
+import app.solstone.observer.wear.service.WearCaptureForegroundService
 import app.solstone.observer.wear.spool.WatchSpoolStore
 import app.solstone.platform.wearable.WearChannelDeadline
 import app.solstone.platform.wearable.WearTaskPolicy
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
 import java.io.File
 import java.io.FileInputStream
@@ -33,6 +37,9 @@ import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +52,43 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+internal enum class TransferDisposition {
+    SUCCESS,
+    RETRY,
+}
+
+/**
+ * Throttles repeated reconnect check-ins for an unchanged peer set while allowing immediate
+ * refresh when the peer set changes, no phone contact exists yet, or a prior attempt failed.
+ */
+internal class ReconnectCheckInGate(
+    private val cooldownMs: Long,
+    private val clockMs: () -> Long,
+) {
+    private val lock = Any()
+    private var lastNodeIds: Set<String>? = null
+    private var lastSuccessMs: Long? = null
+
+    fun shouldAttempt(nodeIds: Set<String>, hasPeerContact: Boolean): Boolean {
+        if (nodeIds.isEmpty()) return false
+        synchronized(lock) {
+            if (!hasPeerContact) return true
+            val priorNodes = lastNodeIds
+            val lastAt = lastSuccessMs
+            if (priorNodes == null || lastAt == null || priorNodes != nodeIds) return true
+            val elapsed = clockMs() - lastAt
+            return elapsed !in 0L until cooldownMs
+        }
+    }
+
+    fun recordSuccess(nodeIds: Set<String>) {
+        synchronized(lock) {
+            lastNodeIds = nodeIds.toSet()
+            lastSuccessMs = clockMs()
+        }
+    }
+}
+
 class WatchTransferWorker(
     context: Context,
     params: WorkerParameters,
@@ -52,10 +96,21 @@ class WatchTransferWorker(
 
     companion object {
         private const val WORK_NAME = "WatchTransferWorker"
+        internal const val RECOVERY_WORK_NAME = "WatchCourierRecovery"
         internal const val GLOW_RECOVERY_WORK_NAME = "WatchGlowRecovery"
         private const val CAPABILITY_REREAD_MS = 1_000L
+        internal const val RECONNECT_CHECKIN_COOLDOWN_MS = 60_000L
+        private const val CHECKIN_OWED_MARKER = "courier-checkin-owed"
 
         private val transferMutex = Mutex()
+        private val activeTransfers = AtomicInteger(0)
+        private val checkInOwedInMemory = AtomicBoolean(false)
+        private val recoveryLock = Any()
+        private val recoveryArmGeneration = AtomicLong(0L)
+        private val reconnectCheckInGate = ReconnectCheckInGate(
+            cooldownMs = RECONNECT_CHECKIN_COOLDOWN_MS,
+            clockMs = { SystemClock.elapsedRealtime() },
+        )
 
         /** The phone shows one number for everything the watch still holds, glows included. */
         private fun heldGlows(context: Context) = WatchGlow.windows(WatchGlow.root(context.noBackupFilesDir)).size
@@ -67,12 +122,98 @@ class WatchTransferWorker(
         internal fun needsAnotherRun(pendingGlow: Boolean, held: WatchSpoolStore.Outgoing): Boolean =
             pendingGlow || held.retry || held.ready.isNotEmpty()
 
-        private fun sendCheckIn(context: Context, node: String, held: Int) {
+        internal fun hasActionableWork(
+            captureRunning: Boolean,
+            hasOpenOrUnrecoveredSessions: Boolean,
+            hasActiveOrPendingGlow: Boolean,
+            outgoing: WatchSpoolStore.Outgoing,
+            checkInOwed: Boolean = false,
+        ): Boolean =
+            captureRunning ||
+                hasOpenOrUnrecoveredSessions ||
+                hasActiveOrPendingGlow ||
+                outgoing.ready.isNotEmpty() ||
+                outgoing.retry ||
+                checkInOwed
+
+        internal fun shouldSkipIdleTransfer(
+            outgoing: WatchSpoolStore.Outgoing,
+            pendingGlow: Boolean,
+            hasPeerContact: Boolean,
+            checkInOwed: Boolean,
+        ): Boolean =
+            outgoing.ready.isEmpty() && !outgoing.retry && !pendingGlow && hasPeerContact && !checkInOwed
+
+        internal fun finishTransferDisposition(
+            pendingGlow: Boolean,
+            outgoing: WatchSpoolStore.Outgoing,
+            postDrainCheckInFailed: Boolean,
+            checkInOwed: Boolean,
+        ): TransferDisposition =
+            if (needsAnotherRun(pendingGlow, outgoing) || postDrainCheckInFailed || checkInOwed) {
+                TransferDisposition.RETRY
+            } else {
+                TransferDisposition.SUCCESS
+            }
+
+        internal fun bumpRecoveryGeneration() {
+            synchronized(recoveryLock) {
+                recoveryArmGeneration.incrementAndGet()
+            }
+        }
+
+        internal fun checkInOwedFile(context: Context): File =
+            File(context.noBackupFilesDir, CHECKIN_OWED_MARKER)
+
+        internal fun isCheckInOwed(marker: File): Boolean = marker.isFile
+
+        private fun isCheckInOwedForContext(context: Context): Boolean =
+            checkInOwedInMemory.get() || isCheckInOwed(checkInOwedFile(context.applicationContext))
+
+        internal fun markCheckInOwed(marker: File): Boolean = runCatching {
+            marker.parentFile?.mkdirs()
+            marker.writeText("1\n")
+            true
+        }.getOrDefault(false)
+
+        internal fun clearCheckInOwed(marker: File) {
+            if (marker.exists()) runCatching { marker.delete() }
+        }
+
+        /**
+         * Updates the persisted owed-check-in marker strictly from verified courier check-in results.
+         * Returns true when a post-drain check-in failed so callers fail closed even if disk marker
+         * persistence also fails (e.g. ENOSPC), and bumps the recovery generation so any racing
+         * idle-cancellation inspection aborts.
+         */
+        internal fun updateCheckInOwedState(
+            marker: File,
+            peerReached: Boolean,
+            postDrainAttempted: Boolean,
+            postDrainSucceeded: Boolean,
+            onOwedRecorded: () -> Unit = { bumpRecoveryGeneration() },
+        ): Boolean {
+            if (postDrainAttempted) {
+                if (postDrainSucceeded) {
+                    clearCheckInOwed(marker)
+                    return false
+                }
+                markCheckInOwed(marker)
+                onOwedRecorded()
+                return true
+            }
+            if (peerReached) {
+                clearCheckInOwed(marker)
+            }
+            return false
+        }
+
+        private fun sendCheckIn(context: Context, node: String, held: Int): Boolean =
             runCatching {
                 val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT, WatchCourierProtocol.PROTOCOL_VERSION, held).encode()
                 WearTaskPolicy.await(5) { Wearable.getMessageClient(context).sendMessage(node, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
-            }
-        }
+                true
+            }.getOrDefault(false)
 
         /**
          * Asks the phone to check in now, without starting or replacing a transfer. The transfer
@@ -94,6 +235,26 @@ class WatchTransferWorker(
             }.apply { isDaemon = true; name = "solstone-check-in" }.start()
         }
 
+        /**
+         * Synchronous reconnect check-in for idle capability callbacks. Runs on the listener's
+         * background callback thread so the service binding stays alive through the refresh.
+         */
+        fun checkInOnReconnect(context: Context, nodes: Collection<Node>) {
+            val app = context.applicationContext
+            val connected = nodes.map { DiscoveredCourierPeer(it.id, it.isNearby) }
+            val nodeIds = connected.mapTo(HashSet()) { it.nodeId }
+            if (nodeIds.isEmpty()) return
+            val hasPeerContact = runCatching { WatchPeerStatusStore(app).read().contactAt != null }.getOrDefault(false)
+            if (!reconnectCheckInGate.shouldAttempt(nodeIds, hasPeerContact)) return
+            val target = WatchTransferPlanner.peer(connected, nodeIds) ?: return
+            val held = heldItemCount(WatchSpoolStore(app), WatchGlow.root(app.noBackupFilesDir))
+            val glowRequested = runCatching { GlowCourier.request(app, target) }.isSuccess
+            val checkInSent = sendCheckIn(app, target, held)
+            if (glowRequested && checkInSent) {
+                reconnectCheckInGate.recordSuccess(nodeIds)
+            }
+        }
+
         fun recoverGlow(context: Context) {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 GLOW_RECOVERY_WORK_NAME,
@@ -106,14 +267,137 @@ class WatchTransferWorker(
             WorkManager.getInstance(context).cancelUniqueWork(GLOW_RECOVERY_WORK_NAME)
         }
 
-        fun enqueue(context: Context, urgent: Boolean = false) {
-            // A persisted fallback also recovers an unfinished recording after process loss/reboot.
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                "WatchCourierRecovery", ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<WatchTransferWorker>(15, TimeUnit.MINUTES).build(),
+        /**
+         * Persists the 15-minute crash/reboot recovery fallback with a 15-minute initial delay so
+         * active capture and pending transfers recover unattended without launching a duplicate t=0 run.
+         */
+        fun armRecovery(context: Context) {
+            val app = context.applicationContext
+            synchronized(recoveryLock) {
+                recoveryArmGeneration.incrementAndGet()
+                WorkManager.getInstance(app).enqueueUniquePeriodicWork(
+                    RECOVERY_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    PeriodicWorkRequestBuilder<WatchTransferWorker>(15, TimeUnit.MINUTES)
+                        .setInitialDelay(15, TimeUnit.MINUTES)
+                        .build(),
+                )
+            }
+        }
+
+        /**
+         * True only when transfer() has work it can immediately recover, deliver, or acknowledge.
+         * Excludes live in-process audio/Glow capture so reconnects and activity opens do not launch
+         * a no-op worker or bypass synchronous reconnect refreshes.
+         */
+        internal fun hasDeliverableWork(
+            context: Context,
+            spoolStore: WatchSpoolStore = WatchSpoolStore(context.applicationContext),
+            glowRoot: File = WatchGlow.root(context.applicationContext.noBackupFilesDir),
+            readOutgoing: (WatchSpoolStore) -> WatchSpoolStore.Outgoing = { it.outgoing() },
+            readCheckInOwed: () -> Boolean = { isCheckInOwedForContext(context.applicationContext) },
+        ): Boolean {
+            if (spoolStore.hasAbandonedSessions()) return true
+            val outgoing = readOutgoing(spoolStore)
+            if (outgoing.ready.isNotEmpty() || outgoing.retry) return true
+            if (WatchSessions.hasRecoverableOrSealed(glowRoot)) return true
+            return readCheckInOwed()
+        }
+
+        internal fun hasPendingWork(
+            context: Context,
+            spoolStore: WatchSpoolStore = WatchSpoolStore(context.applicationContext),
+            glowRoot: File = WatchGlow.root(context.applicationContext.noBackupFilesDir),
+            isCaptureRunning: () -> Boolean = { WearCaptureForegroundService.isRunning },
+            readOutgoing: (WatchSpoolStore) -> WatchSpoolStore.Outgoing = { it.outgoing() },
+            readCheckInOwed: () -> Boolean = { isCheckInOwedForContext(context.applicationContext) },
+        ): Boolean {
+            if (isCaptureRunning()) return true
+            // Check open/unrecovered sessions before outgoing() because sealSessionBundle writes
+            // bundle_<id>.bin before retiring sessions/<id>.
+            val hasSessions = spoolStore.hasOpenOrUnrecoveredSessions()
+            if (hasSessions) return true
+            val outgoing = readOutgoing(spoolStore)
+            val hasGlow = WatchSessions.hasActiveOrPending(glowRoot)
+            return hasActionableWork(
+                captureRunning = false,
+                hasOpenOrUnrecoveredSessions = false,
+                hasActiveOrPendingGlow = hasGlow,
+                outgoing = outgoing,
+                checkInOwed = readCheckInOwed(),
             )
+        }
+
+        /**
+         * Cancels periodic WatchCourierRecovery only when the watch is completely idle.
+         * Disk inspection runs outside recoveryLock; an active-transfer guard and a generation
+         * counter abort cancellation if a transfer is in flight or armRecovery()/post-drain
+         * check-in failure ran concurrently.
+         */
+        internal fun cancelRecoveryIfIdle(
+            context: Context,
+            spoolStore: WatchSpoolStore = WatchSpoolStore(context.applicationContext),
+            glowRoot: File = WatchGlow.root(context.applicationContext.noBackupFilesDir),
+            isCaptureRunning: () -> Boolean = { WearCaptureForegroundService.isRunning },
+            readOutgoing: (WatchSpoolStore) -> WatchSpoolStore.Outgoing = { it.outgoing() },
+            readCheckInOwed: () -> Boolean = { isCheckInOwedForContext(context.applicationContext) },
+            isTransferInFlight: () -> Boolean = { activeTransfers.get() > 0 },
+            allowDuringActiveTransfer: Boolean = false,
+        ): Boolean {
+            val app = context.applicationContext
+            if (!allowDuringActiveTransfer && isTransferInFlight()) return false
+            val genBefore = recoveryArmGeneration.get()
+            if (
+                hasPendingWork(
+                    context = app,
+                    spoolStore = spoolStore,
+                    glowRoot = glowRoot,
+                    isCaptureRunning = isCaptureRunning,
+                    readOutgoing = readOutgoing,
+                    readCheckInOwed = readCheckInOwed,
+                )
+            ) {
+                return false
+            }
+            synchronized(recoveryLock) {
+                if (!allowDuringActiveTransfer && isTransferInFlight()) return false
+                if (recoveryArmGeneration.get() != genBefore) return false
+                if (isCaptureRunning() || WatchSessions.hasLive()) return false
+                WorkManager.getInstance(app).cancelUniqueWork(RECOVERY_WORK_NAME)
+                return true
+            }
+        }
+
+        fun enqueueIfPending(context: Context, urgent: Boolean = false): Boolean {
+            val app = context.applicationContext
+            return when {
+                hasDeliverableWork(app) -> {
+                    enqueue(app, urgent = urgent)
+                    true
+                }
+                hasPendingWork(app) -> {
+                    armRecovery(app)
+                    false
+                }
+                else -> {
+                    cancelRecoveryIfIdle(app)
+                    false
+                }
+            }
+        }
+
+        fun enqueueIfPendingAsync(context: Context, urgent: Boolean = false) {
+            val app = context.applicationContext
+            Thread {
+                runCatching { enqueueIfPending(app, urgent = urgent) }
+            }.apply { isDaemon = true; name = "solstone-wear-pending-check" }.start()
+        }
+
+        fun enqueue(context: Context, urgent: Boolean = false) {
+            val app = context.applicationContext
+            armRecovery(app)
             val req = OneTimeWorkRequestBuilder<WatchTransferWorker>().build()
-            WorkManager.getInstance(context).enqueueUniqueWork(
+            WorkManager.getInstance(app).enqueueUniqueWork(
                 WORK_NAME,
                 if (urgent) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 req,
@@ -132,11 +416,51 @@ class WatchTransferWorker(
                 activeChannel.getAndSet(null)?.close()
             }
         }
+        activeTransfers.incrementAndGet()
         try {
             val store = WatchSpoolStore(applicationContext)
-            store.recoverAbandonedSessions()
-            val outgoing = store.outgoing()
             val root = WatchGlow.root(applicationContext.noBackupFilesDir)
+            val owedMarker = checkInOwedFile(applicationContext)
+            store.recoverAbandonedSessions()
+            val recovered = WatchSessions.recover(root)
+            val outgoing = store.outgoing()
+            val initialPendingGlow = !recovered || WatchGlow.windows(root).isNotEmpty()
+            val hasPeerContact = runCatching { WatchPeerStatusStore(applicationContext).read().contactAt != null }.getOrDefault(false)
+
+            fun finishTransfer(postDrainCheckInFailed: Boolean): Result {
+                val finalOutgoing = store.outgoing()
+                val finalPendingGlow = !recovered || WatchGlow.windows(root).isNotEmpty()
+                val disposition = finishTransferDisposition(
+                    pendingGlow = finalPendingGlow,
+                    outgoing = finalOutgoing,
+                    postDrainCheckInFailed = postDrainCheckInFailed,
+                    checkInOwed = isCheckInOwedForContext(applicationContext),
+                )
+                return when (disposition) {
+                    TransferDisposition.RETRY -> Result.retry()
+                    TransferDisposition.SUCCESS -> {
+                        cancelRecoveryIfIdle(
+                            context = applicationContext,
+                            spoolStore = store,
+                            glowRoot = root,
+                            readCheckInOwed = { isCheckInOwedForContext(applicationContext) },
+                            allowDuringActiveTransfer = true,
+                        )
+                        Result.success()
+                    }
+                }
+            }
+
+            if (
+                shouldSkipIdleTransfer(
+                    outgoing = outgoing,
+                    pendingGlow = initialPendingGlow,
+                    hasPeerContact = hasPeerContact,
+                    checkInOwed = isCheckInOwedForContext(applicationContext),
+                )
+            ) {
+                return@withContext finishTransfer(postDrainCheckInFailed = false)
+            }
 
             val connected = try {
                 WearTaskPolicy.await(5) { Wearable.getNodeClient(applicationContext).connectedNodes }
@@ -148,7 +472,7 @@ class WatchTransferWorker(
 
             // The check-in goes first: it can wake a phone that hasn't yet said it takes watch recordings.
             val checkedIn = WatchTransferPlanner.peer(connected, connectedNodes)
-            if (checkedIn != null) sendCheckIn(applicationContext, checkedIn, heldItemCount(store, root))
+            val checkedInOk = checkedIn != null && sendCheckIn(applicationContext, checkedIn, heldItemCount(store, root))
 
             val capableNodes = WatchTransferPlanner.capableNodes(connected, pause = { delay(CAPABILITY_REREAD_MS) }) {
                 try {
@@ -163,8 +487,13 @@ class WatchTransferWorker(
                 }
             }
             val peer = WatchTransferPlanner.peer(connected, capableNodes)
-            if (peer != null && peer != checkedIn) sendCheckIn(applicationContext, peer, heldItemCount(store, root))
-            val recovered = app.solstone.observer.wear.WatchSessions.recover(root)
+            var peerCheckInOk = peer != null && (
+                if (peer == checkedIn) checkedInOk
+                else sendCheckIn(applicationContext, peer, heldItemCount(store, root))
+                )
+
+            var glowPostDrainAttempted = false
+            var glowPostDrainSucceeded = false
             if (peer != null) {
                 runCatching { GlowCourier.request(applicationContext, peer) }
                 val before = heldGlows(applicationContext)
@@ -173,9 +502,12 @@ class WatchTransferWorker(
                     if (!runCatching { GlowCourier.send(applicationContext, window, peer, activeChannel) }.getOrDefault(false)) break
                 }
                 // The first check-in counted these; say what is left so the phone doesn't show them as still here.
-                if (heldGlows(applicationContext) != before) sendCheckIn(applicationContext, peer, heldItemCount(store, root))
+                if (heldGlows(applicationContext) != before) {
+                    glowPostDrainAttempted = true
+                    glowPostDrainSucceeded = sendCheckIn(applicationContext, peer, heldItemCount(store, root))
+                    peerCheckInOk = glowPostDrainSucceeded
+                }
             }
-            val pendingGlow = !recovered || WatchGlow.windows(root).isNotEmpty()
             val plan = WatchTransferPlanner.plan(
                 stagedBundles = outgoing.ready.map { it.second },
                 reachableCapabilityNodes = if (peer != null) setOf(peer) else capableNodes,
@@ -185,9 +517,23 @@ class WatchTransferWorker(
             )
 
             val destinationNode = plan.destinationNodeId
-                ?: return@withContext if (needsAnotherRun(pendingGlow, outgoing)) Result.retry() else Result.success()
+            if (destinationNode == null) {
+                val postDrainFailed = updateCheckInOwedState(
+                    marker = owedMarker,
+                    peerReached = peerCheckInOk,
+                    postDrainAttempted = glowPostDrainAttempted,
+                    postDrainSucceeded = glowPostDrainSucceeded,
+                )
+                if (postDrainFailed) {
+                    checkInOwedInMemory.set(true)
+                } else if (peerCheckInOk || (glowPostDrainAttempted && glowPostDrainSucceeded)) {
+                    checkInOwedInMemory.set(false)
+                }
+                return@withContext finishTransfer(postDrainCheckInFailed = postDrainFailed)
+            }
 
             val fileMap = outgoing.ready.associate { it.second.bundleId to it.first }
+            var sentAnyBundles = false
 
             for (staged in plan.bundlesToSend) {
                 ensureActive()
@@ -249,6 +595,7 @@ class WatchTransferWorker(
                                 val receipt = receivedReceipt.get()
                                 if (receipt != null && store.deleteBundle(file, receipt)) {
                                     transferSucceeded = true
+                                    sentAnyBundles = true
                                 }
                             }
                         } finally {
@@ -270,10 +617,34 @@ class WatchTransferWorker(
                 }
             }
 
-            if (needsAnotherRun(pendingGlow, store.outgoing())) Result.retry() else Result.success()
+            var audioPostDrainAttempted = false
+            var audioPostDrainSucceeded = false
+            if (sentAnyBundles) {
+                audioPostDrainAttempted = true
+                audioPostDrainSucceeded = sendCheckIn(applicationContext, destinationNode, heldItemCount(store, root))
+            }
+            val audioSupersedesGlow = audioPostDrainAttempted && audioPostDrainSucceeded && destinationNode == peer
+            val postDrainAttempted = glowPostDrainAttempted || audioPostDrainAttempted
+            val postDrainSucceeded =
+                (audioSupersedesGlow || !glowPostDrainAttempted || glowPostDrainSucceeded) &&
+                    (!audioPostDrainAttempted || audioPostDrainSucceeded)
+            val audioVerified = audioPostDrainAttempted && audioPostDrainSucceeded
+            val postDrainFailed = updateCheckInOwedState(
+                marker = owedMarker,
+                peerReached = peerCheckInOk || audioVerified,
+                postDrainAttempted = postDrainAttempted,
+                postDrainSucceeded = postDrainSucceeded,
+            )
+            if (postDrainFailed) {
+                checkInOwedInMemory.set(true)
+            } else if (peerCheckInOk || audioVerified || (postDrainAttempted && postDrainSucceeded)) {
+                checkInOwedInMemory.set(false)
+            }
+            finishTransfer(postDrainCheckInFailed = postDrainFailed)
         } catch (_: IOException) {
             Result.retry()
         } finally {
+            activeTransfers.decrementAndGet()
             activeChannel.getAndSet(null)?.close()
             cancellationCloser.cancelAndJoin()
         }

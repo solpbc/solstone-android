@@ -15,7 +15,13 @@ import com.google.android.gms.wearable.WearableListenerService
 class WatchCourierListenerService : WearableListenerService() {
     override fun onCapabilityChanged(capability: CapabilityInfo) {
         if (capability.name == WatchCourierProtocol.CAPABILITY_COURIER && capability.nodes.isNotEmpty()) {
-            WatchTransferWorker.enqueue(applicationContext, urgent = true)
+            if (WatchTransferWorker.hasDeliverableWork(applicationContext)) {
+                WatchTransferWorker.enqueue(applicationContext, urgent = true)
+            } else {
+                // Run synchronously while GMS holds this service binding so reconnect refreshes
+                // complete without launching WorkManager or re-arming periodic recovery.
+                WatchTransferWorker.checkInOnReconnect(applicationContext, capability.nodes)
+            }
         }
     }
     override fun onChannelOpened(channel: ChannelClient.Channel) {

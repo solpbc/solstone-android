@@ -127,6 +127,8 @@ class WatchSpoolStore internal constructor(
     private val syncOpenFrameStream: (FileOutputStream) -> Unit = { it.fd.sync() },
     private val openBundleStream: (File) -> InputStream = ::defaultOpenBundleStream,
     decodeStagedBundle: ((File) -> StagedWatchBundle?)? = null,
+    private val openFrameSyncIntervalMs: Long = OPEN_FRAME_SYNC_INTERVAL_MS,
+    private val elapsedClock: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     constructor(
         spoolDir: File,
@@ -140,6 +142,8 @@ class WatchSpoolStore internal constructor(
         syncOpenFrameStream = { it.fd.sync() },
         openBundleStream = ::defaultOpenBundleStream,
         decodeStagedBundle = null,
+        openFrameSyncIntervalMs = OPEN_FRAME_SYNC_INTERVAL_MS,
+        elapsedClock = { System.nanoTime() / 1_000_000L },
     )
 
     private val decodeStagedBundleFn: (File) -> StagedWatchBundle? =
@@ -147,6 +151,7 @@ class WatchSpoolStore internal constructor(
 
     companion object {
         val PROCESS_GENERATION: String = UUID.randomUUID().toString()
+        internal const val OPEN_FRAME_SYNC_INTERVAL_MS = 1_000L
         private const val STREAM_BUFFER_SIZE = 8192
         private val BUNDLE_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
         private val META_SESSION_ID = Regex(""""sessionId":\s*"([^"]+)"""")
@@ -183,6 +188,10 @@ class WatchSpoolStore internal constructor(
             // Active append stream for the live session's raw_frames.adts (kept open across frames).
             var openStreamSessionId: String? = null
             var openStream: FileOutputStream? = null
+            var openStreamSyncedOnce: Boolean = false
+            var openStreamDirty: Boolean = false
+            var unsyncedAudioMs: Long = 0L
+            var lastOpenStreamSyncElapsedMs: Long = 0L
 
             // Stat-validated metadata cache keyed by canonical bundle path.
             val stagedBundleCache = HashMap<String, CachedStagedBundle>()
@@ -290,16 +299,55 @@ class WatchSpoolStore internal constructor(
         }
     }
 
-    private fun closeOpenStreamLocked() {
-        val prev = shared.openStream
+    internal fun hasOpenOrUnrecoveredSessions(): Boolean = synchronized(shared.lock) {
+        if (liveSessionFile.exists()) return@synchronized true
+        sessionsDir.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }?.isNotEmpty() == true
+    }
+
+    internal fun hasAbandonedSessions(): Boolean = synchronized(shared.lock) {
+        val dirs = sessionsDir.listFiles { f -> f.isDirectory && !f.name.startsWith(".") } ?: return@synchronized false
+        dirs.any { dir ->
+            dir.name.startsWith("recovering_") || readSessionMeta(dir)?.ownerGeneration != processGeneration
+        }
+    }
+
+    private fun resetOpenStreamStateLocked() {
         shared.openStream = null
         shared.openStreamSessionId = null
-        if (prev != null) runCatching { prev.close() }
+        shared.openStreamSyncedOnce = false
+        shared.openStreamDirty = false
+        shared.unsyncedAudioMs = 0L
+        shared.lastOpenStreamSyncElapsedMs = 0L
+    }
+
+    private fun closeOpenStreamLocked(
+        syncIfDirty: Boolean,
+        propagateSyncError: Boolean,
+    ) {
+        val prev = shared.openStream
+        val wasDirty = shared.openStreamDirty
+        resetOpenStreamStateLocked()
+        if (prev == null) return
+        var syncError: IOException? = null
+        try {
+            if (syncIfDirty && wasDirty) {
+                try {
+                    syncOpenFrameStream(prev)
+                } catch (e: IOException) {
+                    if (propagateSyncError) {
+                        syncError = e
+                    }
+                }
+            }
+        } finally {
+            runCatching { prev.close() }
+        }
+        if (syncError != null) throw syncError
     }
 
     fun closeLiveSession() {
         return synchronized(shared.lock) {
-            closeOpenStreamLocked()
+            closeOpenStreamLocked(syncIfDirty = true, propagateSyncError = false)
             if (liveSessionFile.exists()) {
                 shared.liveSession = null
                 liveSessionFile.delete()
@@ -309,15 +357,17 @@ class WatchSpoolStore internal constructor(
         }
     }
 
-    private fun publishLiveSession(sessionId: String) {
-        shared.liveSession = null
-        atomicWrite(liveSessionFile, sessionId.toByteArray(Charsets.UTF_8))
-        shared.liveSession = LiveSession(sessionId)
+    internal fun publishLiveSession(sessionId: String) {
+        synchronized(shared.lock) {
+            shared.liveSession = null
+            atomicWrite(liveSessionFile, sessionId.toByteArray(Charsets.UTF_8))
+            shared.liveSession = LiveSession(sessionId)
+        }
     }
 
     fun startOpenSession(zoneId: ZoneId = ZoneId.systemDefault()): String {
         return synchronized(shared.lock) {
-            closeOpenStreamLocked()
+            closeOpenStreamLocked(syncIfDirty = true, propagateSyncError = true)
             sessionsDir.mkdirs()
             val sessionId = UUID.randomUUID().toString()
             val sessionDir = File(sessionsDir, ".creating_$sessionId")
@@ -347,6 +397,7 @@ class WatchSpoolStore internal constructor(
     fun rotateOpenSession(zoneId: ZoneId = ZoneId.systemDefault()): String {
         return synchronized(shared.lock) {
             val previousId = readLiveSessionId() ?: throw IOException("Missing active session")
+            closeOpenStreamLocked(syncIfDirty = true, propagateSyncError = true)
             startOpenSession(zoneId)
             return previousId
         }
@@ -359,7 +410,7 @@ class WatchSpoolStore internal constructor(
                 return false
             }
             if (shared.openStreamSessionId == sessionId) {
-                closeOpenStreamLocked()
+                closeOpenStreamLocked(syncIfDirty = false, propagateSyncError = false)
             }
             val dirs = listOf(File(sessionsDir, sessionId), File(sessionsDir, "recovering_$sessionId"))
             val existed = dirs.any { it.exists() }
@@ -375,8 +426,9 @@ class WatchSpoolStore internal constructor(
             val sessionDir = File(sessionsDir, liveId)
             val framesFile = File(sessionDir, "raw_frames.adts")
             var fos = shared.openStream
-            if (shared.openStreamSessionId != liveId || fos == null || !framesFile.exists()) {
-                closeOpenStreamLocked()
+            val switchingSession = shared.openStreamSessionId != null && shared.openStreamSessionId != liveId
+            if (switchingSession || fos == null || !framesFile.exists()) {
+                closeOpenStreamLocked(syncIfDirty = switchingSession, propagateSyncError = false)
                 if (!sessionDir.exists()) {
                     sessionDir.mkdirs()
                 }
@@ -389,10 +441,22 @@ class WatchSpoolStore internal constructor(
             }
             try {
                 fos.write(frame.data)
-                syncOpenFrameStream(fos)
+                shared.openStreamDirty = true
+                shared.unsyncedAudioMs += frame.durationMs.coerceAtLeast(0L)
+                val nowElapsed = elapsedClock()
+                val elapsedSinceSync = nowElapsed - shared.lastOpenStreamSyncElapsedMs
+                val syncDue = !shared.openStreamSyncedOnce ||
+                    shared.unsyncedAudioMs >= openFrameSyncIntervalMs ||
+                    elapsedSinceSync !in 0L until openFrameSyncIntervalMs
+                if (syncDue) {
+                    syncOpenFrameStream(fos)
+                    shared.openStreamSyncedOnce = true
+                    shared.openStreamDirty = false
+                    shared.unsyncedAudioMs = 0L
+                    shared.lastOpenStreamSyncElapsedMs = nowElapsed
+                }
             } catch (e: IOException) {
-                shared.openStream = null
-                shared.openStreamSessionId = null
+                resetOpenStreamStateLocked()
                 runCatching { fos.close() }
                 throw e
             }
@@ -520,7 +584,15 @@ class WatchSpoolStore internal constructor(
         sweepOrphanedRecoveryStaging()
         if (!sessionsDir.exists()) return
 
-        val candidateDirs = synchronized(shared.lock) { sessionsDir.listFiles { f -> f.isDirectory && !f.name.startsWith(".") } } ?: return
+        val candidateDirs = synchronized(shared.lock) {
+            val creatingOrphans = sessionsDir.listFiles { f -> f.isDirectory && f.name.startsWith(".creating_") }.orEmpty()
+            var sweptCreating = false
+            for (orphan in creatingOrphans) {
+                if (orphan.deleteRecursively()) sweptCreating = true
+            }
+            if (sweptCreating && sessionsDir.exists()) runCatching { syncDirectory(sessionsDir) }
+            sessionsDir.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }
+        } ?: return
         for (dir in candidateDirs) {
             val dirName = dir.name
             val isAlreadyClaimed = dirName.startsWith("recovering_")
@@ -531,7 +603,7 @@ class WatchSpoolStore internal constructor(
                 val meta = readSessionMeta(dir)
                 if (!isAlreadyClaimed && meta?.ownerGeneration == processGeneration) return@synchronized null
                 if (shared.openStreamSessionId == sessionId) {
-                    closeOpenStreamLocked()
+                    closeOpenStreamLocked(syncIfDirty = true, propagateSyncError = false)
                 }
                 val claimed = if (isAlreadyClaimed) dir else File(sessionsDir, "recovering_$sessionId").also {
                     if (!dir.renameTo(it)) return@synchronized null
@@ -556,6 +628,7 @@ class WatchSpoolStore internal constructor(
                 processLossDetected = true
                 if (scan.validFrameCount == 0) {
                     recordFailure(sessionId, "process_loss")
+                    retireSession(sessionId)
                     continue
                 }
                 val firstEpoch = meta?.firstFrameEpochMs ?: throw IOException("Missing recording clock")
@@ -594,7 +667,10 @@ class WatchSpoolStore internal constructor(
                     )
                 ) {
                     is SealFromRawResult.Sealed -> Unit
-                    SealFromRawResult.NoValidAudio -> recordFailure(sessionId, "process_loss")
+                    SealFromRawResult.NoValidAudio -> {
+                        recordFailure(sessionId, "process_loss")
+                        retireSession(sessionId)
+                    }
                     SealFromRawResult.RemuxFailed -> recordFailure(sessionId, "remux_failed")
                 }
             } catch (_: Exception) {

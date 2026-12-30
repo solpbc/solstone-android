@@ -6,6 +6,10 @@
 
 - the solstone app on your watch now comes in Marathi.
 
+### Changed
+
+- the solstone app on your watch now does less storage work during an audio session and stops waking up in the background when nothing is waiting to send to your phone.
+
 ### Fixed
 
 - in Burmese, times and counts on your watch could show Myanmar digits. they now use 0-9 digits.

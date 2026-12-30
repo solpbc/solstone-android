@@ -78,14 +78,21 @@ class WearCaptureForegroundService : Service() {
     private var ending = false
     private val tick = object : Runnable {
         override fun run() {
-            if (!isRunning || ending) return
+            if (!isRunning || ending || inGlow) return
             if (ContextCompat.checkSelfPermission(this@WearCaptureForegroundService, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 finish(WatchSessionEndReason.PERMISSION_FAILURE)
                 return
             }
             publish()
-            if (isRunning) handler.postDelayed(this, 1_000L)
+            scheduleTick()
         }
+    }
+
+    private fun scheduleTick() {
+        handler.removeCallbacks(tick)
+        if (!isRunning || ending || inGlow) return
+        val delayMs = captureServiceTickIntervalMs(previousState)
+        if (delayMs > 0L) handler.postDelayed(tick, delayMs)
     }
 
     override fun onCreate() {
@@ -136,6 +143,7 @@ class WearCaptureForegroundService : Service() {
                 if (hasLocation) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
             startForeground(NOTIFICATION_ID, WearOngoingActivity.build(this, CHANNEL_ID, NOTIFICATION_ID, AndroidWatchCopy.from(this).text(WatchMessage.STARTING)), type)
             isRunning = true
+            WatchTransferWorker.armRecovery(applicationContext)
             recorderSnapshot = WatchRecorderSnapshot(startSucceeded = true, startedAtEpochMs = System.currentTimeMillis(), startedAtElapsedMs = SystemClock.elapsedRealtime())
             statusStore.write(WatchSessionState.STARTING, null, recorderSnapshot.startedAtEpochMs)
             previousState = WatchSessionState.STARTING
@@ -159,7 +167,7 @@ class WearCaptureForegroundService : Service() {
         })
         recorder!!.start()
         publish()
-        if (isRunning) handler.postDelayed(tick, 1_000L)
+        scheduleTick()
     }
 
     private fun publish() {
@@ -179,6 +187,7 @@ class WearCaptureForegroundService : Service() {
             previousState = reduction.state
             updateNotification()
             notifyStateChanged()
+            scheduleTick()
         }
     }
 
@@ -207,3 +216,10 @@ class WearCaptureForegroundService : Service() {
         super.onDestroy()
     }
 }
+
+internal fun captureServiceTickIntervalMs(state: WatchSessionState?): Long =
+    when (state) {
+        null, WatchSessionState.STARTING, WatchSessionState.INTERRUPTED -> 1_000L
+        WatchSessionState.ACTIVE, WatchSessionState.ATTENTION -> 5_000L
+        WatchSessionState.ENDED -> 0L
+    }

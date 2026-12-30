@@ -214,6 +214,8 @@ class WatchSpoolStoreTest {
         assertTrue(store2.hasLostMarker(), "Must write lost marker when bytes unusable")
         assertEquals(1, store2.listLostMarkers().size)
         assertTrue(store2.listPendingFiles().isEmpty(), "Must not recover bundle from unusable bytes")
+        assertFalse(store2.hasOpenOrUnrecoveredSessions(), "Unusable 0-valid-frame session must be retired after recording loss")
+        assertFalse(File(tempDir, "sessions/recovering_$sessionId").exists(), "Retired recovering directory must be removed")
     }
 
     @Test
@@ -307,10 +309,12 @@ class WatchSpoolStoreTest {
         val raw = File(dir, "sessions/recovering_$id/raw_frames.adts")
         assertTrue(raw.readBytes().contentEquals(frame), "failed publication discarded the raw recording")
         assertTrue(recovering.hasLostMarker())
+        assertTrue(recovering.hasOpenOrUnrecoveredSessions(), "Recoverable session must stay unrecovered until publication succeeds")
         assertTrue(blocker.delete())
         recovering.recoverAbandonedSessions()
         assertEquals(id, recovering.listStagedBundles().single().second.bundleId)
         assertFalse(raw.exists())
+        assertFalse(recovering.hasOpenOrUnrecoveredSessions())
     }
 
     @Test
@@ -388,7 +392,7 @@ class WatchSpoolStoreTest {
     }
 
     @Test
-    fun openFrameStreamReusesSingleFdWithPerFrameSyncAndClosesOnLifecycleTransitions() {
+    fun openFrameStreamReusesSingleFdWithBatchedSyncAndBoundarySyncsOnTransitions() {
         val dir = Files.createTempDirectory("watch-open-fd-reuse").toFile()
         val opens = AtomicInteger(0)
         val syncs = AtomicInteger(0)
@@ -404,6 +408,7 @@ class WatchSpoolStoreTest {
                 syncs.incrementAndGet()
                 fos.fd.sync()
             },
+            elapsedClock = { 0L },
         )
         val startEpoch = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
         val firstSession = store.startOpenSession(ZoneId.of("UTC"))
@@ -418,21 +423,25 @@ class WatchSpoolStoreTest {
             assertTrue(File(dir, "sessions/$firstSession/raw_frames.adts").length() == expectedBytes.size().toLong())
         }
         assertEquals(1, opens.get(), "Active session must open raw_frames.adts once across 50 frames")
-        assertEquals(50, syncs.get(), "Per-frame fd.sync() must run on every frame")
+        // Frame 0 (immediate) + frames 16, 32, 48 (each 1,024 ms >= 1,000 ms); frame 49 stays dirty until boundary.
+        assertEquals(4, syncs.get(), "50x64 ms frames at default 1,000 ms batching must issue 4 syncs during append")
         assertEquals(1, openedFds.size)
         assertTrue(openedFds[0].valid(), "Active session FD must remain valid across appends")
 
-        // Rotating closes the old session FD and starts a new session.
+        // Rotating syncs the dirty frame 49 once, then closes the old session FD and starts a new session.
         val rotatedOut = store.rotateOpenSession(ZoneId.of("UTC"))
         assertEquals(firstSession, rotatedOut)
+        assertEquals(5, syncs.get(), "rotateOpenSession must issue 1 explicit boundary sync for dirty stream")
         assertFalse(openedFds[0].valid(), "rotateOpenSession must close prior open stream FD")
 
+        // Appending 1 frame syncs immediately (clean stream); rotating a clean stream issues 0 redundant syncs.
         val secondSession = store.readLiveSessionId()!!
         store.appendOpenFrame(
             TimestampedAudioFrame(startEpoch + 50 * 64L, createValidAdtsFrame(payloadSize = 40), 64L),
             ZoneId.of("UTC"),
         )
         assertEquals(2, opens.get())
+        assertEquals(6, syncs.get(), "First frame of new session must sync immediately")
         assertTrue(openedFds[1].valid())
 
         // Retiring or sealing an older session must NOT close the newer live session's active FD.
@@ -450,26 +459,61 @@ class WatchSpoolStoreTest {
         assertTrue(store.retireSession("nonexistent-session"))
         assertTrue(openedFds[1].valid())
 
-        // startOpenSession() closes the prior active FD.
-        val thirdSession = store.startOpenSession(ZoneId.of("UTC"))
-        assertFalse(openedFds[1].valid(), "startOpenSession must close prior open stream FD")
+        // Rotating a clean stream issues 0 redundant boundary syncs.
+        val cleanRotated = store.rotateOpenSession(ZoneId.of("UTC"))
+        assertEquals(secondSession, cleanRotated)
+        assertEquals(6, syncs.get(), "Rotating an already-clean stream must not issue a redundant sync")
+        assertFalse(openedFds[1].valid())
+
+        // Append 2 frames (frame 0 synced, frame 1 dirty), then startOpenSession() must sync dirty stream before closing.
         store.appendOpenFrame(
             TimestampedAudioFrame(startEpoch + 51 * 64L, createValidAdtsFrame(payloadSize = 40), 64L),
             ZoneId.of("UTC"),
         )
+        store.appendOpenFrame(
+            TimestampedAudioFrame(startEpoch + 52 * 64L, createValidAdtsFrame(payloadSize = 40), 64L),
+            ZoneId.of("UTC"),
+        )
+        assertEquals(7, syncs.get())
         assertTrue(openedFds[2].valid())
+        val thirdSession = store.startOpenSession(ZoneId.of("UTC"))
+        assertEquals(8, syncs.get(), "startOpenSession over a dirty stream must sync before closing")
+        assertFalse(openedFds[2].valid(), "startOpenSession must close prior open stream FD")
 
-        // closeLiveSession() closes the active FD.
+        // Append 1 frame (clean) -> closeLiveSession() issues 0 redundant syncs.
+        store.appendOpenFrame(
+            TimestampedAudioFrame(startEpoch + 53 * 64L, createValidAdtsFrame(payloadSize = 40), 64L),
+            ZoneId.of("UTC"),
+        )
+        assertEquals(9, syncs.get())
+        assertTrue(openedFds[3].valid())
         store.closeLiveSession()
-        assertFalse(openedFds[2].valid(), "closeLiveSession must close open stream FD")
+        assertEquals(9, syncs.get(), "closeLiveSession on a clean stream must not issue a redundant sync")
+        assertFalse(openedFds[3].valid(), "closeLiveSession must close open stream FD")
 
-        // recoverAbandonedSessions() closes any stream still held for the recovered session and recovers all 50 frames.
+        // Append 2 frames (dirty) -> closeLiveSession() syncs dirty stream before closing.
+        store.startOpenSession(ZoneId.of("UTC"))
+        store.appendOpenFrame(
+            TimestampedAudioFrame(startEpoch + 54 * 64L, createValidAdtsFrame(payloadSize = 40), 64L),
+            ZoneId.of("UTC"),
+        )
+        store.appendOpenFrame(
+            TimestampedAudioFrame(startEpoch + 55 * 64L, createValidAdtsFrame(payloadSize = 40), 64L),
+            ZoneId.of("UTC"),
+        )
+        assertEquals(10, syncs.get())
+        store.closeLiveSession()
+        assertEquals(11, syncs.get(), "closeLiveSession over a dirty stream must sync before closing")
+        assertFalse(openedFds[4].valid())
+
+        // recoverAbandonedSessions() syncs a dirty open stream via the recoverer's sync hook before closing FD.
         val recDir = Files.createTempDirectory("watch-open-fd-recover").toFile()
         val recFds = mutableListOf<java.io.FileDescriptor>()
         val recStore = WatchSpoolStore(
             spoolDir = recDir,
             processGeneration = "p-orig",
             openFrameStream = { file -> FileOutputStream(file, true).also { recFds += it.fd } },
+            elapsedClock = { 0L },
         )
         recStore.startOpenSession(ZoneId.of("UTC"))
         for (i in 0 until 50) {
@@ -483,8 +527,18 @@ class WatchSpoolStoreTest {
             m4a.writeBytes(adts.readBytes())
             AacRemux(sampleDurationMs = 50 * 64L, outputBytes = adts.length())
         }
-        val recoverer = WatchSpoolStore(recDir, remuxer = copyRemuxer, processGeneration = "p-next")
+        val recovererSyncs = AtomicInteger(0)
+        val recoverer = WatchSpoolStore(
+            spoolDir = recDir,
+            remuxer = copyRemuxer,
+            processGeneration = "p-next",
+            syncOpenFrameStream = { fos ->
+                recovererSyncs.incrementAndGet()
+                fos.fd.sync()
+            },
+        )
         recoverer.recoverAbandonedSessions()
+        assertEquals(1, recovererSyncs.get(), "recoverAbandonedSessions must sync dirty open stream before closing FD")
         assertFalse(recFds.single().valid(), "recoverAbandonedSessions must close active FD before claiming session")
         val recovered = recoverer.listStagedBundles().single()
         val decoded = WatchCourierCodec.decodeBundle(recovered.first.readBytes().inputStream())
@@ -496,10 +550,144 @@ class WatchSpoolStoreTest {
     }
 
     @Test
+    fun batchedSyncHonorsElapsedClockBoundaryErrorsReopenPrecedenceAndOrphanSweep() {
+        val startEpoch = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
+
+        // 1. Sparse-frame elapsed-clock trigger: 999 ms does NOT sync, 1_000 ms DOES sync.
+        val sparseDir = Files.createTempDirectory("watch-sparse-sync").toFile()
+        var nowElapsed = 0L
+        val sparseSyncs = AtomicInteger(0)
+        val sparseStore = WatchSpoolStore(
+            spoolDir = sparseDir,
+            processGeneration = "p-sparse",
+            syncOpenFrameStream = { fos ->
+                sparseSyncs.incrementAndGet()
+                fos.fd.sync()
+            },
+            elapsedClock = { nowElapsed },
+        )
+        sparseStore.startOpenSession(ZoneId.of("UTC"))
+        sparseStore.appendOpenFrame(TimestampedAudioFrame(startEpoch, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        assertEquals(1, sparseSyncs.get(), "Frame 0 must sync immediately")
+        nowElapsed = 999L
+        sparseStore.appendOpenFrame(TimestampedAudioFrame(startEpoch + 999L, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        assertEquals(1, sparseSyncs.get(), "999 ms elapsed with < 1,000 ms unsynced audio must not sync")
+        nowElapsed = 1_000L
+        sparseStore.appendOpenFrame(TimestampedAudioFrame(startEpoch + 1_000L, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        assertEquals(2, sparseSyncs.get(), "1,000 ms elapsed must trigger sync even with < 1,000 ms audio")
+        sparseStore.closeLiveSession()
+
+        // 2. Sync IOException during closeLiveSession closes FD and removes live_session without throwing;
+        //    sync IOException during rotateOpenSession closes FD, propagates, and creates no new session.
+        val errDir = Files.createTempDirectory("watch-boundary-sync-err").toFile()
+        val errFds = mutableListOf<java.io.FileDescriptor>()
+        var failBoundarySync = false
+        val errStore = WatchSpoolStore(
+            spoolDir = errDir,
+            processGeneration = "p-err",
+            openFrameStream = { file -> FileOutputStream(file, true).also { errFds += it.fd } },
+            syncOpenFrameStream = { fos ->
+                if (failBoundarySync) {
+                    failBoundarySync = false
+                    throw IOException("injected boundary sync failure")
+                }
+                fos.fd.sync()
+            },
+            elapsedClock = { 0L },
+        )
+        val closeErrSession = errStore.startOpenSession(ZoneId.of("UTC"))
+        errStore.appendOpenFrame(TimestampedAudioFrame(startEpoch, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        errStore.appendOpenFrame(TimestampedAudioFrame(startEpoch + 64L, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        failBoundarySync = true
+        errStore.closeLiveSession()
+        assertFalse(errFds[0].valid(), "closeLiveSession must close FD even when boundary sync throws")
+        assertEquals(null, errStore.readLiveSessionId(), "closeLiveSession must delete live_session even on sync IOException")
+        assertFalse(File(errDir, "live_session").exists())
+        errStore.retireSession(closeErrSession)
+
+        val rotateErrSession = errStore.startOpenSession(ZoneId.of("UTC"))
+        errStore.appendOpenFrame(TimestampedAudioFrame(startEpoch, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        errStore.appendOpenFrame(TimestampedAudioFrame(startEpoch + 64L, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        val sessionDirsBefore = File(errDir, "sessions").listFiles().orEmpty().map { it.name }.toSet()
+        failBoundarySync = true
+        assertFailsWith<IOException> {
+            errStore.rotateOpenSession(ZoneId.of("UTC"))
+        }
+        assertFalse(errFds[1].valid(), "rotateOpenSession must close FD on boundary sync failure")
+        assertEquals(rotateErrSession, errStore.readLiveSessionId(), "rotateOpenSession failure must not create a new live session")
+        assertEquals(
+            sessionDirsBefore,
+            File(errDir, "sessions").listFiles().orEmpty().map { it.name }.toSet(),
+            "rotateOpenSession failure must not create an empty next session dir",
+        )
+        errStore.closeLiveSession()
+
+        // 3. Reopen precedence: switching from dirty sessionA to newly published sessionB (without raw_frames.adts)
+        //    must sync sessionA before closing its FD.
+        val switchDir = Files.createTempDirectory("watch-reopen-switch").toFile()
+        val syncedFds = mutableListOf<java.io.FileDescriptor>()
+        val switchFds = mutableListOf<java.io.FileDescriptor>()
+        val switchStore = WatchSpoolStore(
+            spoolDir = switchDir,
+            processGeneration = "p-switch",
+            openFrameStream = { file -> FileOutputStream(file, true).also { switchFds += it.fd } },
+            syncOpenFrameStream = { fos ->
+                syncedFds += fos.fd
+                fos.fd.sync()
+            },
+            elapsedClock = { 0L },
+        )
+        switchStore.startOpenSession(ZoneId.of("UTC"))
+        switchStore.appendOpenFrame(TimestampedAudioFrame(startEpoch, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        switchStore.appendOpenFrame(TimestampedAudioFrame(startEpoch + 64L, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        assertEquals(1, syncedFds.size)
+        val fdA = switchFds[0]
+        assertTrue(fdA.valid())
+
+        val sessionB = "session-b-no-frames-yet"
+        assertTrue(File(switchDir, "sessions/$sessionB").mkdirs())
+        assertFalse(File(switchDir, "sessions/$sessionB/raw_frames.adts").exists())
+        switchStore.publishLiveSession(sessionB)
+
+        switchStore.appendOpenFrame(TimestampedAudioFrame(startEpoch + 128L, createValidAdtsFrame(40), 64L), ZoneId.of("UTC"))
+        assertFalse(fdA.valid(), "Old session FD must be closed on session switch")
+        assertEquals(3, syncedFds.size, "Expected sessionA frame 0, sessionA boundary sync, and sessionB frame 0 sync")
+        assertTrue(syncedFds[1] === fdA, "Switching to sessionB without raw_frames.adts must sync dirty sessionA first")
+        assertTrue(syncedFds[2] === switchFds[1], "New sessionB frame 0 must sync immediately")
+        switchStore.closeLiveSession()
+
+        // 4. Dead .creating_* orphan is ignored by hasOpenOrUnrecoveredSessions() and swept by recoverAbandonedSessions();
+        //    a real non-dot sessions/<id> returns true; hasAbandonedSessions() excludes live same-process sessions.
+        val orphanDir = Files.createTempDirectory("watch-creating-orphan").toFile()
+        val orphanStore = WatchSpoolStore(orphanDir, processGeneration = "p-orphan")
+        val deadCreating = File(orphanDir, "sessions/.creating_crashed-id").apply { mkdirs() }
+        File(deadCreating, "unclean").writeText("unclean\n")
+        assertFalse(orphanStore.hasOpenOrUnrecoveredSessions(), "Dead .creating_* dir must not count as open/unrecovered")
+        assertFalse(orphanStore.hasAbandonedSessions(), "Dead .creating_* dir must not count as abandoned")
+        val liveOwn = orphanStore.startOpenSession(ZoneId.of("UTC"))
+        assertTrue(orphanStore.hasOpenOrUnrecoveredSessions(), "Live session must count as open/unrecovered")
+        assertFalse(orphanStore.hasAbandonedSessions(), "Live same-process session must not count as abandoned")
+        val nextProcessStore = WatchSpoolStore(orphanDir, processGeneration = "p-orphan-next")
+        assertTrue(nextProcessStore.hasAbandonedSessions(), "Prior-process session must count as abandoned")
+        orphanStore.closeLiveSession()
+        orphanStore.retireSession(liveOwn)
+        val realSession = File(orphanDir, "sessions/real-abandoned").apply { mkdirs() }
+        assertTrue(orphanStore.hasOpenOrUnrecoveredSessions(), "Non-dot sessions/<id> must count as open/unrecovered")
+        assertTrue(orphanStore.hasAbandonedSessions(), "Non-dot session without matching ownerGeneration must count as abandoned")
+        assertTrue(realSession.deleteRecursively())
+        assertFalse(orphanStore.hasOpenOrUnrecoveredSessions())
+        assertFalse(orphanStore.hasAbandonedSessions())
+
+        orphanStore.recoverAbandonedSessions()
+        assertFalse(deadCreating.exists(), "recoverAbandonedSessions must sweep dead .creating_* orphans")
+    }
+
+    @Test
     fun recreatedSessionDirAndWriteErrorReopenCleanly() {
         val dir = Files.createTempDirectory("watch-open-fd-recreate").toFile()
         val openedFds = mutableListOf<java.io.FileDescriptor>()
         var failNextSync = false
+        var nowElapsed = 0L
         val store = WatchSpoolStore(
             spoolDir = dir,
             processGeneration = "p-rec",
@@ -511,6 +699,7 @@ class WatchSpoolStoreTest {
                 }
                 fos.fd.sync()
             },
+            elapsedClock = { nowElapsed },
         )
         val startEpoch = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
         val sessionId = store.startOpenSession(ZoneId.of("UTC"))
@@ -533,7 +722,8 @@ class WatchSpoolStoreTest {
         assertTrue(File(sessionDir, "raw_frames.adts").readBytes().contentEquals(frameAfterRecreate))
         assertTrue(File(sessionDir, "session_meta.json").isFile, "session_meta.json must be rewritten after recreation")
 
-        // Injected IOException during sync closes the failed stream, propagates, and allows recovery on next append.
+        // Advance elapsed clock past sync interval so the next append triggers sync and exercises IOException recovery.
+        nowElapsed += WatchSpoolStore.OPEN_FRAME_SYNC_INTERVAL_MS
         failNextSync = true
         var threwIo = false
         try {

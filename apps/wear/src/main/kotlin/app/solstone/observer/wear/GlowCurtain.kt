@@ -358,6 +358,7 @@ internal class GlowCurtain(
             checkpointInFlight = AtomicBoolean(false)
             capture = WatchSessions.open(root)
             WatchTransferWorker.recoverGlow(host.applicationContext)
+            WatchTransferWorker.armRecovery(host.applicationContext)
             switch(!choices.tapping)
             postDelayed(checkpoint, 1000)
         } catch (_: Exception) {
@@ -610,6 +611,28 @@ internal object WatchSessions {
     @Synchronized fun open(root: java.io.File) =
         GlowCapture.watch(root, OffsetDateTime.now()).also { live.add(it.id) }
 
+    @Synchronized fun hasLive(): Boolean = live.isNotEmpty()
+
+    fun hasActiveOrPending(root: java.io.File): Boolean {
+        // Check in seal order (live -> active -> sealed) so a concurrent move from active/ to sealed/
+        // cannot slip past both checks.
+        synchronized(this) {
+            if (live.isNotEmpty()) return true
+            val hasActive = root.resolve("active").listFiles().orEmpty()
+                .any { it.isDirectory && it.resolve("opened").isFile }
+            if (hasActive) return true
+        }
+        return WatchGlow.windows(root).isNotEmpty()
+    }
+
+    fun hasRecoverableOrSealed(root: java.io.File): Boolean {
+        val hasRecoverableActive = synchronized(this) {
+            root.resolve("active").listFiles().orEmpty()
+                .any { it.isDirectory && it.name !in live && it.resolve("opened").isFile }
+        }
+        return hasRecoverableActive || WatchGlow.windows(root).isNotEmpty()
+    }
+
     @Synchronized fun release(
         session: GlowCapture,
         root: java.io.File? = null,
@@ -630,7 +653,14 @@ internal object WatchSessions {
         val abandoned = synchronized(this) {
             root.resolve("active").listFiles().orEmpty().filter { it.name !in live }
         }
-        GlowCapture.recover(root) { it in abandoned }
+        val ok = GlowCapture.recover(root) { it in abandoned }
+        for (dir in abandoned) {
+            if (dir.isDirectory && !dir.resolve("opened").isFile) {
+                val stillNotLive = synchronized(this) { dir.name !in live }
+                if (stillNotLive) runCatching { dir.deleteRecursively() }
+            }
+        }
+        ok
     }
 }
 
