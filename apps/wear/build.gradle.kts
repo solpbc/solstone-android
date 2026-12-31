@@ -13,8 +13,8 @@ android {
         applicationId = "app.solstone.observer.phone"
         minSdk = 30
         targetSdk = 36
-        versionCode = 73
-        versionName = "1.0.11"
+        versionCode = 75
+        versionName = "1.0.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

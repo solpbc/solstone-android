@@ -6,13 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.87] - 2026-12-31
+
 ### Fixed
 
 - when you open a source or an import from "add more", going back now takes you to the same place in your search results.
-- folders and screenshots now tell you when you need a journal before you can set them up.
+- before you've connected a journal, the folders and screenshots pages now say "needs a journal" instead of "ready to set up".
 - with large text, tapping "show me where" could open the instructions below the screen. now they scroll into view.
-- when you switched a calendar off, events still waiting on your phone could go to your journal. now they stay out. what's already in your journal stays there.
-- after you paired with a new journal, an unfinished calendar import could continue before you confirmed the new event count. now it waits. events already queued can still go through.
+- when you switched off one of your calendars, events still waiting on your phone could go to your journal. now, switching one off keeps them out. what's already in your journal stays there.
+- after you paired with a new journal, an unfinished calendar import could continue before you confirmed the new event count. now it waits until you do, then carries on. events already queued can still go to the new journal.
 
 ## [2.1.86] - 2026-12-30
 
