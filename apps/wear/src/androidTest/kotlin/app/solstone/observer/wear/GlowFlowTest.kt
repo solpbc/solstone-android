@@ -26,7 +26,9 @@ class GlowFlowTest {
             android.os.ParcelFileDescriptor.AutoCloseInputStream(run.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
         // A freshly booted emulator reports AC power, and Wear SysUI raises its full-screen
         // charging screen once its trays finish initializing. That can land mid-flow and
-        // stop the activity, which closes glow. Report unplugged for this flow only.
+        // stop the activity, which closes glow. Report unplugged and stay that way: handing
+        // power back raises the same screen over whichever test launches next, which then
+        // never finishes. The managed device starts clean on every run.
         shell("dumpsys battery unplug")
         try {
             ActivityScenario.launch(WearMainActivity::class.java).use { scenario ->
@@ -247,7 +249,6 @@ class GlowFlowTest {
             cache.delete()
             target.getSharedPreferences("glow", 0).edit().clear().commit()
             target.getSharedPreferences("glow-choices", 0).edit().clear().commit()
-            shell("dumpsys battery reset")
         }
     }
 
