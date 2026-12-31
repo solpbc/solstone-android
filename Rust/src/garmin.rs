@@ -3,6 +3,7 @@
 
 use serde_json::{Value, json};
 use solstone_core_garmin_glow::{HEADER, Kind, Message, Problem, Took, leave, receive, standing};
+use solstone_core_ogg_opus::prepare_rest;
 use std::path::Path;
 
 const RECEIVE: u8 = 0;
@@ -78,6 +79,37 @@ pub unsafe extern "C" fn solstone_garmin_glow(
 ) -> i32 {
     // SAFETY: the same contract as this function's own.
     unsafe { crate::notice::answer_bytes(data, len, out_ptr, out_len, answer) }
+}
+
+fn rest(clip: &[u8]) -> Vec<u8> {
+    let Some(sound) = prepare_rest(clip) else {
+        return vec![0];
+    };
+    [
+        &[1 + u8::from(sound.damaged)][..],
+        &sound.skipped.to_be_bytes(),
+        &sound.samples.to_be_bytes(),
+        &sound.bytes,
+    ]
+    .concat()
+}
+
+/// Makes the end of a recorded clip playable when its start went to another phone. The answer is one
+/// byte, 0 when no sound is left and 2 when whole pages had to be left out, or else 1. After 1 or 2
+/// come how much of the clip was before it and how long it is, both as 8 bytes in samples at 48 kHz,
+/// and then the sound. Returns 0 when it gave up. Free the answer with `solstone_notice_free`.
+///
+/// # Safety
+/// As `solstone_notice_dispatch_json`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn solstone_garmin_rest(
+    data: *const u8,
+    len: usize,
+    out_ptr: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the same contract as this function's own.
+    unsafe { crate::notice::answer_bytes(data, len, out_ptr, out_len, rest) }
 }
 
 #[cfg(test)]

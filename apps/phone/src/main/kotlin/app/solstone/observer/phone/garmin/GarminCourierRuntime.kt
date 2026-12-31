@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import app.solstone.core.rust.GarminGlowInbox
+import app.solstone.core.rust.GarminRest
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.core.watch.courier.DecodedBundle
 import app.solstone.core.watch.courier.GarminSlabSpool
@@ -329,7 +330,7 @@ object GarminCourierRuntime {
         if (!GarminSlv3Protocol.isSlv3(rawBytes)) return false
 
         val spoolDir = File(appCtx.noBackupFilesDir, "garmin_slabs")
-        val spool = GarminSlabSpool(spoolDir) { bundle ->
+        val spool = GarminSlabSpool(spoolDir, ::playableGarminRest, { PhoneDiagLog.appendRaw("kind=garmin action=set_aside") }) { bundle ->
             commitToWatchCustody(appCtx, bundle)
         }
         val action = spool.onSlab(device.deviceIdentifier, rawBytes)
@@ -351,6 +352,7 @@ object GarminCourierRuntime {
             return false
         }
         if (action.rejectedReason != null) return false
+        if (action.heldWithoutStart) PhoneDiagLog.appendRaw("kind=garmin action=held_without_start")
 
         recordGarminRoutineSlabContact(
             contactStore = contactStore,
@@ -622,6 +624,14 @@ object GarminCourierRuntime {
 }
 
 internal const val GARMIN_SLAB_CONTACT_PERSIST_INTERVAL_MS = 30_000L
+
+/** What the shared code can't make a clip of is kept, so giving up loses nothing. */
+internal fun playableGarminRest(clip: ByteArray): GarminSlabSpool.Rest? = try {
+    GarminRest.of(clip)?.let { GarminSlabSpool.Rest(it.skippedMs, it.lengthMs, it.leftOut, it.audio) }
+} catch (e: Throwable) {
+    PhoneDiagLog.appendRaw("kind=garmin action=rest_failed error=${e.javaClass.simpleName}")
+    null
+}
 
 internal fun recordGarminRoutineSlabContact(
     contactStore: PhoneWatchContactStore,

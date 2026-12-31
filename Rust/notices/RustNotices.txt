@@ -1,6 +1,6 @@
 Solstone mobile Rust dependencies
 
-Cargo.lock SHA-256 210e824b1abe13ecf41f22b12dc6505628df2530afffe0d3a17e160977210b11
+Cargo.lock SHA-256 25349522227bae470755b359a434e767fcd2a1760e5fd315f7b3b36933aadaa5
 
 argon2-0.5.3
 

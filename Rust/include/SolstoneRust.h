@@ -28,3 +28,11 @@ int32_t solstone_garmin_glow(
     size_t len,
     uint8_t **out_ptr,
     size_t *out_len);
+
+// Makes the end of a Garmin watch's clip playable without its start. Same buffers and freeing as
+// above. The answer's layout is in src/garmin.rs.
+int32_t solstone_garmin_rest(
+    const uint8_t *data,
+    size_t len,
+    uint8_t **out_ptr,
+    size_t *out_len);

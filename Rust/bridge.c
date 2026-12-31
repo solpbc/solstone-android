@@ -485,6 +485,11 @@ static jbyteArray garmin_glow(JNIEnv *env, jobject self, jbyteArray request) {
     return answer(env, request, solstone_garmin_glow);
 }
 
+static jbyteArray garmin_rest(JNIEnv *env, jobject self, jbyteArray clip) {
+    (void)self;
+    return answer(env, clip, solstone_garmin_rest);
+}
+
 static jint download(JNIEnv *env, jobject self, jlong total, jlong saved, jboolean seekable,
                      jint status, jbyteArray fields) {
     if (!fields) return -1;
@@ -547,6 +552,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"nativeDetectFolderPackages", "([B)[B", (void *)jni_detect_folder_packages},
         {"nativeNoticeDispatch", "([B)[B", (void *)notice_dispatch},
         {"nativeGarminGlow", "([B)[B", (void *)garmin_glow},
+        {"nativeGarminRest", "([B)[B", (void *)garmin_rest},
         {"recognize", "(I[B)I", (void *)recognize},
         {"nativeSpl2Invite", "([B)[B", (void *)jni_spl2_invite},
         {"nativeSpl2Compare", "([B)[B", (void *)jni_spl2_compare},

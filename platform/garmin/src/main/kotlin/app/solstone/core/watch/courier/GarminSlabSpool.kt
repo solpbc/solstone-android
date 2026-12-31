@@ -26,11 +26,23 @@ import java.util.Properties
  * - Duplicate retransmissions are idempotent; out-of-order slabs are held without skipping gaps.
  * - Unsealed segments superseded by a newer `segId` (watch reboot/crash) are recovered as partial
  *   segments stamped with their actual elapsed duration rather than dropped or marked full 300s.
+ * - An answer covers a slab only if this phone has it or the watch says it is confirmed already. The one
+ *   exception is a guess for watch apps that can't say (`watchCameRoundTo`).
+ * - The end of a segment whose start went to another phone becomes a segment of its own through `restOf`.
+ *   What isn't in it is kept in `aside_*`, which nothing deletes.
  */
 class GarminSlabSpool(
     private val rootDir: File,
+    private val restOf: (ByteArray) -> Rest? = { null },
+    private val onSetAside: () -> Unit = {},
     private val commitBundle: (DecodedBundle) -> CommitOutcome,
 ) {
+    /**
+     * The end of a clip as a clip of its own. [skippedMs] is how much of the clip came before it, and
+     * [leftOut] says that some of what was received isn't in [audio].
+     */
+    class Rest(val skippedMs: Long, val lengthMs: Long, val leftOut: Boolean, val audio: ByteArray)
+
     sealed interface CommitOutcome {
         data object Committed : CommitOutcome
         data object Duplicate : CommitOutcome
@@ -47,6 +59,8 @@ class GarminSlabSpool(
         val segmentsCommitted: Int,
         val rejectedReason: String? = null,
         val queueDrained: Boolean = false,
+        /** The slab is held, but nothing says where to start, so the watch gets no answer. */
+        val heldWithoutStart: Boolean = false,
     )
 
     private data class PrefixDigest(
@@ -171,16 +185,22 @@ class GarminSlabSpool(
             return@synchronized handleActiveReplay(devDir, deviceId, parsed, rawSlab, box, committed)
         }
 
-        // Fresh device bootstrap (contiguousAckSeq < 0).
-        if (box.current.contiguousAckSeq < 0L) {
-            val hasPrior = try {
-                hasStagedSlabBefore(devDir, parsed.seq)
-            } catch (e: SpoolIOException) {
-                return@synchronized rejectedAction(e.reason, -1L, parsed, committed)
-            }
-            if (!hasPrior) {
+        // Where to start, for a phone with no memory of this watch or one that was away while another
+        // phone confirmed slabs. The watch has let go of all it says is confirmed.
+        val noMemory = box.current.contiguousAckSeq < 0L
+        try {
+            val startsHere = parsed.seq == 0L || parsed.isFirstUnconfirmed ||
+                (noMemory && watchCameRoundTo(devDir, parsed))
+            if (startsHere && (noMemory || box.current.contiguousAckSeq < parsed.seq - 1L)) {
+                if (holdsOlderNumbers(devDir, parsed)) {
+                    val sealed = sealOpenSegments(devDir, deviceId, box, startedBefore = parsed.segEpochSec)
+                    committed += sealed.committed
+                    if (sealed.errorReason != null) throw SpoolIOException(sealed.errorReason)
+                }
                 box.current = box.current.copy(contiguousAckSeq = parsed.seq - 1L)
             }
+        } catch (e: SpoolIOException) {
+            return@synchronized rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
         }
 
         // Duplicate of already-acknowledged slab during normal operation.
@@ -655,7 +675,7 @@ class GarminSlabSpool(
         var committed = 0
 
         if (box.current.replayPhase == 1) {
-            val sealed = sealAllOpenSegments(devDir, deviceId, box)
+            val sealed = sealOpenSegments(devDir, deviceId, box)
             committed += sealed.committed
             if (sealed.errorReason != null) {
                 return TransitionResult(committed, sealed.errorReason)
@@ -918,7 +938,12 @@ class GarminSlabSpool(
         return AdvanceResult(cursor, committed, null)
     }
 
-    private fun sealAllOpenSegments(devDir: File, deviceId: Long, box: StateBox): TransitionResult {
+    private fun sealOpenSegments(
+        devDir: File,
+        deviceId: Long,
+        box: StateBox,
+        startedBefore: Long = Long.MAX_VALUE,
+    ): TransitionResult {
         val segDirs = try {
             segmentDirectories(devDir)
         } catch (e: SpoolIOException) {
@@ -939,6 +964,7 @@ class GarminSlabSpool(
                 }
                 continue
             }
+            if (slabs.first().parsed.segEpochSec >= startedBefore) continue
             val highestInSeg = slabs.last().parsed.seq
             when (
                 commitSegmentDir(
@@ -995,7 +1021,7 @@ class GarminSlabSpool(
             }
         }
 
-        fun persistAndRemove(result: SegmentCommitStatus): SegmentCommitStatus {
+        fun persistAndClear(result: SegmentCommitStatus, clear: (File) -> Unit): SegmentCommitStatus {
             var nextState = box.current
             if (recordPrefixDigests) {
                 nextState = appendPrefixDigestsIfEligible(nextState, slabs, hasGap)
@@ -1014,37 +1040,40 @@ class GarminSlabSpool(
                 box.persisted = nextState
             }
             return try {
-                removeItemIfPresent(segDir)
+                clear(segDir)
                 result
             } catch (_: SpoolIOException) {
                 SegmentCommitStatus.STORAGE_UNAVAILABLE
             }
         }
+        fun persistAndRemove(result: SegmentCommitStatus) = persistAndClear(result, ::removeItemIfPresent)
 
         val first = slabs.first().parsed
         val last = slabs.last().parsed
-        if (!first.isSegStart) {
-            // Mid-segment tail received after a fresh phone install lacks the opening OggS pages.
-            return persistAndRemove(SegmentCommitStatus.SKIPPED)
-        }
         val out = ByteArrayOutputStream(slabs.sumOf { it.parsed.payload.size })
         for (s in slabs) {
             out.write(s.parsed.payload)
         }
-        val audioBytes = out.toByteArray()
-        if (audioBytes.isEmpty()) {
+        val received = out.toByteArray()
+        if (received.isEmpty()) {
             return persistAndRemove(SegmentCommitStatus.SKIPPED)
         }
+        // The start went to another phone, and this can't be played without it.
+        val rest = if (first.isSegStart) null else restOf(received) ?: return persistAndClear(SegmentCommitStatus.SKIPPED, ::setAside)
+        val audioBytes = rest?.audio ?: received
+        val startSec = first.segEpochSec + (rest?.skippedMs ?: 0L) / 1_000L
 
-        val isPartial = forcedPartial || hasGap || last.isSegPartial || !last.isSegEnd
-        val durationSec = if (!isPartial && last.relMs in 295_000L..305_000L) {
+        val isPartial = rest != null || forcedPartial || hasGap || last.isSegPartial || !last.isSegEnd
+        val durationSec = if (rest != null) {
+            ((rest.lengthMs + 500L) / 1_000L).toInt().coerceIn(1, 3600)
+        } else if (!isPartial && last.relMs in 295_000L..305_000L) {
             300
         } else {
             ((last.relMs + 2_500L) / 1_000L).toInt().coerceIn(1, 3600)
         }
 
         val clock = GarminSlv3Protocol.watchLocalSegmentClock(
-            segEpochSec = first.segEpochSec,
+            segEpochSec = startSec,
             tzOffsetMin = first.tzOffsetMin,
             durationSec = durationSec,
         )
@@ -1076,15 +1105,18 @@ class GarminSlabSpool(
             )
         }
 
-        val baseBundleId = GarminSlv3Protocol.deterministicBundleId(deviceId, first.segEpochSec, first.segId)
+        val baseBundleId = GarminSlv3Protocol.deterministicBundleId(deviceId, startSec, first.segId)
         var outcome = commitBundle(makeDecoded(baseBundleId))
         if (outcome == CommitOutcome.Conflict) {
-            val altBundleId = GarminSlv3Protocol.deterministicBundleId(deviceId, first.segEpochSec, first.segId, audioSha)
+            val altBundleId = GarminSlv3Protocol.deterministicBundleId(deviceId, startSec, first.segId, audioSha)
             outcome = commitBundle(makeDecoded(altBundleId))
         }
 
         return when (outcome) {
-            CommitOutcome.Committed, CommitOutcome.Duplicate -> persistAndRemove(SegmentCommitStatus.COMMITTED)
+            // A rest with a hole in it has only its longest part in the journal.
+            CommitOutcome.Committed, CommitOutcome.Duplicate ->
+                if (rest != null && (hasGap || rest.leftOut)) persistAndClear(SegmentCommitStatus.COMMITTED, ::setAside)
+                else persistAndRemove(SegmentCommitStatus.COMMITTED)
             CommitOutcome.Conflict, is CommitOutcome.Failed -> SegmentCommitStatus.FAILED
         }
     }
@@ -1142,6 +1174,7 @@ class GarminSlabSpool(
             segmentsCommitted = committed,
             rejectedReason = null,
             queueDrained = parsed.isAckReq && !parsed.isMorePending && ack >= parsed.seq,
+            heldWithoutStart = (parsed.isAckReq || parsed.isBgOrigin) && ack < 0L,
         )
     }
 
@@ -1204,13 +1237,29 @@ class GarminSlabSpool(
         return if (match != null) OpenSlabLookup.Found(match) else OpenSlabLookup.Missing
     }
 
-    private fun hasStagedSlabBefore(devDir: File, seq: Long): Boolean {
-        for (segDir in segmentDirectories(devDir)) {
-            val slabs = loadSortedSlabs(segDir)
-            if (slabs.any { it.parsed.seq < seq }) return true
-        }
-        return false
+    /**
+     * A guess, for watch apps that can't say which slabs are confirmed. An unanswered watch goes back to
+     * the first unconfirmed slab, so that is the lowest one held when it comes again. A second copy alone
+     * is no sign of that: the watch also repeats a slab when one send fails. Neither are slabs from before
+     * the watch app was installed again.
+     */
+    private fun watchCameRoundTo(devDir: File, slab: GarminSlv3Protocol.Slv3Slab): Boolean {
+        if (slab.madeWith != GarminSlv3Protocol.MADE_BEFORE_MARKS) return false
+        if (openSlabSequences(devDir).minOrNull() != slab.seq) return false
+        val held = segmentDirectories(devDir).flatMap(::loadSortedSlabs).map { it.parsed }
+        return held.any { it.seq == slab.seq && it.segEpochSec == slab.segEpochSec } &&
+            (slab.isBgOrigin || (slab.isAckReq && !slab.isMorePending) ||
+                held.any { it.seq > slab.seq && it.segEpochSec >= slab.segEpochSec })
     }
+
+    /**
+     * Installing the watch app again starts its numbers from zero. Slabs held from before then must not
+     * be taken for the new ones with the same numbers.
+     */
+    private fun holdsOlderNumbers(devDir: File, slab: GarminSlv3Protocol.Slv3Slab): Boolean =
+        segmentDirectories(devDir).any { dir ->
+            loadSortedSlabs(dir).any { it.parsed.seq >= slab.seq && it.parsed.segEpochSec < slab.segEpochSec }
+        }
 
     private fun segmentDirectories(devDir: File): List<File> {
         val entries = try {
@@ -1393,6 +1442,18 @@ class GarminSlabSpool(
         } catch (_: SecurityException) {
             throw SpoolIOException("storage_unavailable")
         }
+    }
+
+    private fun setAside(segDir: File) {
+        try {
+            val names = generateSequence(1) { it + 1 }.map { if (it == 1) "aside_${segDir.name}" else "aside_${segDir.name}_$it" }
+            if (!segDir.renameTo(names.map { File(segDir.parentFile, it) }.first { !it.exists() })) {
+                throw SpoolIOException("storage_unavailable")
+            }
+        } catch (_: SecurityException) {
+            throw SpoolIOException("storage_unavailable")
+        }
+        onSetAside()
     }
 
     private fun readState(devDir: File): DeviceState {

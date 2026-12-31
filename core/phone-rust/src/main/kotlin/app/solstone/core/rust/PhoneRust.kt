@@ -74,6 +74,14 @@ object PhoneRust {
 
     private external fun nativeGarminGlow(request: ByteArray): ByteArray?
 
+    /** For [GarminRest]. The answer is laid out in Rust/src/garmin.rs. */
+    internal fun garminRest(clip: ByteArray): ByteArray {
+        loaded
+        return nativeGarminRest(clip) ?: error("garminRest failed")
+    }
+
+    private external fun nativeGarminRest(clip: ByteArray): ByteArray?
+
     internal fun exportDecision(total: Long, saved: Long, seekable: Boolean, status: Int, fields: ByteArray): Int {
         loaded
         return download(total, saved, seekable, status, fields)

@@ -37,6 +37,11 @@ object GarminSlv3Protocol {
     const val CANONICAL_FLAGS_KEEP_MASK = 0xFF xor VOLATILE_FLAGS_MASK
     const val RING_CAPACITY_SLABS = 960
 
+    // Header byte 23 says how a slab was made. It never changes, however often the slab is sent.
+    const val MADE_BEFORE_MARKS = 0 // by a watch app that can't say which slabs are confirmed
+    const val MADE_WITH_OTHERS_WAITING = 1
+    const val MADE_WITH_NOTHING_WAITING = 2
+
     const val END_NONE = 0
     const val END_USER_STOP = 1
     const val END_STORAGE_FULL = 2
@@ -114,7 +119,10 @@ object GarminSlv3Protocol {
         val wireTag16: Int,
         val tagOk: Boolean,
         val payload: ByteArray,
+        val madeWith: Int = MADE_BEFORE_MARKS,
     ) {
+        /** The watch says that every slab before this one is confirmed, so it will never send them again. */
+        val isFirstUnconfirmed: Boolean get() = (isMorePending && !isAckReq) || madeWith == MADE_WITH_NOTHING_WAITING
         val isSegStart: Boolean get() = (flags and FLAG_SEG_START) != 0
         val isSegEnd: Boolean get() = (flags and FLAG_SEG_END) != 0
         val isAckReq: Boolean get() = (flags and FLAG_ACK_REQ) != 0
@@ -189,7 +197,7 @@ object GarminSlv3Protocol {
         val tzOffsetMin = bb.short.toInt() // signed int16
         val relMs = bb.int.toLong() and 0xFFFFFFFFL
         val rateKhz = bb.get().toInt() and 0xFF
-        bb.get() // reserved
+        val madeWith = bb.get().toInt() and 0xFF
         val payloadLen = bb.short.toInt() and 0xFFFF
         val wireTag16 = bb.short.toInt() and 0xFFFF
         val actualPayloadLen = raw.size - HDR_SIZE
@@ -209,6 +217,7 @@ object GarminSlv3Protocol {
             wireTag16 = wireTag16,
             tagOk = lenOk && (wireTag16 == computedTag),
             payload = payload,
+            madeWith = madeWith,
         )
     }
 
@@ -222,6 +231,7 @@ object GarminSlv3Protocol {
         payload: ByteArray,
         protoVer: Int = PROTO_VERSION,
         rateKhz: Int = 16,
+        madeWith: Int = MADE_BEFORE_MARKS,
     ): ByteArray {
         val out = ByteArray(HDR_SIZE + payload.size)
         val bb = ByteBuffer.wrap(out, 0, HDR_SIZE).order(ByteOrder.BIG_ENDIAN)
@@ -234,7 +244,7 @@ object GarminSlv3Protocol {
         bb.putShort(tzOffsetMin.toShort())
         bb.putInt(relMs.toInt())
         bb.put((rateKhz and 0xFF).toByte())
-        bb.put(0.toByte())
+        bb.put(madeWith.toByte())
         bb.putShort((payload.size and 0xFFFF).toShort())
         bb.putShort((fastTag16(payload, 0, payload.size) and 0xFFFF).toShort())
         System.arraycopy(payload, 0, out, HDR_SIZE, payload.size)

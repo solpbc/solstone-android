@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - with large text, tapping "show me where" could open the instructions below the screen. now they scroll into view.
 - when you switched a calendar off, events still waiting on your phone could go to your journal. now they stay out. what's already in your journal stays there.
 - after you paired with a new journal, an unfinished calendar import could continue before you confirmed the new event count. now it waits. events already queued can still go through.
+- if you changed phones, or reinstalled the solstone app, while your Garmin watch still had audio to send, some of it could be lost. now the app starts from the oldest audio your watch still has. and if a clip was split between phones, the part your new phone gets now goes to your journal.
 
 ## [2.1.86] - 2026-12-30
 
