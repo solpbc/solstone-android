@@ -74,6 +74,7 @@ val REQUEST_ALLOWED_HEADERS: Set<String> = setOf(
     "last-event-id",
     "x-solstone-locale",
     "x-solstone-change",
+    "x-solstone-actor",
 )
 
 val RESPONSE_ALLOWED_HEADERS: Set<String> = setOf(

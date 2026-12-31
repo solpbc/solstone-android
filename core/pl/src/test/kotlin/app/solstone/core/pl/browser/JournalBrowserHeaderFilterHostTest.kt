@@ -48,6 +48,7 @@ class JournalBrowserHeaderFilterHostTest {
             "Host: $host:$port\r\n" +
             "User-Agent: TestAgent\r\n" +
             "X-Solstone-Change: save-one\r\n" +
+            "X-Solstone-Actor: owner\r\n" +
             "Accept: text/html\r\n" +
             "Cookie: session=abc\r\n" +
             "Cookie: theme=dark\r\n" +
@@ -61,6 +62,7 @@ class JournalBrowserHeaderFilterHostTest {
         assertNotNull(capturedHeaders)
         assertEquals("text/html", capturedHeaders!!["accept"])
         assertEquals("save-one", capturedHeaders!!["x-solstone-change"])
+        assertEquals("owner", capturedHeaders!!["x-solstone-actor"])
         assertEquals("session=abc; theme=dark", capturedHeaders!!["cookie"])
         assertEquals("TestAgent", capturedHeaders!!["user-agent"])
         assertFalse(capturedHeaders!!.containsKey("authorization"))
