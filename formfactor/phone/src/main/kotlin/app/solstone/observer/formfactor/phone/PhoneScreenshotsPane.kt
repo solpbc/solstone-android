@@ -154,7 +154,9 @@ internal fun PhoneScreenshotsPane(
         s.refusedUnread == 0
     PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.SourceDetail("screenshots")) }) {
         // The verdict leads, as on every source page (mobile-shell § 3).
-        verdict?.let { SourceVerdict(it, Modifier.padding(top = ShellMetrics.sectionGap)) }
+        verdict?.let {
+            SourceVerdict(it, Modifier.padding(top = ShellMetrics.sectionGap), needsJournal = unpairedNeverEnabled)
+        }
         if (s.isChoiceUnsaved) PaneChoiceUnsavedNote()
         if (s.isChoiceNotSaved) PaneNote(phoneText("android.obsidian.choicecouldntsaved"), Modifier.testTag("choiceNotSaved"))
         PaneNote(A1)

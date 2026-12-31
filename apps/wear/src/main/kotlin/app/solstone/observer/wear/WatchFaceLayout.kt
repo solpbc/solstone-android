@@ -22,7 +22,11 @@ import app.solstone.core.i18n.wholeWords
  * control. Everything else sits in one panel below the fold. Text only sits on a solid underlay.
  * The face is decorative; session truth and actions come from the session controller.
  */
-class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : FrameLayout(context) {
+class WatchFaceLayout(
+    context: Context,
+    private val onSettings: () -> Unit = {},
+    private val onAction: () -> Unit,
+) : FrameLayout(context) {
     private val sky = SunArcView(context)
     private val scroll = ScrollView(context).apply {
         isFillViewport = false
@@ -66,7 +70,10 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         setPadding(dp(14), dp(12), dp(14), dp(14))
         background = rounded(UNDERLAY, 22f)
     }
-    private val header = text(30f, CREAM).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+    private val header = text(30f, CREAM).apply {
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+    }
     private val headerSub = text(13f, CALM)
     private val headerBox = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -97,8 +104,9 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         minimumHeight = dp(48)
         setPadding(dp(8), dp(4), dp(8), dp(4))
         stateListAnimator = null
-        setOnClickListener { onAction() }
+        setOnClickListener { if (showingSettings) onSettings() else onAction() }
     }
+    private var showingSettings = false
     private val detailAction = panelButton()
     private val glowNotice = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -132,6 +140,9 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         panel.addView(notes, LinearLayout.LayoutParams(-1, -2))
         column.addView(panel, LinearLayout.LayoutParams(-1, -2))
         addView(action, LayoutParams(-1, dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        scroll.setOnScrollChangeListener { _, _, _, _, _ ->
+            if (lastModel?.microphoneSettings != null && showingSettings != panelInView()) updateAction()
+        }
         scroll.setOnGenericMotionListener { _, event ->
             if (event.action == MotionEvent.ACTION_SCROLL && event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
                 val amount = -event.getAxisValue(MotionEvent.AXIS_SCROLL) * ViewConfiguration.get(context).scaledVerticalScrollFactor
@@ -185,8 +196,7 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
                 }
             }
         }
-        setIfChanged(action, model.controlLabel)
-        action.contentDescription = model.controlLabel
+        updateAction()
         action.stateDescription = model.headerSpoken
         action.tooltipText = null
 
@@ -197,8 +207,14 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
             pill.contentDescription = model.pill
         }
 
+        // The pill already names the missing permission. Lead the panel with the remedy.
         setIfChanged(header, model.header)
-        val targetHeaderSp = if (model.headerSub != null) 30f else 18f
+        header.gravity = if (model.microphoneSettings != null) Gravity.CENTER else Gravity.START
+        val targetHeaderSp = when {
+            model.microphoneSettings != null -> 13f
+            model.headerSub != null -> 30f
+            else -> 18f
+        }
         if (headerTextSizeSp != targetHeaderSp) {
             headerTextSizeSp = targetHeaderSp
             header.textSize = targetHeaderSp
@@ -301,6 +317,26 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
                 scroll.scrollTo(0, overview.height - (height * .12f).toInt())
             }
         }
+    }
+
+    private fun panelInView() = overview.height > 0 && scroll.scrollY >= overview.height / 2
+
+    private fun updateAction() {
+        val model = lastModel ?: return
+        val settingsLabel = model.microphoneSettings?.takeIf { panelInView() }
+        val settings = settingsLabel != null
+        if (showingSettings != settings) {
+            showingSettings = settings
+            if (settings) {
+                action.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, TypedValue.COMPLEX_UNIT_SP)
+            } else {
+                action.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+                action.textSize = 16f
+            }
+        }
+        val label = settingsLabel ?: model.controlLabel
+        setIfChanged(action, label)
+        if (action.contentDescription != label) action.contentDescription = label
     }
 
     fun atTop() = scroll.scrollY == 0

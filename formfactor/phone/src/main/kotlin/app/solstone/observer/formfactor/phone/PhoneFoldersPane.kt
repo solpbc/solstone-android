@@ -206,7 +206,10 @@ internal fun PhoneFoldersListPane(
             .testTag("foldersListPane"),
     ) {
         val effectiveVerdict = if (storageFull) SourceState.NEEDS_ATTENTION else foldersTileState(state)
-        SourceVerdict(effectiveVerdict, Modifier.padding(top = ShellMetrics.sectionGap))
+        SourceVerdict(
+            effectiveVerdict, Modifier.padding(top = ShellMetrics.sectionGap),
+            needsJournal = !LocalJournalConfirmed.current && state.folders.isEmpty(),
+        )
 
         if (storageFull) {
             Spacer(Modifier.height(ShellMetrics.sectionSpacing))

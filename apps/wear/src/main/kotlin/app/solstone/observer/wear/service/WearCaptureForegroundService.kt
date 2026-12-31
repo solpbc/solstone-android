@@ -196,7 +196,10 @@ class WearCaptureForegroundService : Service() {
         ending = true
         if (active === this) active = null
         handler.removeCallbacksAndMessages(null)
-        val actualReason = recorder?.snapshot()?.terminalReason ?: reason
+        val actualReason = captureFailure(
+            recorder?.snapshot()?.terminalReason ?: reason,
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+        )
         recorder?.let { if (it.snapshot().terminalReason == null) it.stop(actualReason) }
         recorderSnapshot = (recorder?.snapshot() ?: recorderSnapshot).copy(terminalReason = actualReason)
         recorder = null

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- when your watch needs microphone access, the "open settings" button now stays at the bottom of the screen while you read the warning details. once you allow access in settings, the warning clears and you can tap start.
+
 ## [1.0.11] - 2026-12-30
 
 ### Added

@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- when you open a source or an import from "add more", going back now takes you to the same place in your search results.
+- folders and screenshots now tell you when you need a journal before you can set them up.
+- with large text, tapping "show me where" could open the instructions below the screen. now they scroll into view.
 - when you switched a calendar off, events still waiting on your phone could go to your journal. now they stay out. what's already in your journal stays there.
 - after you paired with a new journal, an unfinished calendar import could continue before you confirmed the new event count. now it waits. events already queued can still go through.
 

@@ -40,3 +40,12 @@ internal class WatchCaptureStatusStore(private val root: File) {
 
     companion object { private val lock = Any() }
 }
+
+/** A rejected foreground start can be unrelated to the microphone grant. Keep it retryable. */
+internal fun captureFailure(reason: WatchSessionEndReason, microphoneGranted: Boolean): WatchSessionEndReason =
+    if (reason == WatchSessionEndReason.PERMISSION_FAILURE && microphoneGranted) WatchSessionEndReason.SENSOR_FAILURE
+    else reason
+
+/** Settings can resolve a previous denial without starting a session or changing the record. */
+internal fun idleReason(reason: WatchSessionEndReason?, microphoneGranted: Boolean): WatchSessionEndReason? =
+    reason?.takeUnless { it == WatchSessionEndReason.PERMISSION_FAILURE && microphoneGranted }

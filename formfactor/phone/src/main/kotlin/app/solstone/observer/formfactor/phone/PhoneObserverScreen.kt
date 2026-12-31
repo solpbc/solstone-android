@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.verticalScroll
@@ -316,7 +317,10 @@ private fun PhoneObserverSides(
     val homeHidden = two && memory.homeHidden
     val statusOpen = paneStates.isOpen(PhonePane.STATUS)
     val shelfOpen = paneStates.isOpen(PhonePane.SHELF)
-    val top = detailStack.toList().lastOrNull()
+    val routes = detailStack.toList()
+    val top = routes.lastOrNull()
+    // Keep both the search and its scroll position only while this visit is on the stack.
+    val addMoreState = if (PhoneRoute.AddMore in routes) rememberSaveableStateHolder() else null
     val webTile = tiles.open?.takeIf { two }
     val onTop = two && (!pages.isEmpty || webTile != null)
     val rightCovered = webTile?.drawn == true
@@ -328,12 +332,17 @@ private fun PhoneObserverSides(
             memory = memory.copy(touchedRight = true)
             paneStates = next.panes
         }
+        if (top != PhoneRoute.AddMore) addMoreState?.removeState("addMore")
         detailStack = next.stack
     }
     fun openFromHome(route: PhoneRoute) = openFromHome(PhoneOpenPages(stack = PhoneRouteStack.Empty.showInDetail(route)))
     // A page opened from inside another keeps its way back there when it has the side to itself.
     fun openFromPage(route: PhoneRoute) {
         detailStack = if (two && top != null) detailStack.pushInDetail(route) else detailStack.showInDetail(route)
+    }
+    fun openSourceOrImport(route: PhoneRoute) {
+        if (top == PhoneRoute.AddMore) detailStack = detailStack.pushInDetail(route)
+        else openFromPage(route)
     }
     fun closeTop() {
         if (webTile != null) tiles.onLeave()
@@ -571,20 +580,14 @@ private fun PhoneObserverSides(
         onOpenLicences = {
             detailStack = detailStack.pushInDetail(PhoneRoute.Licences)
         },
-        onOpenSource = { id -> openFromPage(PhoneRoute.SourceDetail(id)) },
+        onOpenSource = { id -> openSourceOrImport(PhoneRoute.SourceDetail(id)) },
         onOpenFolder = { id ->
             detailStack = detailStack.pushInDetail(PhoneRoute.FolderDetail(id))
         },
         onPopDetail = popDetail,
-        onOpenImport = {
-            if (top == PhoneRoute.AddMore) {
-                detailStack = detailStack.pushInDetail(PhoneRoute.Import)
-            } else {
-                openFromPage(PhoneRoute.Import)
-            }
-        },
+        onOpenImport = { openSourceOrImport(PhoneRoute.Import) },
     )
-    val detailPane: @Composable (PhoneRoute?, Modifier) -> Unit = { route, paneModifier ->
+    val pageContent: @Composable (PhoneRoute?, Modifier) -> Unit = { route, paneModifier ->
         PhoneDetailPane(
             top = route,
             deck = deck,
@@ -597,6 +600,13 @@ private fun PhoneObserverSides(
             detailNav = detailNav,
             modifier = paneModifier,
         )
+    }
+    val detailPane: @Composable (PhoneRoute?, Modifier) -> Unit = { route, paneModifier ->
+        if (route == PhoneRoute.AddMore && addMoreState != null) {
+            addMoreState.SaveableStateProvider("addMore") { pageContent(route, paneModifier) }
+        } else {
+            pageContent(route, paneModifier)
+        }
     }
     DisposableEffect(two, journalOverHome, journalOverlay.isOverlayVisible) {
         if (two || journalOverHome || journalOverlay.isOverlayVisible) view.reachWindowEdges()

@@ -3,6 +3,8 @@
 package app.solstone.observer.wear
 
 import app.solstone.core.watch.courier.*
+import app.solstone.observer.wear.service.captureFailure
+import app.solstone.observer.wear.service.idleReason
 import kotlin.test.*
 
 class WatchFacePresenterTest {
@@ -19,6 +21,27 @@ class WatchFacePresenterTest {
     ) = WatchFaceFacts(reduction, engaged, elapsedMs, savedCount, false, notificationsOff, notificationsAsked,
         locationOff = false, locationAsked = false, peerVersion = peerVersion, peerContactAt = peerContactAt, nowMs = now)
     private fun present(f: WatchFaceFacts) = WatchFacePresenter.present(f, EnglishWatchCopy) { "clock" }
+
+    @Test fun settingsCanResolveADenialButCannotHideARejectedStart() {
+        fun idle(reason: WatchSessionEndReason, granted: Boolean) = present(facts(
+            WatchSessionReducer.reduce(WatchRecorderSnapshot(terminalReason = idleReason(reason, granted))),
+            peerContactAt = null,
+        ))
+        val denial = captureFailure(WatchSessionEndReason.PERMISSION_FAILURE, false)
+        val blocked = idle(denial, false)
+        assertEquals(WatchControlStyle.DETAILS, blocked.controlStyle)
+        assertNotNull(blocked.microphoneSettings)
+        assertNotNull(blocked.nextStep)
+        val ready = idle(denial, true)
+        assertEquals(WatchControlStyle.START, ready.controlStyle)
+        assertNull(ready.pill)
+        assertNull(ready.microphoneSettings)
+        val rejected = idle(captureFailure(WatchSessionEndReason.PERMISSION_FAILURE, true), true)
+        assertEquals(WatchControlStyle.DETAILS, rejected.controlStyle)
+        assertNotNull(rejected.pill)
+        assertNull(rejected.microphoneSettings)
+        assertEquals(WatchSessionEndReason.STORAGE_FULL, idleReason(WatchSessionEndReason.STORAGE_FULL, true))
+    }
 
     @Test fun aFreshInstallShowsNoAttentionBeforeTheOwnerHasBeenAskedAnything() {
         val m = present(facts(peerContactAt = null, peerVersion = null))

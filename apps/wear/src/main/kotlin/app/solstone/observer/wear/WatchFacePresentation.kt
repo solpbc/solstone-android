@@ -20,6 +20,7 @@ internal data class WatchFaceModel(
     val nextStep: String?,
     /** Small lines at the foot of the panel. The relay notice is always the last one. */
     val notes: List<String>,
+    val microphoneSettings: String? = null,
 )
 
 internal data class WatchFaceFacts(
@@ -58,9 +59,14 @@ internal object WatchFacePresenter {
         }
 
         val running = f.engaged && r.state != WatchSessionState.STARTING && f.elapsedMs != null
-        val header = if (running) elapsedDisplay(f.elapsedMs!! / 1000, copy) else title
+        val microphoneBlocked = !f.engaged && r.endReason == WatchSessionEndReason.PERMISSION_FAILURE
+        val header = when {
+            running -> elapsedDisplay(f.elapsedMs!! / 1000, copy)
+            microphoneBlocked -> copy.text(WatchMessage.ALLOW_MICROPHONE_ACCESS_IN_SETTINGS_THEN_START_AGAIN)
+            else -> title
+        }
         val headerSub = if (running) (if (audioTrouble) title else copy.text(WatchMessage.RUNNING)) else null
-        val headerSpoken = if (running) copy.text(WatchMessage.HEADER_SPOKEN, headerSub!!, elapsedSpoken(f.elapsedMs!! / 1000, copy)) else title
+        val headerSpoken = if (running) copy.text(WatchMessage.HEADER_SPOKEN, headerSub!!, elapsedSpoken(f.elapsedMs!! / 1000, copy)) else header
 
         val heardAgo = f.peerContactAt?.let { f.nowMs - it }
         val rows = listOf(
@@ -82,7 +88,6 @@ internal object WatchFacePresenter {
             else -> null
         }
         val sessionStep = when (r.endReason) {
-            WatchSessionEndReason.PERMISSION_FAILURE -> copy.text(WatchMessage.ALLOW_MICROPHONE_ACCESS_IN_SETTINGS_THEN_START_AGAIN)
             WatchSessionEndReason.STORAGE_FULL -> copy.text(WatchMessage.FREE_SPACE_IN_WATCH_SETTINGS_OR_OPEN_SOLSTONE_ON_YOUR_PHONE_SO_SAVED_AUDIO_CAN_MOVE_THEN_START_AGAIN)
             WatchSessionEndReason.SENSOR_FAILURE -> copy.text(WatchMessage.START_AGAIN_IF_THE_MICROPHONE_STOPS_A_SECOND_TIME_RESTART_YOUR_WATCH)
             WatchSessionEndReason.PROCESS_LOSS -> copy.text(WatchMessage.THE_APP_CLOSED_OR_YOUR_WATCH_RESTARTED_THE_LAST_FEW_MINUTES_MAY_BE_INCOMPLETE)
@@ -105,7 +110,8 @@ internal object WatchFacePresenter {
             failure -> copy.text(WatchMessage.DETAILS) to WatchControlStyle.DETAILS
             else -> copy.text(WatchMessage.START) to WatchControlStyle.START
         }
-        return WatchFaceModel(label, style, pill, header, headerSub, headerSpoken, rows, nextStep, notes)
+        val microphoneSettings = if (microphoneBlocked) copy.text(WatchMessage.OPEN_SETTINGS) else null
+        return WatchFaceModel(label, style, pill, header, headerSub, headerSpoken, rows, nextStep, notes, microphoneSettings)
     }
 
     fun elapsedDisplay(seconds: Long, copy: WatchCopy): String {

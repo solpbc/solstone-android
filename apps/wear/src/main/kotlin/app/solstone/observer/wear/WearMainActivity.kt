@@ -19,6 +19,8 @@ import androidx.wear.ambient.AmbientLifecycleObserver
 import app.solstone.core.watch.courier.*
 import app.solstone.observer.wear.service.WatchCaptureStatusStore
 import app.solstone.observer.wear.service.WearCaptureForegroundService
+import app.solstone.observer.wear.service.captureFailure
+import app.solstone.observer.wear.service.idleReason
 import app.solstone.observer.wear.spool.WatchSpoolStore
 import app.solstone.observer.wear.worker.WatchTransferWorker
 import app.solstone.observer.wear.worker.WatchPeerStatusStore
@@ -79,7 +81,7 @@ class WearMainActivity : ComponentActivity() {
             val reason = if (has(Manifest.permission.RECORD_AUDIO)) WatchSessionEndReason.PROCESS_LOSS else WatchSessionEndReason.PERMISSION_FAILURE
             runCatching { statusStore.write(WatchSessionState.ENDED, reason, prior.startedAt) }
         }
-        face = WatchFaceLayout(this) { primaryAction() }
+        face = WatchFaceLayout(this, onSettings = ::settings) { primaryAction() }
         curtain = GlowCurtain(this, face) {
             lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
                 !ambient && pendingStartUntil <= SystemClock.elapsedRealtime()
@@ -122,7 +124,7 @@ class WearMainActivity : ComponentActivity() {
                 startService(Intent(this, WearCaptureForegroundService::class.java).setAction(WearCaptureForegroundService.ACTION_STOP))
             }
             pendingStartUntil > SystemClock.elapsedRealtime() -> Unit
-            currentReduction().endReason != null && currentReduction().endReason != WatchSessionEndReason.OWNER_STOP -> face.openDetails()
+            currentReduction().endReason?.let { it != WatchSessionEndReason.OWNER_STOP } == true -> face.openDetails()
             else -> checkAndStart()
         }
     }
@@ -166,7 +168,8 @@ class WearMainActivity : ComponentActivity() {
             startForegroundService(Intent(this, WearCaptureForegroundService::class.java).setAction(WearCaptureForegroundService.ACTION_START))
         } catch (_: SecurityException) {
             pendingStartUntil = 0L
-            runCatching { statusStore.write(WatchSessionState.ENDED, WatchSessionEndReason.PERMISSION_FAILURE, null) }
+            val reason = captureFailure(WatchSessionEndReason.PERMISSION_FAILURE, has(Manifest.permission.RECORD_AUDIO))
+            runCatching { statusStore.write(WatchSessionState.ENDED, reason, null) }
         } catch (_: Exception) {
             pendingStartUntil = 0L
             runCatching { statusStore.write(WatchSessionState.ENDED, WatchSessionEndReason.SENSOR_FAILURE, null) }
@@ -187,7 +190,8 @@ class WearMainActivity : ComponentActivity() {
         if (pendingStartUntil > SystemClock.elapsedRealtime()) return WatchSessionReduction(WatchSessionState.STARTING)
         val saved = runCatching { statusStore.read() }.getOrNull()
         val reason = saved?.reason ?: if (saved != null && saved.state != WatchSessionState.ENDED) WatchSessionEndReason.PROCESS_LOSS else null
-        return WatchSessionReducer.reduce(WatchRecorderSnapshot(terminalReason = reason))
+        val current = idleReason(reason, has(Manifest.permission.RECORD_AUDIO))
+        return WatchSessionReducer.reduce(WatchRecorderSnapshot(terminalReason = current))
     }
 
     private fun render(): Long {
@@ -229,7 +233,7 @@ class WearMainActivity : ComponentActivity() {
             glow.resolve("active").listFiles().orEmpty().any { it.isDirectory }
         face.show(if (pendingGlow) model.copy(notes = listOf(copy.text(WatchMessage.GLOW_PENDING)) + model.notes) else model)
         when {
-            reduction.endReason == WatchSessionEndReason.PERMISSION_FAILURE && !has(Manifest.permission.RECORD_AUDIO) -> face.setDetailAction(copy.text(WatchMessage.OPEN_SETTINGS)) { settings() }
+            model.microphoneSettings != null -> face.setDetailAction(null)
             reduction.endReason == WatchSessionEndReason.STORAGE_FULL && filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES -> face.setDetailAction(copy.text(WatchMessage.OPEN_WATCH_SETTINGS)) {
                 runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
             }

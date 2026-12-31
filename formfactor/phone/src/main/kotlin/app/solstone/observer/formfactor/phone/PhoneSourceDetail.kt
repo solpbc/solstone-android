@@ -556,7 +556,15 @@ internal const val ACTIVE_LINE_TEST_TAG = "sourceDetailActiveLine"
  * sources with their own pages (calendar, Obsidian, screenshots) alike.
  */
 @Composable
-internal fun SourceVerdict(state: SourceState, modifier: Modifier = Modifier) {
+internal fun SourceVerdict(state: SourceState, modifier: Modifier = Modifier, needsJournal: Boolean = false) {
+    if (needsJournal && state == SourceState.READY_TO_SET_UP) {
+        Text(
+            text = phoneText("android.addmore.needsjournal"),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = modifier.fillMaxWidth().testTag(VERDICT_TEST_TAG),
+        )
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
