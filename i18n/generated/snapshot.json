@@ -1522,7 +1522,7 @@
   "i18n/catalog/translations/th.ftl": "8527751af7de8f3e121ea21419bb1b4087323081e938353ecff4eb306bf82dc9",
   "i18n/catalog/translations/vi.ftl": "a314b21163a7ffb1ad34bdbe01064567d65ead564608b22ee2508089b109c6ed",
   "i18n/catalog/translations/zh-Hans.ftl": "27d46d805a54ba9b491275e77dd2dbe08ff25c0f5f3eeaa125c4277905324adc",
-  "i18n/compiler.json": "7120ad43cdde88e8d09bdffce7bf54503cacd76e1036057311075d35a8028d5c",
+  "i18n/compiler.json": "232f84631972e9a21cc88b34dcb547e2acba685599337d0dc62e685c5f445c8f",
   "i18n/generated/android/android-phone/Select.java": "0aecad8e7d6f304213555499b23608f70b1da5eb401a0443286b0ba28bfd7364",
   "i18n/generated/android/android-phone/raw/m616e64726f69642e6c6567616c2e6c6963656e73652e6167706c2e6578616374.txt": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
   "i18n/generated/android/android-phone/raw-b+es+419/m616e64726f69642e6c6567616c2e6c6963656e73652e6167706c2e6578616374.txt": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
@@ -1595,7 +1595,6 @@
   "i18n/generated/android/android-wear/values-th/strings.xml": "b7b65906e66abf2dd062211200c7657147dbdf0448c03b5864429267dd5a118d",
   "i18n/generated/android/android-wear/values-vi/strings.xml": "100c49e67f22dc0b40776e9daed893069d7e6251bf96375d5cd4a46d72627b2b",
   "i18n/generated/android/android-wear/xml/locales_config.xml": "7d61ad228785e25914d25e5b3ac60e425a2df263b4e192c8b9bcd1f1e6dd7f33",
-  "i18n/generated/cases.json": "b760b8b0bfc24b3d97a28e4d5e6dc31075da9458219502cde19529f930848194",
   "i18n/generated/i18n-catalog-targets": "d904c61cd960027fc929f3235b17da05978b35bbef8e11a29598e916b94bf503",
   "i18n/generated/kotlin/WatchMessage.kt": "efdc804e3d9a1d9618106f4b89bf90fb03527104caa94fe11dc5f6c70e5a65ae",
   "i18n/generated/locales.json": "8420020d3c51d5eb201c7c7d4be590af64beaf17a4d17d2f13f2fc3f81189482",
@@ -1691,7 +1690,7 @@
   "i18n/previews/res/drawable-te-nodpi/wear_tile_preview.png": "128a27a1125caf3aba07d0598a76bf60745426199166d5bab22879d0ae66d208",
   "i18n/previews/res/drawable-th-nodpi/wear_tile_preview.png": "8e3b162d0f894ee86b93663d9a51f569bca370b1bcb76241875bfe50ad980b0b",
   "i18n/previews/res/drawable-vi-nodpi/wear_tile_preview.png": "98fc2c8bc97c4b7537450bd02464e6802b5ff278fcf63ff22b6ddd9d1d24fbb9",
-  "scripts/i18n.py": "680bac98c733c1563c03472d793ceaa6ea757095d52ce5b6a929bd54d9aa8232",
+  "scripts/i18n.py": "c82c48716a684e81687294c52b3cfc05f14e59ba7b9ded2a2297f5e07582e304",
   "scripts/i18n_phone.py": "c43ce1dad4f202200711479c9ce0f5c3a82e3b0e6f92dbef56a36fd6533b6849",
   "scripts/i18n_preview.py": "e800368bc0584152d4b480145829289625f6cc6299de4757ed4cd0695a6a4efd"
 }

@@ -81,7 +81,7 @@ def main():
         channel=sys.argv[idx+1]
         if channel not in ('production','development'): sys.exit(f'Unsupported channel: {channel}')
     extra=['--fallback-stale'] if channel=='development' else []
-    subprocess.run([compiler,'targets',str(CAT),'--channel',channel,*extra,'--target','android','--out',str(GENERATED)],check=True,timeout=120)
+    subprocess.run([compiler,'targets',str(CAT),'--channel',channel,*extra,'--no-cases','--target','android','--out',str(GENERATED)],check=True,timeout=120)
     from i18n_phone import generate
     generate(ROOT, native_text, quote)
     res=GENERATED/'android'/pin['bundle']
