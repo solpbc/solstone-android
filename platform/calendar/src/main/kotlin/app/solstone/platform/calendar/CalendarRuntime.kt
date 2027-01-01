@@ -63,6 +63,8 @@ data class CalendarUiState(
     val emptyCalendars: Boolean = false,
     val spanLabel: String? = null,
     val enabled: Boolean = false,
+    val returningSetup: Boolean = false,
+    val holdsBack: Boolean = false,
 )
 
 internal data class CountSpan(val kind: String, val lower: Long, val upper: Long, val observedAt: Long, val zone: String, val calendars: Set<Long> = emptySet()) {
@@ -98,8 +100,10 @@ class CalendarRuntime(
 ) {
     private val ticket = AtomicLong(0)
     private val importSealFailedFile: Path? = readFailureStreakFile?.resolveSibling("${readFailureStreakFile.fileName}.import-seal-failed")
+    private val returningSetupFile: Path? = readFailureStreakFile?.resolveSibling("${readFailureStreakFile.fileName}.returning-setup")
     private var inMemoryReadFailureStreak: Int = readFailureStreakFromDisk()
     private var importSealFailed: Boolean = readImportSealFailedFromDisk()
+    @Volatile private var returningSetup: Boolean = readReturningSetupFromDisk()
     @Volatile var ui: CalendarUiState = CalendarUiState()
         private set
     @Volatile var onChanged: () -> Unit = {}
@@ -145,6 +149,8 @@ class CalendarRuntime(
 
     private fun readImportSealFailedFromDisk(): Boolean = readSidecarText(importSealFailedFile) == "1"
 
+    private fun readReturningSetupFromDisk(): Boolean = readSidecarText(returningSetupFile) == "1"
+
     private fun writeReadFailureStreak(count: Int) {
         inMemoryReadFailureStreak = count
         writeSidecar(readFailureStreakFile, if (count <= 0) null else count.toString())
@@ -153,6 +159,17 @@ class CalendarRuntime(
     private fun writeImportSealFailed(failed: Boolean) {
         importSealFailed = failed
         writeSidecar(importSealFailedFile, if (failed) "1" else null)
+    }
+
+    private fun writeReturningSetup(returning: Boolean) {
+        returningSetup = returning
+        writeSidecar(returningSetupFile, if (returning) "1" else null)
+    }
+
+    fun holdsBack(): Boolean {
+        val s = ledger.settingsOrNull() ?: return returningSetup
+        return (s.confirmedGeneration == null && returningSetup) ||
+            (s.enabled && (!s.importDone || ledger.hasUnsealedIntents()))
     }
 
     fun invalidate(): Long = ticket.incrementAndGet()
@@ -183,6 +200,9 @@ class CalendarRuntime(
             ledger.saveConfiguration(settings, next)
         } else {
             ledger.withdraw(settings, next, row)
+            if (settings.confirmedGeneration == null && next.none { it.selected }) {
+                writeReturningSetup(false)
+            }
             schedule(true)
             publish()
             ledger.finishCancellations()
@@ -261,6 +281,7 @@ class CalendarRuntime(
         if (!setEnabled(true)) { ledger.confirmImport(count, s, rows); publish(); return false }
         writeReadFailureStreak(0)
         writeImportSealFailed(false)
+        writeReturningSetup(false)
         schedule(true)
         publish()
         return finishImports(next.consentToken, expectedTicket, interactive = true)
@@ -298,6 +319,7 @@ class CalendarRuntime(
         val s = ledger.settings()
         writeReadFailureStreak(0)
         writeImportSealFailed(false)
+        writeReturningSetup(false)
         ledger.saveSettings(s.copy(enabled = false, consentToken = s.consentToken + 1, lastReadFailed = false))
         setEnabled(false)
         schedule(hasPendingWork())
@@ -314,6 +336,7 @@ class CalendarRuntime(
         writeReadFailureStreak(0)
         writeImportSealFailed(false)
         val s = ledger.settings()
+        writeReturningSetup(s.enabled || returningSetup)
         // Keep only provenance for waiting notes. Nothing here can suppress a fresh import.
         ledger.saveIdentities(ledger.identities(includePendingBody = false).map { identity ->
             CalendarIdentityRecord(identity.event, identity.occurrence, holders = identity.holders,
@@ -576,10 +599,12 @@ class CalendarRuntime(
             count?.selectionFingerprint, calendarSelectionFingerprint(rows.filter { it.selected }.map { it.providerId }.toSet(), s.historyKind)) &&
             span?.kind == s.historyKind && rows.any { it.selected }
         val resume = resumeUnchanged(s.confirmedGeneration != null, selectionMatches(), spanMatches())
+        val isReturningSetup = s.confirmedGeneration == null && returningSetup
+        val holdsBack = isReturningSetup || (s.enabled && (!s.importDone || ledger.hasUnsealedIntents()))
         ui = CalendarUiState(permission(), rows.map { CalendarUiRow(it.providerId, it.displayName, it.selected, per[it.providerId] ?: if (ready) 0 else null) },
             s.historyKind, count?.status, if (ready) count?.count else null, permission() && (ready || resume), resume,
             s.importCompleted, s.importTotal, s.enabled && !s.importDone, s.lastSuccessAt, s.lastReadFailed || importSealFailed,
-            permission() && rows.isEmpty(), if (ready || resume) span?.label else null, s.enabled && wishOn())
+            permission() && rows.isEmpty(), if (ready || resume) span?.label else null, s.enabled && wishOn(), isReturningSetup, holdsBack)
         onChanged()
     }
 

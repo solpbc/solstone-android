@@ -122,6 +122,8 @@ class CalendarSession(
 
     val ui: CalendarUiState get() = runtime.ui
 
+    fun holdsBack(): Boolean = runtime.holdsBack()
+
     init {
         watch = CalendarWatch(appContext) { submit(interactive = false) { runtime.runCheck(interactive = false) } }
         runtime.onChanged = { onChanged(); paneListener() }

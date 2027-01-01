@@ -173,4 +173,77 @@ class PhoneLocalSourceTest {
             assertEquals(1, connects)
         }
     }
+
+    @Test
+    fun returningCalendarSetupOffersTurnOffOnlyWhileReturningOrEnabled() {
+        var state by mutableStateOf(
+            PhoneCalendarPaneState(
+                permissionGranted = true,
+                enabled = false,
+                returningSetup = false,
+                rows = listOf(PhoneCalendarRow(1L, "Work", selected = true, count = 2)),
+            ),
+        )
+        val calls = mutableListOf<String>()
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalJournalConfirmed provides true,
+                LocalPhoneCalendar provides PhoneCalendarBinding(
+                    state = state,
+                    onTurnOff = {
+                        calls += "turnOff"
+                        state = state.copy(enabled = false, returningSetup = false)
+                    },
+                ),
+            ) { PhoneCalendarPane() }
+        }
+        fun turnOffButton() = compose.onNodeWithText(phoneText("android.calendar.turn.off"))
+
+        // Brand-new first setup does not show Turn off.
+        turnOffButton().assertDoesNotExist()
+
+        // Returning setup shows Turn off and tapping it clears returningSetup.
+        compose.runOnIdle { state = state.copy(returningSetup = true) }
+        turnOffButton().performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listOf("turnOff"), calls) }
+        turnOffButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun returningScreenshotsSetupOffersTurnOffOnlyWhileHoldingBack() {
+        var state by mutableStateOf(
+            PhoneScreenshotsState(
+                accessGranted = true,
+                enabled = false,
+                confirmed = false,
+                firstSetUp = true,
+                holdsBack = false,
+                previewCount = 2,
+            ),
+        )
+        val calls = mutableListOf<String>()
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalJournalConfirmed provides true,
+                LocalPhoneScreenshots provides PhoneScreenshotsBinding(
+                    state = state,
+                    onOff = {
+                        calls += "off"
+                        state = state.copy(firstSetUp = false, reconfirm = true, holdsBack = false)
+                    },
+                ),
+            ) { PhoneScreenshotsPane() }
+        }
+        fun turnOffButton() = compose.onNodeWithText(phoneText("android.folders.turn.off"))
+
+        // Brand-new first setup does not show Turn off.
+        turnOffButton().assertDoesNotExist()
+
+        // Returning setup (holdsBack == true while !enabled) shows Turn off and tapping it clears holdsBack.
+        compose.runOnIdle { state = state.copy(holdsBack = true) }
+        turnOffButton().performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listOf("off"), calls) }
+        // After turn-off (reconfirm == true, holdsBack == false), Turn off button is absent.
+        turnOffButton().assertDoesNotExist()
+    }
 }

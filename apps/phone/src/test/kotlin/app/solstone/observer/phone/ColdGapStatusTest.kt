@@ -288,6 +288,51 @@ class ColdGapStatusTest {
         assertPane(files, "connected")
     }
 
+    @Test
+    fun garminAsideSegmentsMarkUnknownPresentAndFailClosedWhenUnreadable() = withKeptRecordings { root ->
+        val files = File(root, "files").apply { mkdirs() }
+        val noBackup = File(root, "no-backup").apply { mkdirs() }
+        val cache = File(root, "cache")
+        val zone = ZoneId.of("UTC")
+
+        assertFalse(liveGapStatus(files, 1_000L, zone, noBackupFilesDir = noBackup).unknownPresent)
+
+        // Active open segment dirs under garmin_slabs/dev_* are not set aside.
+        val dev = File(noBackup, "garmin_slabs/dev_42").apply { mkdirs() }
+        File(dev, "seg_1797200300_00001").mkdirs()
+        File(dev, "state.properties").writeText("ackSeq=0\n")
+        assertFalse(liveGapStatus(files, 1_000L, zone, noBackupFilesDir = noBackup).unknownPresent)
+
+        // An aside_seg_* fragment sets unknownPresent on both live and cold reads.
+        val aside = File(dev, "aside_seg_1797200300_00001").apply { mkdirs() }
+        File(aside, "slab_0000000001.bin").writeBytes(byteArrayOf(1, 2, 3))
+        val withAside = liveGapStatus(files, 1_000L, zone, noBackupFilesDir = noBackup)
+        assertTrue(withAside.unknownPresent)
+        assertTrue(coldPhoneStatus(files, cache, 1_000L, zone, noBackupFilesDir = noBackup).unknownPresent)
+        val status = phoneStatusSnapshotOf(
+            backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList(), journalTookIn = true),
+            registered = emptyList(),
+            awaitingMarkConfirmation = false,
+            recoveryCompleted = true,
+            audioAwaitingCustody = false,
+            gaps = withAside,
+        ).status
+        assertEquals(StatusPillKind.CONNECTED, statusPillKind(status, 1_000L, zone))
+        val pane = statusPaneCopy(status, 1_000L, zone)!!
+        assertEquals(app.solstone.core.i18n.phoneText("android.status.nothing.waiting.sync"), pane.lead)
+        assertTrue(pane.lines.isEmpty())
+
+        // Deleting the set-aside fragment clears unknownPresent.
+        assertTrue(aside.deleteRecursively())
+        assertFalse(liveGapStatus(files, 1_000L, zone, noBackupFilesDir = noBackup).unknownPresent)
+
+        // Unreadable garmin_slabs fails closed.
+        assertTrue(File(noBackup, "garmin_slabs").deleteRecursively())
+        File(noBackup, "garmin_slabs").writeText("not-a-dir")
+        assertTrue(liveGapStatus(files, 1_000L, zone, noBackupFilesDir = noBackup).unknownPresent)
+        assertTrue(coldPhoneStatus(files, cache, 1_000L, zone, noBackupFilesDir = noBackup).unknownPresent)
+    }
+
     private fun withKeptRecordings(test: (File) -> Unit) {
         val files = Files.createTempDirectory("kept-recordings").toFile()
         try {

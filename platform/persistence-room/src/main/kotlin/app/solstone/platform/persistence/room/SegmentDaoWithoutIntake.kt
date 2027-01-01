@@ -99,6 +99,28 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
             }
     }
 
+    override fun hasRefusedSegment(homeInstanceId: String?): Boolean {
+        if (homeInstanceId == null) return false
+        val failed = segmentsByState(QueueState.FAILED).filter { row ->
+            row.lastError != "removed_in_journal" &&
+                row.lastError?.startsWith("local copy unproven:") != true &&
+                filesBySegmentId(row.id).isNotEmpty()
+        }
+        if (failed.isEmpty()) return false
+        val latestObsidian = if (failed.any { it.stream == OBSIDIAN_STREAM }) {
+            latestDelivered(OBSIDIAN_STREAM, homeInstanceId)
+        } else {
+            null
+        }
+        return failed.any { row ->
+            isUnfixableFailedSegment(
+                row,
+                homeInstanceId,
+                latestObsidian = if (row.stream == OBSIDIAN_STREAM) latestObsidian else null,
+            )
+        }
+    }
+
     override fun retireFailedSegmentAsEvicted(id: String, discardedReason: String): Int {
         val row = segmentById(id)?.takeIf { it.state == QueueState.FAILED } ?: return 0
         insertSegment(

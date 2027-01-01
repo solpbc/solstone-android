@@ -3679,4 +3679,120 @@ class FolderSavedListTest {
         look()
         assertEquals(listOf("report.pdf"), take().map { it.second })
     }
+
+    @Test
+    fun refusedFolderFilesPersistAcrossFallbackAndClearOnCleanContentEditRemoveRenameKindOffOrRestart() {
+        val t0 = 1_795_689_600_000L
+        val clock = TestClock(t0 + 10_000L, 0)
+        val fs = FakeFolderFs()
+        val tree = "content://tree/primary:Drop"
+        val ledgerFile = tempLedger()
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        val id = (engine.beginSetup(tree, "Drop", "Drop", "primary:Drop") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
+
+        // Legacy ledger JSON without "refused_files" decodes to emptySet().
+        val preChangeJson = ledgerFile.readText()
+        assertFalse(preChangeJson.contains("refused_files"))
+        assertEquals(emptySet(), FolderLedgerStore.load(ledgerFile).single().refusedFiles)
+
+        // 1. AllFilesRefused marks refused, persists across reload, and metadata-only Delivered MUST NOT clear it.
+        fs.put(tree, "bad.pdf", "bad-pdf-1".toByteArray(), t0 + 2_000L)
+        engine.scanAll()
+        clock.advanceMs(310_000L)
+        val seg1 = engine.nextDelivery(false)!!
+        engine.recordOutcome(seg1, DeliveryOutcome.AllFilesRefused(listOf("bad.pdf")))
+        assertTrue(engine.waitingSnapshot().hasRefusedItem)
+        assertTrue(ledgerFile.readText().contains("refused_files"))
+
+        val reloaded = FolderEngine(ledgerFile, fs, clock)
+        assertTrue(reloaded.waitingSnapshot().hasRefusedItem)
+        assertEquals(setOf("bad.pdf"), reloaded.folderById(id)!!.refusedFiles)
+
+        val fallbackSeg = reloaded.nextDelivery(false)!!
+        assertEquals(DeliveryMode.METADATA_ONLY, fallbackSeg.events.single().delivery)
+        reloaded.recordOutcome(fallbackSeg, DeliveryOutcome.Delivered)
+        assertTrue(reloaded.waitingSnapshot().hasRefusedItem, "metadata-only fallback acceptance must not clear refusedFiles")
+
+        // 2. Rename carries refusedFiles to the new name; removing the renamed file clears it.
+        fs.rename(tree, "bad.pdf", "still-bad.pdf")
+        clock.advanceMs(5_000L)
+        reloaded.scanAll()
+        assertEquals(setOf("still-bad.pdf"), reloaded.folderById(id)!!.refusedFiles)
+        assertTrue(reloaded.waitingSnapshot().hasRefusedItem)
+        fs.remove(tree, "still-bad.pdf")
+        clock.advanceMs(5_000L)
+        reloaded.scanAll()
+        assertEquals(emptySet(), reloaded.folderById(id)!!.refusedFiles)
+        assertFalse(reloaded.waitingSnapshot().hasRefusedItem)
+
+        // 3. DeliveredWithRefusedContent marks refused; editing the file clears it; clean CONTENT delivery also clears it.
+        val t2 = clock.nowMs()
+        fs.put(tree, "good.md", "good note".toByteArray(), t2)
+        fs.put(tree, "part.pdf", "corrupt".toByteArray(), t2)
+        clock.advanceMs(5_000L)
+        reloaded.scanAll()
+        clock.advanceMs(310_000L)
+        val mixed = reloaded.nextDelivery(false)!!
+        reloaded.recordOutcome(mixed, DeliveryOutcome.DeliveredWithRefusedContent(listOf("part.pdf")))
+        assertEquals(setOf("part.pdf"), reloaded.folderById(id)!!.refusedFiles)
+        assertTrue(reloaded.waitingSnapshot().hasRefusedItem)
+        val partFallback = reloaded.nextDelivery(false)!!
+        reloaded.recordOutcome(partFallback, DeliveryOutcome.Delivered)
+        assertTrue(reloaded.waitingSnapshot().hasRefusedItem)
+
+        // Editing part.pdf clears refusal.
+        fs.put(tree, "part.pdf", "fixed pdf content".toByteArray(), clock.nowMs())
+        clock.advanceMs(5_000L)
+        reloaded.scanAll()
+        assertFalse(reloaded.waitingSnapshot().hasRefusedItem)
+
+        // Clean CONTENT delivery directly clears refusedFiles if still recorded for that path.
+        val tClean = clock.nowMs()
+        fs.put(tree, "clean.md", "body".toByteArray(), tClean)
+        clock.advanceMs(5_000L)
+        reloaded.scanAll()
+        clock.advanceMs(310_000L)
+        val cleanSeg = reloaded.nextDelivery(false)!!
+        reloaded.recordOutcome(cleanSeg, DeliveryOutcome.DeliveredWithRefusedContent(listOf("clean.md")))
+        assertTrue(reloaded.waitingSnapshot().hasRefusedItem)
+        val contentRetry = cleanSeg.copy(events = cleanSeg.events.map { it.copy(delivery = DeliveryMode.CONTENT) })
+        reloaded.recordOutcome(contentRetry, DeliveryOutcome.Delivered)
+        assertFalse(reloaded.waitingSnapshot().hasRefusedItem)
+
+        // 4. InvalidPermanent marks non-Removed path as refused; disabling that kind clears it.
+        val t3 = clock.nowMs()
+        fs.put(tree, "inv.pdf", "invalid".toByteArray(), t3)
+        clock.advanceMs(5_000L)
+        reloaded.scanAll()
+        clock.advanceMs(310_000L)
+        val invSeg = reloaded.nextDelivery(false)!!
+        reloaded.recordOutcome(invSeg, DeliveryOutcome.InvalidPermanent)
+        assertTrue(reloaded.waitingSnapshot().hasRefusedItem)
+        assertTrue(reloaded.setKinds(id, reloaded.folderById(id)!!.kinds.copy(documents = false)))
+        assertFalse(reloaded.waitingSnapshot().hasRefusedItem)
+
+        // 5. Re-enable documents, trigger refusal again, then verify turnOffFolder and restartSetup clear it.
+        assertTrue(reloaded.setKinds(id, reloaded.folderById(id)!!.kinds.copy(documents = true)))
+        fs.put(tree, "inv2.pdf", "invalid-2".toByteArray(), clock.nowMs())
+        clock.advanceMs(5_000L)
+        reloaded.scanAll()
+        clock.advanceMs(310_000L)
+        reloaded.recordOutcome(reloaded.nextDelivery(false)!!, DeliveryOutcome.InvalidPermanent)
+        assertTrue(reloaded.waitingSnapshot().hasRefusedItem)
+        assertTrue(reloaded.restartSetup())
+        assertFalse(reloaded.waitingSnapshot().hasRefusedItem)
+        assertTrue(reloaded.waitingSnapshot().awaitingSetup)
+
+        // Re-confirm, trigger refusal again, and verify turnOffFolder clears it.
+        assertEquals(ConfirmResult.Ok, reloaded.confirmFolder(id, FolderSpan.TODAY))
+        fs.put(tree, "inv3.pdf", "invalid-3".toByteArray(), clock.nowMs())
+        clock.advanceMs(5_000L)
+        reloaded.scanAll()
+        clock.advanceMs(310_000L)
+        reloaded.recordOutcome(reloaded.nextDelivery(false)!!, DeliveryOutcome.InvalidPermanent)
+        assertTrue(reloaded.waitingSnapshot().hasRefusedItem)
+        assertTrue(reloaded.turnOffFolder(id))
+        assertFalse(reloaded.waitingSnapshot().hasRefusedItem)
+    }
 }

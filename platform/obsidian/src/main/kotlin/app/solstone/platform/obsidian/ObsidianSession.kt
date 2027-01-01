@@ -186,6 +186,7 @@ class ObsidianSession(
     private fun owesSave(): Boolean = offOwed || pauseOwed
     fun hasAccess(): Boolean = ui.configured && ui.fault != "access_lost"
     fun isPaused(): Boolean = ui.paused || ownerStopHolds() || stopRequested
+    fun hasRefused(): Boolean = ui.let { it.enabled && it.tooLarge > 0 }
     private fun ownerStopHolds() = obsidianOwnerStopHolds(ownerStopWitness(), acknowledgedStop)
     fun allowsDelivery(): Boolean = !pauseRequested && !offRequested && !stopRequested && !ui.paused && !ownerStopHolds() && wishOn()
     fun onProcessStart() = checks.submit { applyCounters(); schedule(); refresh() }
@@ -555,7 +556,7 @@ class ObsidianSession(
             fault = effectiveFault, persistedReadFailure = persistedReadFailure, turnOffFirst = turnOffFirst,
             capability = capability, warning = warning,
             treeUri = meta("uri"), isChoiceUnsaved = owesSave,
-            holdsBack = enabled && ledger.holdsUnspooledChanges(),
+            holdsBack = enabled && (ledger.holdsUnspooledChanges() || (root != null && meta("last_scan") == null)),
 )
         changed()
     }

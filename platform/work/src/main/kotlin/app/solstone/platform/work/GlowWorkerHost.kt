@@ -13,6 +13,9 @@ interface GlowWorkerHost {
     /** Glows wait here that [pendingGlows] leaves out, because the journal isn't known to take any. */
     fun holdsBackGlows(): Boolean
 
+    /** A glow was refused by the paired journal and still sits here until removed. */
+    fun hasRefusedGlows(): Boolean
+
     /** [onTakenIn] runs each time the journal has a whole glow, once it is done with here. */
     fun deliverGlow(
         client: PlHttpClient,

@@ -232,6 +232,7 @@ class GarminGlowDeliveryTest {
         assertEquals(setOf(bad), run { journal.sync(); queue.conflicts() })
         assertEquals(0, queue.pending())
         assertTrue(queue.holdsUnread())
+        assertFalse(queue.hasRefusedConflicts())
         voiceOnly(4, 30)
         journal.reply = { if (it == bad) 400 to "glow_invalid" else 201 to null }
         journal.sent.clear()

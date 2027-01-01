@@ -935,7 +935,11 @@ class FolderEngine(
         val prev = folders[idx]
         val wasPhotos = prev.kinds.photos
         val photoOptedIn = prev.photoPathOptedIn == true
-        val updated = prev.copy(kinds = kinds, preview = null)
+        val keptRefused = prev.refusedFiles.filterTo(LinkedHashSet()) { rel ->
+            val tracked = prev.files[rel]
+            tracked == null || kinds.enabledFor(tracked.kind)
+        }
+        val updated = prev.copy(kinds = kinds, preview = null, refusedFiles = keptRefused)
         updated.applyKindChoices(updated.sharedPhotoPathActive())
         folders[idx] = updated
         if (wasPhotos != kinds.photos) {
@@ -1924,6 +1928,7 @@ class FolderEngine(
             unreadableStreak = 0,
             lastWalkComplete = false,
             softwareSpanPrefixes = emptySet(),
+            refusedFiles = emptySet(),
             unreadPending = emptyList(),
         )
         softwarePackagesRechecking.remove(folderId)
@@ -2049,7 +2054,7 @@ class FolderEngine(
             folders[i] = f.copy(
                 mode = nextMode,
                 pauseDuringSetup = f.mode == FolderMode.PAUSED || f.pauseDuringSetup,
-                returning = if (nextMode == FolderMode.SETTING_UP) true else f.returning,
+                returning = if (f.mode == FolderMode.ON || f.mode == FolderMode.PAUSED) true else f.returning,
                 backfillDone = 0L,
                 backfillTotal = 0L,
                 spanFromMs = null,
@@ -2061,6 +2066,7 @@ class FolderEngine(
                 unreadableStreak = 0,
                 lastWalkComplete = false,
                 softwareSpanPrefixes = emptySet(),
+                refusedFiles = emptySet(),
                 files = resetFiles,
                 leftNames = LinkedHashMap(),
             )
@@ -2342,6 +2348,12 @@ class FolderEngine(
         }
 
         val current = folders[idx]
+        val nextRefused = current.refusedFiles.toMutableSet()
+        if (!includeSoftware && effectiveRetire.isNotEmpty() &&
+            nextRefused.removeAll { SoftwarePackages.pathUnderPrefixes(it, effectiveRetire) }
+        ) {
+            changed = true
+        }
         val spanPrefixes = if (includeSoftware) current.softwareSpanPrefixes else emptySet()
         val leavesPhotos = current.sharedPhotoPathActive() || current.holdsPhotos()
         photoSettlingDeadlinesMs.remove(current.id)
@@ -2524,6 +2536,10 @@ class FolderEngine(
                         sizeBytes = if (edited) oldTracked.sizeBytes else cand.sizeBytes,
                         modifiedMs = if (edited) oldTracked.modifiedMs else cand.modifiedMs,
                     )
+                    if (nextRefused.remove(matchedOld)) {
+                        nextRefused.add(cand.relPath)
+                        changed = true
+                    }
                     // Waiting changes follow the file. A note's newest text is queued again, after
                     // the rename and whatever last freed the new name.
                     var rename: PendingEvent? = null
@@ -2608,6 +2624,7 @@ class FolderEngine(
                 if (oldRel in matchedDisappeared) continue
                 val old = current.files[oldRel]?.takeIf { it.sizeBytes !in undecidedSizes } ?: continue
                 current.files.remove(oldRel)
+                nextRefused.remove(oldRel)
                 changed = true
                 // Before a waiting rename has gone, the journal knows the file by its earlier name.
                 val dropped = nonRemovedByPath.remove(oldRel).orEmpty()
@@ -2748,6 +2765,7 @@ class FolderEngine(
                     deliveredToJournal = false,
                     excludedBeforeSpan = false,
                 )
+                nextRefused.remove(file.relPath)
                 changed = true
             }
 
@@ -2816,6 +2834,7 @@ class FolderEngine(
                     }
                 }
                 if (delivery == DeliveryMode.IGNORE) {
+                    if (nextRefused.remove(file.relPath)) changed = true
                     importItemDropped = importItemDropped || stranded.any { it.backfill }
                     continue
                 }
@@ -2836,6 +2855,7 @@ class FolderEngine(
                     }
                     continue
                 }
+                if (nextRefused.remove(file.relPath)) changed = true
                 // Any wait is for an earlier version. A document starts its own again below.
                 updatedTracked = updatedTracked.copy(
                     contentHash = newHash,
@@ -2991,11 +3011,29 @@ class FolderEngine(
             heartbeatUpdated = true
         }
 
+        if (walk.complete && !isCutShort && nextRefused.isNotEmpty()) {
+            val placeholders = filteredWalk.photoPlaceholders.mapTo(HashSet()) { it.relPath }
+            if (nextRefused.removeAll { rel ->
+                    rel !in seenPaths &&
+                        rel !in current.files &&
+                        rel !in sendingPaths &&
+                        rel !in placeholders &&
+                        rel !in filteredWalk.skippedPaths &&
+                        rel !in filteredWalk.unreadTimes &&
+                        filteredWalk.unreachablePrefixes.none { SoftwarePackages.pathInPrefix(rel, it) }
+                }
+            ) {
+                changed = true
+            }
+        }
+        if (nextRefused != current.refusedFiles) changed = true
+
         val adjustedBackfillTotal = (current.backfillTotal - retiredBackfill).coerceAtLeast(current.backfillDone) + queuedBackfill
         if (adjustedBackfillTotal != current.backfillTotal) changed = true
         var latest = current.copy(
             inventory = nextInventory,
             softwareSpanPrefixes = nextSpanPrefixes,
+            refusedFiles = nextRefused.toSet(),
             backfillTotal = adjustedBackfillTotal,
         )
         if (extraUnreadable > 0L) {
@@ -3504,8 +3542,11 @@ class FolderEngine(
         }
         if (droppedIds.isNotEmpty()) {
             folder.pending.removeAll { it.id in droppedIds }
+            val nextRefused = if (missingPaths.isEmpty()) folder.refusedFiles else folder.refusedFiles - missingPaths
             if (folder.pending.none { it.backfill }) {
-                folders[bestIdx] = folder.copy(backfillDone = 0L, backfillTotal = 0L)
+                folders[bestIdx] = folder.copy(backfillDone = 0L, backfillTotal = 0L, refusedFiles = nextRefused)
+            } else if (nextRefused != folder.refusedFiles) {
+                folders[bestIdx] = folder.copy(refusedFiles = nextRefused)
             }
             dirty = true
         }
@@ -3566,6 +3607,7 @@ class FolderEngine(
             DeliveryOutcome.Delivered, is DeliveryOutcome.DeliveredWithRefusedContent -> {
                 val refusedSet = (outcome as? DeliveryOutcome.DeliveredWithRefusedContent)
                     ?.refusedPaths?.toHashSet().orEmpty()
+                val nextRefused = folder.refusedFiles.toMutableSet()
                 val fallbackCount = folder.fallbackToDetails + refusedSet.size.toLong()
                 var completedBackfill = 0L
                 var itemsTaken = folder.itemsTakenIn
@@ -3576,6 +3618,7 @@ class FolderEngine(
                     if (ev.relPath in refusedSet && ev.delivery == DeliveryMode.CONTENT) {
                         // A newer change may have taken its place meanwhile.
                         if (folder.pending.none { it.id == ev.id }) continue
+                        nextRefused.add(ev.relPath)
                         fallbackEvents.add(
                             ev.copy(
                                 delivery = DeliveryMode.METADATA_ONLY,
@@ -3585,6 +3628,9 @@ class FolderEngine(
                             ),
                         )
                         continue
+                    }
+                    if (ev.delivery == DeliveryMode.CONTENT && ev.verb != ActivityVerb.REMOVED) {
+                        nextRefused.remove(ev.relPath)
                     }
                     folder.leftNames.recordLeft(ev, supported.noteExtensions)
                     if (ev.backfill) completedBackfill++
@@ -3628,10 +3674,12 @@ class FolderEngine(
                     fallbackToDetails = fallbackCount,
                     backfillDone = backfillDone,
                     backfillTotal = backfillTotal,
+                    refusedFiles = nextRefused.toSet(),
                 )
             }
             is DeliveryOutcome.AllFilesRefused -> {
                 val refusedSet = outcome.refusedPaths.toHashSet()
+                val newlyRefused = LinkedHashSet<String>()
                 var converted = 0L
                 for (i in folder.pending.indices) {
                     val ev = folder.pending[i]
@@ -3645,17 +3693,33 @@ class FolderEngine(
                             notePayload = null,
                             retryAtMs = null,
                         )
+                        newlyRefused.add(ev.relPath)
                         converted++
                     }
                 }
-                if (converted > 0L) {
-                    folders[idx] = folder.copy(fallbackToDetails = folder.fallbackToDetails + converted)
-                } else {
+                if (converted == 0L) {
+                    for (ev in delivery.events) {
+                        if (ev.verb != ActivityVerb.REMOVED &&
+                            (refusedSet.isEmpty() || ev.relPath in refusedSet)
+                        ) {
+                            newlyRefused.add(ev.relPath)
+                        }
+                    }
                     folder.pending.removeAll { it.id in ids }
                 }
+                folders[idx] = folder.copy(
+                    fallbackToDetails = folder.fallbackToDetails + converted,
+                    refusedFiles = folder.refusedFiles + newlyRefused,
+                )
             }
             DeliveryOutcome.InvalidPermanent -> {
+                val newlyRefused = delivery.events
+                    .filter { it.verb != ActivityVerb.REMOVED }
+                    .mapTo(LinkedHashSet()) { it.relPath }
                 folder.pending.removeAll { it.id in ids }
+                if (newlyRefused.isNotEmpty()) {
+                    folders[idx] = folder.copy(refusedFiles = folder.refusedFiles + newlyRefused)
+                }
             }
             DeliveryOutcome.Hold -> {
                 for (i in folder.pending.indices) {
@@ -4579,8 +4643,11 @@ class FolderEngine(
         var eligiblePhotos = 0
         var heldPhotos = 0
         var hasRefusal = false
+        var awaitingSetup = false
         for (f in folders) {
             if (f.mode == FolderMode.OFF) continue
+            if (f.mode == FolderMode.SETTING_UP && f.returning) awaitingSetup = true
+            if (f.refusedFiles.isNotEmpty()) hasRefusal = true
             val canDeliver = f.canDeliverPending() && f.attention == null
             for (ev in f.pending) {
                 if (canDeliver && ev.id !in awaitingClassification) {
@@ -4608,7 +4675,8 @@ class FolderEngine(
             eligiblePhotoWantedCount = eligiblePhotos,
             heldWindowEndMs = heldWindowEnds,
             heldPhotoWantedCount = heldPhotos,
-            hasRefusedFolderPhoto = hasRefusal,
+            hasRefusedItem = hasRefusal,
+            awaitingSetup = awaitingSetup,
         )
     }
 

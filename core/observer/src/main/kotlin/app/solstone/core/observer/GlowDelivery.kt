@@ -218,6 +218,11 @@ class GlowDelivery(
         refused().any { it.readText().startsWith(UNREAD) }
     }
 
+    /** True while a glow this journal refused waits for the owner to remove it. */
+    fun hasRefusedConflicts(): Boolean = synchronized(monitor) {
+        refused().any { !it.readText().startsWith(UNREAD) }
+    }
+
     /**
      * Removes the refused glows the owner confirmed. One refused since then, or still waiting, stays.
      * A glow that can't be removed doesn't stop the others; the failures come back to the caller.

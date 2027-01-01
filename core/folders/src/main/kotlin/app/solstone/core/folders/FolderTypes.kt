@@ -504,6 +504,7 @@ data class FolderRecord(
     val excludedPackages: List<String> = emptyList(),
     val silentExcludedPackages: List<String> = emptyList(),
     val softwareSpanPrefixes: Set<String> = emptySet(),
+    val refusedFiles: Set<String> = emptySet(),
     val lastWalkComplete: Boolean = false,
     /** Saved rows this version can't make out. They go back into the list as they were. */
     val unreadFiles: List<Any?> = emptyList(),
@@ -671,7 +672,9 @@ data class FolderWaitingSnapshot(
     val heldWindowEndMs: List<Long> = emptyList(),
     /** Photos the journal chose that can't go while their folder is paused or needs attention. */
     val heldPhotoWantedCount: Int = 0,
-    val hasRefusedFolderPhoto: Boolean = false,
+    val hasRefusedItem: Boolean = false,
+    /** A folder that was previously active or turned back on is waiting for setup confirmation. */
+    val awaitingSetup: Boolean = false,
 ) {
     /** True when something here is ready for the journal but [sealedPendingCount] leaves it out. */
     fun holdsBack(
@@ -679,7 +682,8 @@ data class FolderWaitingSnapshot(
         includeFolderSegments: Boolean = true,
         includeFolderPhotos: Boolean = true,
     ): Boolean =
-        heldWindowEndMs.any { it <= nowMs } || heldPhotoWantedCount > 0 ||
+        awaitingSetup ||
+            heldWindowEndMs.any { it <= nowMs } || heldPhotoWantedCount > 0 ||
             (!includeFolderSegments && pendingWindowEndMs.any { it <= nowMs }) ||
             (!includeFolderPhotos && eligiblePhotoWantedCount > 0)
 

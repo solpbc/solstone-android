@@ -234,6 +234,128 @@ class CalendarRuntimeTest {
     }
 
     @Test
+    fun returningSetupAndUnfinishedWorkHoldBackAcrossReopenUntilConfirmedOrTurnedOff() {
+        val dir = java.nio.file.Files.createTempDirectory("cal-returning-setup")
+        try {
+            val streakFile = dir.resolve("calendar-read-streak")
+            val begin = Instant.parse("2026-10-20T15:00:00Z").toEpochMilli()
+            val event = mapOf(
+                CALENDAR_COL_EVENT_ID to 5L,
+                CALENDAR_COL_CALENDAR_ID to 1L,
+                CALENDAR_COL_UID to "standup",
+                CALENDAR_COL_BEGIN to begin,
+                CALENDAR_COL_END to begin + 1_800_000L,
+            )
+
+            // Never-confirmed restartFirstSetup does not hold back.
+            val fresh = Harness(instances = listOf(event), readFailureStreakFile = streakFile)
+            assertFalse(fresh.runtime.holdsBack())
+            fresh.runtime.restartFirstSetup()
+            assertFalse(fresh.runtime.holdsBack())
+
+            // Confirm and complete import -> holdsBack is false.
+            fresh.runtime.count()
+            assertTrue(fresh.runtime.confirm())
+            assertFalse(fresh.runtime.holdsBack())
+
+            // Unsealed intent while enabled holds back until cleared.
+            fresh.ledger.saveIntents(
+                listOf(
+                    CalendarIntentRecord(
+                        id = "unsealed-1",
+                        day = "20261020",
+                        segment = "150000_300",
+                        bytes = "{}".toByteArray(Charsets.UTF_8),
+                        sealed = false,
+                        identityKeys = listOf("standup" to ""),
+                    ),
+                ),
+            )
+            assertTrue(fresh.runtime.holdsBack())
+            fresh.ledger.saveIntents(emptyList())
+            assertFalse(fresh.runtime.holdsBack())
+
+            // Unfinished import while enabled holds back.
+            fresh.ledger.saveSettings(fresh.ledger.settings().copy(importDone = false))
+            assertTrue(fresh.runtime.holdsBack())
+            fresh.ledger.saveSettings(fresh.ledger.settings().copy(importDone = true))
+            assertFalse(fresh.runtime.holdsBack())
+
+            // restartFirstSetup on previously confirmed Calendar persists returningSetup across reopen.
+            fresh.runtime.restartFirstSetup()
+            assertTrue(fresh.runtime.holdsBack())
+            assertTrue(fresh.runtime.ui.returningSetup)
+            val reopened = Harness(sharedLedger = fresh.ledger, instances = listOf(event), readFailureStreakFile = streakFile)
+            assertTrue(reopened.runtime.holdsBack())
+
+            // abandon() does NOT clear returningSetup.
+            reopened.runtime.abandon()
+            assertTrue(reopened.runtime.holdsBack())
+            assertTrue(reopened.runtime.ui.returningSetup)
+            val afterAbandon = Harness(sharedLedger = fresh.ledger, instances = listOf(event), readFailureStreakFile = streakFile)
+            assertTrue(afterAbandon.runtime.holdsBack())
+
+            // confirm() clears returningSetup.
+            afterAbandon.runtime.count()
+            assertTrue(afterAbandon.runtime.confirm())
+            assertFalse(afterAbandon.runtime.holdsBack())
+            assertFalse(afterAbandon.runtime.ui.returningSetup)
+
+            // restartFirstSetup followed by turnOff() clears returningSetup across reopen.
+            afterAbandon.runtime.restartFirstSetup()
+            assertTrue(afterAbandon.runtime.holdsBack())
+            assertTrue(afterAbandon.runtime.ui.returningSetup)
+            afterAbandon.runtime.turnOff()
+            assertFalse(afterAbandon.runtime.holdsBack())
+            assertFalse(afterAbandon.runtime.ui.returningSetup)
+            val afterOff = Harness(sharedLedger = fresh.ledger, instances = listOf(event), readFailureStreakFile = streakFile)
+            assertFalse(afterOff.runtime.holdsBack())
+
+            // confirm() -> turnOff() -> restartFirstSetup() must NOT flag returningSetup even though confirmedGeneration stayed non-null.
+            afterOff.runtime.count()
+            assertTrue(afterOff.runtime.confirm())
+            afterOff.runtime.turnOff()
+            assertTrue(afterOff.ledger.settings().confirmedGeneration != null)
+            assertFalse(afterOff.runtime.holdsBack())
+            afterOff.runtime.restartFirstSetup()
+            assertFalse(afterOff.runtime.holdsBack())
+            assertFalse(afterOff.runtime.ui.returningSetup)
+            val afterTurnedOffRepair = Harness(
+                listed = listOf(1L to "Work", 2L to "Personal"),
+                sharedLedger = afterOff.ledger,
+                instances = listOf(event),
+                readFailureStreakFile = streakFile,
+            )
+            assertFalse(afterTurnedOffRepair.runtime.holdsBack())
+
+            // Unchecking all calendars during returning setup clears returningSetup across reopen (only once none remain selected).
+            afterTurnedOffRepair.ledger.saveCalendars(
+                listOf(row(1L, selected = true, confirmed = false), row(2L, selected = true, confirmed = false)),
+            )
+            afterTurnedOffRepair.runtime.count()
+            assertTrue(afterTurnedOffRepair.runtime.confirm())
+            afterTurnedOffRepair.runtime.restartFirstSetup()
+            assertTrue(afterTurnedOffRepair.runtime.holdsBack())
+            assertTrue(afterTurnedOffRepair.runtime.ui.returningSetup)
+            afterTurnedOffRepair.runtime.setSelected(2L, false)
+            assertTrue(afterTurnedOffRepair.runtime.holdsBack(), "one calendar is still selected")
+            assertTrue(afterTurnedOffRepair.runtime.ui.returningSetup)
+            afterTurnedOffRepair.runtime.setSelected(1L, false)
+            assertFalse(afterTurnedOffRepair.runtime.holdsBack(), "no calendars selected clears returning setup")
+            assertFalse(afterTurnedOffRepair.runtime.ui.returningSetup)
+            val afterUncheckAll = Harness(
+                listed = listOf(1L to "Work", 2L to "Personal"),
+                sharedLedger = afterTurnedOffRepair.ledger,
+                instances = listOf(event),
+                readFailureStreakFile = streakFile,
+            )
+            assertFalse(afterUncheckAll.runtime.holdsBack())
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun hiddenCalendarsAreReadAndACancelledOrFailedReadIsNotEmpty() {
         val calendars = MapCursor(
             listOf(

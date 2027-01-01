@@ -200,7 +200,7 @@ class FolderWaitingSnapshotTest {
             photoState.journalPaused = false
             photoState.markWantedAttention("cand-1", "rev-1")
             assertEquals(0, engine.waitingSnapshot().eligiblePhotoWantedCount)
-            assertTrue(engine.waitingSnapshot().hasRefusedFolderPhoto)
+            assertTrue(engine.waitingSnapshot().hasRefusedItem)
             // One set aside for the owner isn't on its way, so it doesn't hold status back.
             assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
 
@@ -217,7 +217,7 @@ class FolderWaitingSnapshotTest {
             photoState.journalPaused = true
             photoState.lastStatus = journalWaitsFor(1L)
             assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd), "only the one set aside")
-            assertTrue(engine.waitingSnapshot().hasRefusedFolderPhoto)
+            assertTrue(engine.waitingSnapshot().hasRefusedItem)
             assertEquals(0L, engine.summaries(false).first { it.id == onId }.photoStatus?.counts?.waitingOnDevice)
             photoState.lastStatus = journalWaitsFor(3L)
             assertEquals(2, engine.waitingSnapshot().heldPhotoWantedCount)
@@ -225,7 +225,7 @@ class FolderWaitingSnapshotTest {
 
             // The journal keeps counting a photo this phone said it can't copy. That holds nothing while the folder is on.
             assertTrue(engine.releasePhotoWantedAfterNonCopy(onId, "cand-1", "rev-1", WantedNonCopyStatus.UNSUPPORTED_ORIGINAL))
-            assertFalse(engine.waitingSnapshot().hasRefusedFolderPhoto)
+            assertFalse(engine.waitingSnapshot().hasRefusedItem)
             photoState.lastStatus = journalWaitsFor(1L)
             assertEquals(0, engine.waitingSnapshot().heldPhotoWantedCount)
             assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
@@ -242,6 +242,28 @@ class FolderWaitingSnapshotTest {
             engine.turnOffFolder(onId)
             assertEquals(true, photoState.attentionWantedRevisions.isEmpty())
             assertEquals(0, engine.waitingSnapshot().sealedPendingCount(nowMs = windowEnd))
+
+            // First-time setup (returning == false) and OFF do not hold back.
+            assertFalse(engine.waitingSnapshot().awaitingSetup)
+            assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
+
+            // Returning setup (after restartSetup or turnOnFolder) holds back until confirmed or turned off.
+            assertTrue(engine.turnOnFolder(onId))
+            assertTrue(engine.waitingSnapshot().awaitingSetup)
+            assertTrue(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
+            assertEquals(ConfirmResult.Ok, engine.confirmFolder(onId, FolderSpan.TODAY))
+            assertFalse(engine.waitingSnapshot().awaitingSetup)
+            assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
+
+            assertTrue(engine.restartSetup())
+            assertTrue(engine.waitingSnapshot().awaitingSetup)
+            assertTrue(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
+            // First-time setup folder stays returning == false across restartSetup; turning off onId alone clears holdsBack.
+            assertEquals(FolderMode.SETTING_UP, engine.folderById(setupId)?.mode)
+            assertEquals(false, engine.folderById(setupId)?.returning)
+            assertTrue(engine.turnOffFolder(onId))
+            assertFalse(engine.waitingSnapshot().awaitingSetup)
+            assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
         } finally {
             tempDir.deleteRecursively()
         }

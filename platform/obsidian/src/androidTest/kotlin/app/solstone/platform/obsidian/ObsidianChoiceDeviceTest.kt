@@ -172,6 +172,42 @@ class ObsidianChoiceDeviceTest {
         assertFalse("it is counted as waiting instead", session.ui.holdsBack)
     }
 
+    @Test fun tooLargeSetsRefusedWhileUnavailableDoesNotAndPreScanHoldsBack() {
+        // Freshly enabled vault with no last_scan yet holds back until scanned and spooled.
+        waitUntil("initial refresh") { session.ui.configured && session.ui.enabled }
+        assertTrue(session.ui.holdsBack)
+
+        // Make one note oversized so scan records tooLarge = 1.
+        provider.notes["huge"] = files.resolve("huge.md").apply {
+            writeBytes(ByteArray(app.solstone.core.obsidian.OBSIDIAN_MAX_TEXT_BYTES + 16) { 'a'.code.toByte() })
+        }
+        assertTrue(session.runCheckBlocking { false })
+        assertTrue(session.hasRefused())
+        assertFalse(session.ui.holdsBack)
+
+        // Restarting setup clears stale too_large and re-arms pre-scan holdsBack.
+        assertTrue(session.restartFirstSetup())
+        assertFalse(session.hasRefused())
+        assertTrue(session.ui.holdsBack)
+
+        // Turning off clears both holdsBack and hasRefused.
+        session.turnOff()
+        waitUntil("off") { !session.ui.enabled }
+        assertFalse(session.ui.holdsBack)
+        assertFalse(session.hasRefused())
+
+        // Re-enable with only an Unavailable note (unreadable file) and no oversized note:
+        // unavailable does NOT set hasRefused().
+        provider.notes.remove("huge")
+        provider.notes["unreadable"] = files.resolve("missing-target.md")
+        session.turnOn()
+        waitUntil("on") { session.ui.enabled }
+        assertTrue(session.runCheckBlocking { false })
+        assertEquals(1, session.ui.unavailable)
+        assertEquals(0, session.ui.tooLarge)
+        assertFalse(session.hasRefused())
+    }
+
     @Test fun offDoesntWaitForAJournalThatDoesntAnswer() {
         val asked = CountDownLatch(1)
         val answer = CountDownLatch(1)

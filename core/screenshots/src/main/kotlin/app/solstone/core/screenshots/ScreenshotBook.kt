@@ -39,6 +39,10 @@ data class ScreenshotBook(
     val lastCheckedMs: Long? = null,
     /** The owner paused this source on its own page, apart from a pause of the whole app. */
     val sourcePaused: Boolean = false,
+    /** Persisted refusal state from the last completed check or rejected staged screenshot. */
+    val hasRefused: Boolean = false,
+    /** A previously confirmed source was returned to setup and still waits for confirmation. */
+    val returningSetup: Boolean = false,
 )
 
 /**
@@ -54,6 +58,8 @@ fun firstSetupAgain(book: ScreenshotBook): ScreenshotBook = book.copy(
     frozen = emptySet(),
     marks = emptyList(),
     received = emptyList(),
+    hasRefused = false,
+    returningSetup = book.confirmed || book.returningSetup,
 )
 
 /**
@@ -93,6 +99,8 @@ fun encodeBook(book: ScreenshotBook): String = buildString {
     }
     book.marks.forEach { appendLine("mark\t${enc(it.documentId)}\t${it.end.name}") }
     if (book.sourcePaused) appendLine("paused\t1")
+    if (book.hasRefused) appendLine("refused\t1")
+    if (book.returningSetup) appendLine("returning_setup\t1")
 }
 
 fun decodeBook(text: String): ScreenshotBook {
@@ -114,6 +122,8 @@ fun decodeBook(text: String): ScreenshotBook {
     var checked: Long? = null
     var confirmedFor: String? = null
     var sourcePaused = false
+    var hasRefused = false
+    var returningSetup = false
     for (line in text.lineSequence()) {
         if (line.isEmpty()) continue
         val f = line.split('\t')
@@ -153,6 +163,8 @@ fun decodeBook(text: String): ScreenshotBook {
             "checked" -> checked = f.getOrNull(1)?.toLongOrNull()
             "journal" -> confirmedFor = dec(f.getOrNull(1).orEmpty()).ifEmpty { null }
             "paused" -> sourcePaused = f.getOrNull(1) == "1"
+            "refused" -> hasRefused = f.getOrNull(1) == "1"
+            "returning_setup" -> returningSetup = f.getOrNull(1) == "1"
         }
     }
     if (confirmedFor != null) received += legacyReceived.filter { it.first == confirmedFor }.map { it.second }
@@ -160,7 +172,7 @@ fun decodeBook(text: String): ScreenshotBook {
         treeUri = tree, folderName = name, history = history, confirmed = confirmed, reconfirm = reconfirm,
         period = period, lowerBoundMs = lower, frozen = frozen, pauses = pauses,
         received = received.distinctBy { it.sha256 }, staged = staged, marks = marks, lastCheckedMs = checked,
-        sourcePaused = sourcePaused,
+        sourcePaused = sourcePaused, hasRefused = hasRefused, returningSetup = returningSetup,
     )
 }
 

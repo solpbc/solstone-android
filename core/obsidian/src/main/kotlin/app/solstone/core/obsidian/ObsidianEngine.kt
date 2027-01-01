@@ -558,7 +558,11 @@ class ObsidianEngine(private val ledger: ObsidianLedger, private val zone: ZoneI
             for (bucket in listOf("rows", "sent", "read_stage")) {
                 for (key in ledger.keys(root, bucket)) ledger.remove(root, bucket, key)
             }
-            for (key in listOf("baseline", "last_scan", "initial_total", "initial_sent", "read_stage_active", "read_stage_applied")) {
+            for (key in listOf(
+                "baseline", "last_scan", "initial_total", "initial_sent",
+                "too_large", "unavailable",
+                "read_stage_active", "read_stage_applied",
+            )) {
                 ledger.remove(root, "meta", key)
             }
         }

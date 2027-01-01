@@ -1267,6 +1267,116 @@ class ScreenshotFolderListingTest {
         assertTrue(savedKnown["shot-fresh"]?.verdict is KnownVerdict.Header)
     }
 
+    @Test fun persistedRefusalsAndReturningSetupSurviveReopenAndClearCleanly() {
+        val now = System.currentTimeMillis()
+        val spool = files.resolve("spool").toPath()
+        val delivery = FolderDelivery(spool, database)
+
+        // 1. Pre-spool REFUSED_SIZE persists across reopen BEFORE any new walk and stays true on cached walks.
+        addFixtureFile(
+            "oversize-shot",
+            buildScreenshotPng("Android 16", extraPad = SCREENSHOT_HEAD_BYTES + 128),
+            now - 50_000L,
+            reportedSize = SCREENSHOT_MAX_BYTES + 100L,
+        )
+        enabled = true
+        startWith(
+            ScreenshotBook(
+                treeUri = tree.toString(),
+                confirmed = true,
+                lowerBoundMs = now - 86_400_000L,
+            ),
+            initialKnown = "",
+        )
+        assertTrue(session.runCheckBlocking())
+        assertTrue(session.hasRefused())
+        assertFalse(session.holdsBack())
+        assertTrue(decodeBook(bookFile.readText()).hasRefused)
+
+        // Reopen without running a walk: hasRefused stays true immediately.
+        session.close()
+        openSession()
+        assertTrue(session.hasRefused())
+        // Subsequent cached walk keeps hasRefused true while the oversized file remains.
+        assertTrue(session.runCheckBlocking())
+        assertTrue(session.hasRefused())
+
+        // Removing the oversized file clears hasRefused on the next completed walk.
+        provider.files.remove("oversize-shot")
+        provider.reportedSizes.remove("oversize-shot")
+        assertTrue(session.runCheckBlocking())
+        assertFalse(session.hasRefused())
+        assertFalse(decodeBook(bookFile.readText()).hasRefused)
+
+        // 2. UNREADABLE sets hasRefused and survives reopen.
+        addFixtureFile("unread-shot", buildScreenshotPng("Android 16", width = 0, height = 0), now - 40_000L)
+        assertTrue(session.runCheckBlocking())
+        assertTrue(session.hasRefused())
+        session.close()
+        openSession()
+        assertTrue(session.hasRefused())
+        provider.files.remove("unread-shot")
+        assertTrue(session.runCheckBlocking())
+        assertFalse(session.hasRefused())
+
+        // 3. observeStaged() with REFUSED_TYPE sets hasRefused, persists across reopen, and survives ALREADY walk.
+        val refusedBytes = buildScreenshotPng("Android 16", extraPad = 23)
+        val refusedSha = testSha256(refusedBytes)
+        val refusedSegId = sealFixture(delivery, "2026-11-03T14:40:00Z", refusedBytes)
+        database.segmentDao().updateState(refusedSegId, QueueState.FAILED)
+        database.segmentDao().recordFailure(refusedSegId, 400, "screenshot_invalid")
+        addFixtureFile("type-refused", refusedBytes, now - 30_000L)
+        session.close()
+        startWith(
+            ScreenshotBook(
+                treeUri = tree.toString(),
+                confirmed = true,
+                lowerBoundMs = now - 86_400_000L,
+                staged = listOf(
+                    StagedShot("type-refused", refusedSha, "2026-11-03T14:40:00Z", "platform", refusedSegId, now - 30_000L, tree.toString()),
+                ),
+            ),
+            initialKnown = "",
+        )
+        val observed = CountDownLatch(1)
+        session.setListener { if (session.hasRefused()) observed.countDown() }
+        session.observeDelivery()
+        assertTrue("observeDelivery did not publish hasRefused", observed.await(5, TimeUnit.SECONDS))
+        session.setListener {}
+        assertTrue(decodeBook(bookFile.readText()).hasRefused)
+        // Reopen BEFORE any walk: still hasRefused.
+        session.close()
+        openSession()
+        assertTrue(session.hasRefused())
+        // Subsequent walk hits ShotFate.ALREADY with ReceivedEnd.REFUSED_TYPE and preserves hasRefused.
+        assertTrue(session.runCheckBlocking())
+        assertTrue(session.hasRefused())
+
+        // 4. restartFirstSetup() on confirmed book clears hasRefused and sets holdsBack = true (persisting across reopen).
+        assertTrue(session.restartFirstSetup())
+        assertFalse(session.hasRefused())
+        assertTrue(session.holdsBack())
+        assertTrue(decodeBook(bookFile.readText()).returningSetup)
+        session.close()
+        openSession()
+        assertTrue(session.holdsBack())
+
+        // 5. turnOff() clears holdsBack even though reconfirm == true.
+        val offDone = CountDownLatch(1)
+        session.setListener { if (session.ui.reconfirm && !session.holdsBack()) offDone.countDown() }
+        session.turnOff()
+        assertTrue("turnOff did not clear holdsBack", offDone.await(5, TimeUnit.SECONDS))
+        session.setListener {}
+        assertTrue(session.ui.reconfirm)
+        assertFalse(session.holdsBack())
+        assertFalse(session.hasRefused())
+        assertFalse(decodeBook(bookFile.readText()).returningSetup)
+
+        // 6. restartFirstSetup() on an unconfirmed book keeps holdsBack == false.
+        assertTrue(session.restartFirstSetup())
+        assertFalse(session.holdsBack())
+    }
+
     private enum class Listing { NULL, LOADING, ERROR, REPEATED_DIRECTORY, NESTED_FAILURE, EMPTY }
 
     private class FolderProvider : ContentProvider() {

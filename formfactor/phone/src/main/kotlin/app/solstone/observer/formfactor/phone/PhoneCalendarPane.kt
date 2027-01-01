@@ -55,6 +55,7 @@ data class PhoneCalendarPaneState(
     val spanLabel: String? = null,
     val resume: Boolean = false,
     val enabled: Boolean = false,
+    val returningSetup: Boolean = false,
 )
 
 data class PhoneCalendarBinding(
@@ -189,7 +190,9 @@ internal fun PhoneCalendarPane(
                 Text(if (state.enabled) phoneText("android.calendar.check.now") else if (state.resume) phoneText("android.calendar.resume.calendar") else phoneText("android.calendar.add.these.journal"))
             }
         }
-        if (state.enabled) TextButton(onClick = binding.onTurnOff) { Text(phoneText("android.calendar.turn.off")) }
+        if (state.enabled || state.returningSetup) {
+            TextButton(onClick = binding.onTurnOff) { Text(phoneText("android.calendar.turn.off")) }
+        }
         PaneNote(phoneText("android.calendar.what.s.already.journal.stays"))
         if (state.importing && state.importTotal != null) {
             PaneNote(phoneText("android.calendar.bringing.state.importcompleted.state.importtotal", "done" to (state.importCompleted), "total" to (state.importTotal)))

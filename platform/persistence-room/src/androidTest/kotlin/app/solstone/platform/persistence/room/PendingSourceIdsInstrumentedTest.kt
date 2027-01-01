@@ -172,6 +172,125 @@ class PendingSourceIdsInstrumentedTest {
     }
 
     @Test
+    fun hasRefusedSegmentFiltersByInstanceAndExcludesUnprovenRemovedRetryableAndNullWithParity() {
+        val memoryDao = InMemoryParitySegmentDao()
+        fun add(
+            id: String,
+            stream: String = MAIN_STREAM,
+            state: QueueState = QueueState.FAILED,
+            sourceIds: List<String> = listOf("audio"),
+            code: Int? = null,
+            error: String? = null,
+            homeInstanceId: String? = "journal-A",
+        ) {
+            insert(id, stream, state, sourceIds)
+            val seg = requireNotNull(dao.segmentById(id))
+            val files = dao.filesBySegmentId(id)
+            memoryDao.insertSegmentWithFiles(seg, files)
+            if (homeInstanceId != null) {
+                dao.recordAttempt(id, 1, 100L, homeInstanceId)
+                memoryDao.recordAttempt(id, 1, 100L, homeInstanceId)
+            }
+            if (code != null || error != null) {
+                dao.recordFailure(id, code, error)
+                memoryDao.recordFailure(id, code, error)
+            }
+        }
+        fun assertParity(expected: Boolean, instance: String?, label: String) {
+            assertEquals("Room $label", expected, dao.hasRefusedSegment(instance))
+            assertEquals("InMemory $label", expected, memoryDao.hasRefusedSegment(instance))
+        }
+
+        // Exclusions only: none of these should trigger hasRefusedSegment for any instance (or null).
+        add("legacy-null", code = 422, error = "hard failure", homeInstanceId = null)
+        add("removed", code = 422, error = "removed_in_journal", homeInstanceId = "journal-A")
+        add("unproven", code = null, error = "local copy unproven: symlink", homeInstanceId = "journal-A")
+        add("zero-files", sourceIds = emptyList(), code = 422, error = "hard failure", homeInstanceId = "journal-A")
+        add("retry-429", code = 429, error = "rate_limited", homeInstanceId = "journal-A")
+        add("retry-503", code = 503, error = "unavailable", homeInstanceId = "journal-A")
+        add("ahead-obsidian", stream = app.solstone.core.sources.OBSIDIAN_STREAM, sourceIds = listOf("obsidian"), code = 409, error = "obsidian_note_ahead", homeInstanceId = "journal-A")
+        add("ahead-shot", stream = app.solstone.core.sources.SCREENSHOTS_STREAM, sourceIds = listOf("screenshots"), code = 409, error = "screenshot_ahead", homeInstanceId = "journal-A")
+        add("other-journal", code = 422, error = "hard failure", homeInstanceId = "journal-B")
+        add("sealed-only", state = QueueState.SEALED, homeInstanceId = "journal-A")
+
+        assertParity(false, "journal-A", "exclusions only on journal-A")
+        assertParity(false, null, "null instance must never match legacy null row")
+        assertParity(true, "journal-B", "journal-B refusal matches journal-B")
+
+        // Adding a journal-scoped unfixable FAILED segment on journal-A turns journal-A true while other journals and null stay false.
+        add("refused-a", code = 422, error = "hard failure", homeInstanceId = "journal-A")
+        assertParity(true, "journal-A", "journal-scoped FAILED on journal-A")
+        assertParity(false, "journal-C", "other journal-C")
+        assertParity(false, null, "null instance remains false")
+
+        // Retiring the journal-scoped segment clears hasRefusedSegment for journal-A.
+        dao.retireFailedSegmentAsEvicted("refused-a")
+        memoryDao.retireFailedSegmentAsEvicted("refused-a")
+        assertParity(false, "journal-A", "after retirement on journal-A")
+
+        // Local/content faults follow the bytes across journals (and null homeInstanceId), matching unfixableFailedSegments,
+        // while still returning false when queried with homeInstanceId == null.
+        add("local-missing-b", code = null, error = "payload missing", homeInstanceId = "journal-B")
+        assertParity(true, "journal-A", "payload missing on journal-B queried under journal-A")
+        assertParity(true, "journal-C", "payload missing on journal-B queried under journal-C")
+        assertParity(false, null, "payload missing queried under null")
+        dao.retireFailedSegmentAsEvicted("local-missing-b")
+        memoryDao.retireFailedSegmentAsEvicted("local-missing-b")
+        assertParity(false, "journal-A", "after retiring payload missing")
+
+        add("content-invalid-null", code = 422, error = "screenshot_invalid", homeInstanceId = null)
+        assertParity(true, "journal-A", "screenshot_invalid with null homeInstanceId queried under journal-A")
+        assertParity(true, "journal-C", "screenshot_invalid with null homeInstanceId queried under journal-C")
+        assertParity(false, null, "screenshot_invalid with null homeInstanceId queried under null")
+        dao.retireFailedSegmentAsEvicted("content-invalid-null")
+        memoryDao.retireFailedSegmentAsEvicted("content-invalid-null")
+        assertParity(false, "journal-A", "after retiring screenshot_invalid")
+    }
+
+    private class InMemoryParitySegmentDao : SegmentDaoWithoutIntake() {
+        private val segments = LinkedHashMap<String, SegmentRow>()
+        private val files = LinkedHashMap<String, List<SegmentFileRow>>()
+
+        override fun insertSegment(segment: SegmentRow) {
+            segments[segment.id] = segment
+        }
+        override fun insertFiles(files: List<SegmentFileRow>) {
+            files.groupBy { it.segmentId }.forEach { (id, list) -> this.files[id] = list }
+        }
+        override fun segmentsByState(state: QueueState): List<SegmentRow> =
+            segments.values.filter { it.state == state }
+        override fun segmentsForDrain(stream: String): List<SegmentRow> =
+            segments.values.filter { it.stream == stream && it.state in setOf(QueueState.SEALED, QueueState.UPLOADING, QueueState.FAILED) }
+        override fun segmentsByDay(day: String): List<SegmentRow> = segments.values.filter { it.day == day }
+        override fun segmentById(id: String): SegmentRow? = segments[id]
+        override fun duplicateBySha256(sha256: String): List<SegmentFileRow> = emptyList()
+        override fun filesBySegmentId(segmentId: String): List<SegmentFileRow> = files[segmentId].orEmpty()
+        override fun insertReceipt(receipt: WatchBundleReceiptRow) = Unit
+        override fun receiptByBundleId(bundleId: String): WatchBundleReceiptRow? = null
+        override fun recordAttempt(id: String, attempts: Int, at: Long, homeInstanceId: String?): Int {
+            val row = segments[id] ?: return 0
+            segments[id] = row.copy(attemptCount = attempts, lastAttemptAt = at, homeInstanceId = homeInstanceId)
+            return 1
+        }
+        override fun recordUploaded(id: String): Int = 0
+        override fun recordFailure(id: String, code: Int?, error: String?): Int {
+            val row = segments[id] ?: return 0
+            segments[id] = row.copy(lastStatusCode = code, lastError = error)
+            return 1
+        }
+        override fun upsertSyncState(row: SyncStateRow) = Unit
+        override fun syncState(): SyncStateRow? = null
+        override fun pendingCount(stream: String, homeInstanceId: String?): Int = 0
+        override fun segmentState(id: String): QueueState? = segments[id]?.state
+        override fun updateState(id: String, state: QueueState): Int {
+            val row = segments[id] ?: return 0
+            segments[id] = row.copy(state = state)
+            return 1
+        }
+        override fun deleteFilesBySegmentId(segmentId: String): Int = if (files.remove(segmentId) != null) 1 else 0
+    }
+
+    @Test
     fun supersededObsidianBatchAfterJournalHopAgreesAcrossSqlAndKotlinPredicates() {
         val stream = app.solstone.core.sources.OBSIDIAN_STREAM
         // Batch 1 (10:00) failed on journal B (even with retryable 500); journal A already took Batch 2 (11:00).

@@ -51,5 +51,6 @@ class TileDotMarkTest {
         assertEquals(TileDotMark.DISC, statusPillMark(StatusPillKind.CONNECTED, holdsBack = false))
         assertEquals(TileDotMark.RING, statusPillMark(StatusPillKind.CONNECTED, holdsBack = true))
         assertEquals(TileDotMark.DISC, statusPillMark(StatusPillKind.SYNCING, holdsBack = true))
+        assertEquals(TileDotMark.RING, statusPillMark(StatusPillKind.WAITING, holdsBack = false))
     }
 }

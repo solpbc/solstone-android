@@ -24,6 +24,8 @@ class ScreenshotBookTest {
             staged = listOf(StagedShot("doc/1", "abc", "2026-11-03T14:32:07-07:00", "platform", "20261103/screenshots/leaf", 99L)),
             marks = listOf(DocMark("doc/1", ReceivedEnd.DELIVERED)),
             sourcePaused = true,
+            hasRefused = true,
+            returningSetup = true,
         )
         assertEquals(book, decodeBook(encodeBook(book)))
     }
@@ -98,10 +100,13 @@ class ScreenshotBookTest {
             staged = listOf(held),
             pauses = pauses,
             sourcePaused = true,
+            hasRefused = true,
         )
         val next = firstSetupAgain(on)
         kotlin.test.assertFalse(next.confirmed, "nothing comes in until the owner confirms")
         kotlin.test.assertFalse(next.reconfirm, "the new journal holds none of them, so S17 would not be true")
+        kotlin.test.assertFalse(next.hasRefused, "refusals from the old journal do not carry to the new pairing")
+        kotlin.test.assertTrue(next.returningSetup, "previously confirmed screenshots hold back until re-confirmed")
         assertEquals(1, next.period, "the tile reads `ready to set up` again")
         assertEquals(emptySet(), next.frozen, "the count is taken again")
         assertEquals(emptyList(), next.marks)
@@ -116,6 +121,27 @@ class ScreenshotBookTest {
         assertEquals(listOf(held), next.staged, "held screenshots go to the journal paired now")
         assertEquals(pauses, next.pauses)
         kotlin.test.assertTrue(next.sourcePaused, "the owner's pause stays")
+
+        // A second re-pair preserves returningSetup, while an unconfirmed first setup keeps it false.
+        kotlin.test.assertTrue(firstSetupAgain(next).returningSetup)
+        val firstSetup = ScreenshotBook(treeUri = "content://folder", confirmed = false, returningSetup = false)
+        kotlin.test.assertFalse(firstSetupAgain(firstSetup).returningSetup)
+    }
+
+    @Test
+    fun legacyBookWithoutRefusedOrReturningSetupDefaultsBothToFalse() {
+        val legacy = listOf(
+            "tree\tcontent%3A%2F%2Ffolder",
+            "name\tScreenshots",
+            "history\tLAST_30_DAYS",
+            "confirmed\t1",
+            "reconfirm\t0",
+            "period\t1",
+            "lower\t0",
+        ).joinToString("\n")
+        val decoded = decodeBook(legacy)
+        kotlin.test.assertFalse(decoded.hasRefused)
+        kotlin.test.assertFalse(decoded.returningSetup)
     }
 
     @Test

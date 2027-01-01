@@ -264,12 +264,27 @@ class PhoneStatusModelTest {
         assertEquals(connected, pane.lead)
         assertEquals(listOf(nothingWaiting), pane.lines)
 
-        val refused = ready(journalTookIn = true).copy(hasRefusedFolderPhoto = true)
+        val refused = ready(journalTookIn = true).copy(hasRefusedItem = true)
         val quiet = statusPaneCopy(refused, now, ny)!!
+        assertEquals(StatusPillKind.CONNECTED, statusPillKind(refused, now, ny))
         assertEquals(connected, quiet.lead)
         assertEquals(listOf(nothingWaiting), quiet.lines)
-        assertTrue(statusPaneCopy(refused.copy(holdsBack = true), now, ny)!!.lines.isEmpty())
-        assertEquals(phoneText("android.status.all.caught.up"), statusPaneCopy(refused.copy(hasRefusedFolderPhoto = false), now, ny)!!.lead)
+        assertEquals(TileDotMark.DISC, statusPillMark(StatusPillKind.CONNECTED, holdsBack = refused.holdsBack))
+
+        // unknownPresent outranks hasRefusedItem; holdsBack outranks both.
+        val unknownAndRefused = refused.copy(unknownPresent = true)
+        val unknownPane = statusPaneCopy(unknownAndRefused, now, ny)!!
+        assertEquals(nothingWaiting, unknownPane.lead)
+        assertTrue(unknownPane.lines.isEmpty())
+        assertEquals(TileDotMark.DISC, statusPillMark(StatusPillKind.CONNECTED, holdsBack = unknownAndRefused.holdsBack))
+
+        val heldAndRefused = unknownAndRefused.copy(holdsBack = true)
+        val heldRefusedPane = statusPaneCopy(heldAndRefused, now, ny)!!
+        assertEquals(connected, heldRefusedPane.lead)
+        assertTrue(heldRefusedPane.lines.isEmpty())
+        assertEquals(TileDotMark.RING, statusPillMark(StatusPillKind.CONNECTED, holdsBack = heldAndRefused.holdsBack))
+
+        assertEquals(phoneText("android.status.all.caught.up"), statusPaneCopy(refused.copy(hasRefusedItem = false), now, ny)!!.lead)
 
         // Something kept here that can't go yet leaves only the connection to say, before or after the first delivery.
         for (tookIn in listOf(false, true)) {

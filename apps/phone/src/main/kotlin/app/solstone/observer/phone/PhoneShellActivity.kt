@@ -561,6 +561,7 @@ class PhoneShellActivity : ComponentActivity() {
         capability = capability,
         refusedSize = refusedSize,
         refusedUnread = refusedUnread,
+        holdsBack = holdsBack,
         isChoiceUnsaved = isChoiceUnsaved,
         isChoiceNotSaved = isChoiceNotSaved,
         isUnread = isUnread,
@@ -4344,6 +4345,7 @@ class PhoneShellActivity : ComponentActivity() {
             spanLabel = spanLabel,
             resume = resume,
             enabled = enabled,
+            returningSetup = returningSetup,
         )
 
     override fun onStop() {

@@ -51,6 +51,7 @@ fun buildObserverFlavor(
     hostHooks: ObserverHostHooks = ObserverHostHooks.NoOp,
 ): SharedObserverFlavor {
     val endpointStore = MemoryEndpointStore()
+    val glowHost = context.applicationContext as? app.solstone.platform.work.GlowWorkerHost
     val credentialStore = MemoryCredentialStore()
     val identityStore = MemoryIdentityStore()
     val journalVersionStore = MemoryJournalVersionStore()
@@ -135,7 +136,13 @@ fun buildObserverFlavor(
         pendingFolders = hostHooks::foldersPending,
         obsidianHoldsBack = hostHooks::obsidianHoldsBack,
         foldersHoldBack = hostHooks::foldersHoldBack,
-        hasRefusedFolderPhoto = hostHooks::hasRefusedFolderPhoto,
+        screenshotsHoldsBack = hostHooks::screenshotsHoldsBack,
+        calendarHoldsBack = hostHooks::calendarHoldsBack,
+        glowsHoldBack = { glowHost?.holdsBackGlows() == true },
+        foldersHasRefused = hostHooks::foldersHasRefused,
+        screenshotsHasRefused = hostHooks::screenshotsHasRefused,
+        obsidianHasRefused = hostHooks::obsidianHasRefused,
+        glowsHasRefused = { glowHost?.hasRefusedGlows() == true },
         activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
     )
     return SharedObserverFlavor(

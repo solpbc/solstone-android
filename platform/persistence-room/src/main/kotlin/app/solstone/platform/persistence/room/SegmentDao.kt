@@ -356,6 +356,18 @@ abstract class SegmentDao : ConfirmedCopyStore {
     abstract fun unfixableFailedSegments(homeInstanceId: String? = null): List<UnfixableFailedSegmentRow>
 
     @Query(
+        "SELECT EXISTS(" +
+            "SELECT 1 FROM segment s " +
+            "WHERE :homeInstanceId IS NOT NULL " +
+            "AND s.state = 'FAILED' " +
+            "AND EXISTS (SELECT 1 FROM segment_file wf WHERE wf.segment_id = s.id) " +
+            "AND (s.last_error IS NULL OR (s.last_error != 'removed_in_journal' AND s.last_error NOT LIKE 'local copy unproven:%')) " +
+            "AND $SQL_IS_UNFIXABLE_FAILED" +
+            ")",
+    )
+    abstract fun hasRefusedSegment(homeInstanceId: String? = null): Boolean
+
+    @Query(
         "UPDATE segment SET state = 'EVICTED', last_error = :discardedReason, local_copy_absent = 1 " +
             "WHERE id = :id AND state = 'FAILED'",
     )

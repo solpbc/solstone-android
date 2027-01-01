@@ -118,6 +118,10 @@ data class ScreenshotUi(
     val capability: Boolean? = null,
     val refusedSize: Int = 0,
     val refusedUnread: Int = 0,
+    /** Persisted refusal state while on, so status does not claim caught up before the next check. */
+    val hasRefused: Boolean = false,
+    /** A previously confirmed screenshots folder was returned to setup and still waits for confirmation. */
+    val holdsBack: Boolean = false,
     /** Something the owner chose isn't saved yet; the app keeps retrying. */
     val isChoiceUnsaved: Boolean = false,
     /** Something the owner chose couldn't be saved or applied and is not retried. */
@@ -198,7 +202,11 @@ class ScreenshotSession internal constructor(
 
     /** Off and pauses still waiting for their turn. They hold what is sent from the tap. */
     private val waitingHolds = AtomicInteger()
-    @Volatile var ui = ScreenshotUi(isUnread = isBookUnread)
+    @Volatile var ui = ScreenshotUi(
+        hasRefused = !isBookUnread && book.confirmed && wishOn() && book.hasRefused,
+        holdsBack = !isBookUnread && book.treeUri != null && !book.confirmed && book.returningSetup,
+        isUnread = isBookUnread,
+    )
         private set
     @Volatile private var listener: () -> Unit = {}
 
@@ -222,6 +230,8 @@ class ScreenshotSession internal constructor(
     fun hasAccess(): Boolean = book.treeUri != null && !accessLost && grantHeld()
     fun grantedTreeUri(): String? = book.treeUri
     fun isPaused(): Boolean = pausedNow() || book.pauses.any { it.endExclusiveMs == null }
+    fun hasRefused(): Boolean = ui.hasRefused
+    fun holdsBack(): Boolean = ui.holdsBack
     private fun pausedNow(): Boolean = ownerStopped() || book.sourcePaused
 
     /** Off counts from the moment it is chosen, also while the wish can't be saved. */
@@ -373,6 +383,8 @@ class ScreenshotSession internal constructor(
                 folderName = name,
                 confirmed = false,
                 reconfirm = wasConfirmed || book.reconfirm,
+                returningSetup = wasConfirmed || book.returningSetup,
+                hasRefused = false,
                 frozen = emptySet(),
                 staged = staged,
                 marks = emptyList(),
@@ -420,6 +432,8 @@ class ScreenshotSession internal constructor(
         book = book.copy(
             confirmed = true,
             reconfirm = false,
+            returningSetup = false,
+            hasRefused = false,
             lowerBoundMs = lower,
             frozen = ids,
             marks = emptyList(),
@@ -433,6 +447,8 @@ class ScreenshotSession internal constructor(
             refresh()
             return@submitChoice
         }
+        refusedSize = 0
+        refusedUnread = 0
         choiceUnsaved = false
         choiceNotSaved = false
         checks.scheduleBackground(backgroundCheckWanted(book, wishOn = true))
@@ -440,6 +456,8 @@ class ScreenshotSession internal constructor(
     }
 
     fun turnOff() = submitHold {
+        refusedSize = 0
+        refusedUnread = 0
         if (isBookUnread && !readBookAgain()) {
             // The switch alone saves it until the book can be read.
             book = book.turnedOff()
@@ -552,6 +570,7 @@ class ScreenshotSession internal constructor(
         var preview = 0
         var tooBig = 0
         var unread = 0
+        var refusedType = 0
         var stagedNow = false
         var knownDirty = false
         observeStaged()
@@ -618,6 +637,7 @@ class ScreenshotSession internal constructor(
                                     false
                                 }
                                 ShotFate.REFUSED_TYPE -> if (book.confirmed || batch.receivedBySha.isEmpty()) {
+                                    refusedType++
                                     if (!book.confirmed) preview++ else batch.mark(file.documentId, ReceivedEnd.REFUSED_TYPE)
                                     true
                                 } else {
@@ -674,12 +694,19 @@ class ScreenshotSession internal constructor(
                         if (receivedEnd == ReceivedEnd.REFUSED_SIZE) {
                             tooBig++
                         }
+                        if (receivedEnd == ReceivedEnd.REFUSED_TYPE) {
+                            refusedType++
+                        }
+                        if (receivedEnd == ReceivedEnd.UNREADABLE) {
+                            unread++
+                        }
                     }
                     ShotFate.REFUSED_SIZE -> {
                         tooBig++
                         if (!book.confirmed) preview++ else batch.mark(file.documentId, ReceivedEnd.REFUSED_SIZE)
                     }
                     ShotFate.REFUSED_TYPE -> {
+                        refusedType++
                         if (!book.confirmed) preview++ else batch.mark(file.documentId, ReceivedEnd.REFUSED_TYPE)
                     }
                     ShotFate.UNREADABLE -> {
@@ -691,7 +718,7 @@ class ScreenshotSession internal constructor(
                             unread++
                             batch.mark(file.documentId, ReceivedEnd.UNREADABLE)
                         } else if (marked?.end == ReceivedEnd.UNREADABLE && !retrying) {
-                            Unit
+                            unread++
                         } else {
                             val segmentId = seal(full, read.classified as ShotRead.Shot, whenShot.capturedAt, whenShot.takenFrom)
                             if (segmentId != null) {
@@ -736,7 +763,10 @@ class ScreenshotSession internal constructor(
         refusedUnread = unread
         counting = false
         val checkedAt = System.currentTimeMillis()
-        book = book.copy(lastCheckedMs = checkedAt)
+        book = book.copy(
+            lastCheckedMs = checkedAt,
+            hasRefused = book.confirmed && (tooBig > 0 || unread > 0 || refusedType > 0),
+        )
         runCatching { checkedFile.replace(checkedAt.toString()) }
         save()
         if (stagedNow) onSealed()
@@ -930,6 +960,7 @@ class ScreenshotSession internal constructor(
         val batch = BookBatch(book)
         val still = mutableListOf<StagedShot>()
         var stagedChanged = false
+        var stagedRefused = false
         for (staged in book.staged) {
             val row = delivery.receipt(staged.segmentId)
             when {
@@ -947,11 +978,13 @@ class ScreenshotSession internal constructor(
                 row.lastError == "screenshot_invalid" -> {
                     batch.receive(staged.sha256, ReceivedEnd.REFUSED_TYPE)
                     batch.mark(staged.documentId, ReceivedEnd.REFUSED_TYPE)
+                    stagedRefused = true
                     stagedChanged = true
                 }
                 row.lastError == "multipart_part_too_large" -> {
                     batch.receive(staged.sha256, ReceivedEnd.REFUSED_SIZE)
                     batch.mark(staged.documentId, ReceivedEnd.REFUSED_SIZE)
+                    stagedRefused = true
                     stagedChanged = true
                 }
                 else -> still += staged
@@ -959,7 +992,8 @@ class ScreenshotSession internal constructor(
         }
         if (stagedChanged) {
             batch.replaceStaged(still)
-            book = batch.flushInto(book)
+            val flushed = batch.flushInto(book)
+            book = if (stagedRefused && flushed.confirmed) flushed.copy(hasRefused = true) else flushed
         }
     }
 
@@ -1091,6 +1125,8 @@ class ScreenshotSession internal constructor(
             capability = capability,
             refusedSize = refusedSize,
             refusedUnread = refusedUnread,
+            hasRefused = !isBookUnread && isOn() && book.confirmed && book.hasRefused,
+            holdsBack = !isBookUnread && book.treeUri != null && !book.confirmed && book.returningSetup,
             isChoiceUnsaved = choiceUnsaved,
             isChoiceNotSaved = choiceNotSaved,
             // Off is saved in the book too, so a book that is on without its switch means an unread switch.
@@ -1206,6 +1242,8 @@ private fun ScreenshotBook.withLaterPauses(later: List<PauseSpan>): ScreenshotBo
 private fun ScreenshotBook.turnedOff() = copy(
     confirmed = false,
     reconfirm = true,
+    returningSetup = false,
+    hasRefused = false,
     period = period + 1,
     pauses = emptyList(),
     frozen = emptySet(),

@@ -80,6 +80,7 @@ data class PhoneScreenshotsState(
     val capability: Boolean? = null,
     val refusedSize: Int = 0,
     val refusedUnread: Int = 0,
+    val holdsBack: Boolean = false,
     val isChoiceUnsaved: Boolean = false,
     val isChoiceNotSaved: Boolean = false,
     /** What was saved can't be read for now: the page asks to try again, and not for a folder. */
@@ -211,6 +212,9 @@ internal fun PhoneScreenshotsPane(
         }
         // Before the source is on no background check runs, so the page names only opening the app.
         if (canSetUp && !s.confirmed) PaneNote(A6)
+        if (!s.enabled && s.holdsBack) {
+            TextButton(onClick = binding.onOff) { Text(phoneText("android.folders.turn.off")) }
+        }
         if (s.enabled) {
             // The switch is the owner's on or off; a pause is its own control, as `off` and `paused` differ.
             PaneSwitchRow(

@@ -272,6 +272,7 @@ object FolderLedgerStore {
         if (f.excludedPackages.isNotEmpty()) put("excluded_packages", f.excludedPackages)
         if (f.silentExcludedPackages.isNotEmpty()) put("silent_excluded_packages", f.silentExcludedPackages)
         if (f.softwareSpanPrefixes.isNotEmpty()) put("software_span_prefixes", f.softwareSpanPrefixes.sorted())
+        if (f.refusedFiles.isNotEmpty()) put("refused_files", f.refusedFiles.sorted())
         if (f.unreadableStreak > 0) put("unreadable_streak", f.unreadableStreak)
         if (f.leftNames.isNotEmpty()) put("left_names", f.leftNames)
     }
@@ -433,6 +434,7 @@ object FolderLedgerStore {
             excludedPackages = (map["excluded_packages"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
             silentExcludedPackages = (map["silent_excluded_packages"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
             softwareSpanPrefixes = (map["software_span_prefixes"] as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
+            refusedFiles = (map["refused_files"] as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty(),
             unreadFiles = unreadFiles,
             unreadPending = unreadPending,
         )

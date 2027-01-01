@@ -18,23 +18,27 @@ interface ObserverHostHooks {
     fun onOwnerResumed(container: ObserverRuntimeContainer, defaultResume: () -> Unit) = defaultResume()
 
     fun calendarNeedsAttention(): Boolean = false
+    fun calendarHoldsBack(): Boolean = false
 
     fun obsidianNeedsAttention(): Boolean = false
     fun obsidianHasAccess(): Boolean = false
     fun obsidianPaused(): Boolean = false
     fun obsidianCapability(): Boolean? = null
     fun obsidianHoldsBack(): Boolean = false
+    fun obsidianHasRefused(): Boolean = false
 
     fun screenshotsHasAccess(): Boolean = false
     fun screenshotsPaused(): Boolean = false
     fun screenshotsCapability(): Boolean? = null
+    fun screenshotsHoldsBack(): Boolean = false
+    fun screenshotsHasRefused(): Boolean = false
 
     fun foldersNeedsAttention(): Boolean = false
     fun foldersHasAccess(): Boolean = true
     fun foldersPaused(): Boolean = false
     fun foldersPending(): Int = 0
     fun foldersHoldBack(): Boolean = false
-    fun hasRefusedFolderPhoto(): Boolean = false
+    fun foldersHasRefused(): Boolean = false
 
     companion object {
         val NoOp: ObserverHostHooks = object : ObserverHostHooks {}

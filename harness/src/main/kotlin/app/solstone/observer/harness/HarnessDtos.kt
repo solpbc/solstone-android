@@ -120,7 +120,8 @@ data class HarnessBacklogStatus(
     val journalTookIn: Boolean = false,
     /** A source keeps something here that can't go yet and that no count or held line above says. */
     val holdsBack: Boolean = false,
-    val hasRefusedFolderPhoto: Boolean = false,
+    /** Something on this device was refused or couldn't be taken in, so not everything is in the journal. */
+    val hasRefusedItem: Boolean = false,
 )
 
 /**

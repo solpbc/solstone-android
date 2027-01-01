@@ -994,6 +994,7 @@ class SyncWorkerGateTest {
             override fun pendingGlows() = queue.pending()
             override fun glowsHeldForJournal() = queue.heldForJournal()
             override fun holdsBackGlows() = false
+            override fun hasRefusedGlows() = false
             override fun deliverGlow(
                 client: PlHttpClient, fingerprint: String, onTakenIn: () -> Unit, current: () -> Boolean,
             ): app.solstone.core.observer.GlowResult {

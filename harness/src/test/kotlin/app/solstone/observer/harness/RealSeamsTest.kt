@@ -346,6 +346,7 @@ class RealSeamsTest {
         // Rows that went to some journal before this was kept don't say which one, so they decide nothing.
         val dao = object : TestSegmentDao() {
             override fun segmentsByState(state: QueueState): List<SegmentRow> = error("no segment row is asked")
+            override fun hasRefusedSegment(homeInstanceId: String?): Boolean = false
         }
         fun tookIn() = RealBacklogStatusReader(
             dao = dao,
@@ -389,25 +390,38 @@ class RealSeamsTest {
     @Test
     fun whatASourceCantSendYetHoldsStatusBack() {
         fun read(
+            instance: String? = "journal-a",
             obsidian: Boolean? = null,
             screenshots: Boolean? = null,
             notes: Boolean = false,
             folders: Boolean = false,
-            refused: Boolean = false,
+            shotsHold: Boolean = false,
+            calHold: Boolean = false,
             glows: Boolean = false,
+            folderRefused: Boolean = false,
+            shotsRefused: Boolean = false,
+            notesRefused: Boolean = false,
+            glowsRefused: Boolean = false,
+            segmentRefused: Boolean = false,
             waiting: Set<String> = emptySet(),
         ) = RealBacklogStatusReader(
             dao = object : TestSegmentDao() {
                 override fun pendingCount(stream: String, homeInstanceId: String?): Int = if (stream in waiting) 1 else 0
+                override fun hasRefusedSegment(homeInstanceId: String?): Boolean = segmentRefused && homeInstanceId != null
             },
             plStatus = { HarnessPlStatus.Reachable(200) },
-            currentJournalId = { "journal-a" },
+            currentJournalId = { instance },
             obsidianCapability = { obsidian },
             screenshotsCapability = { screenshots },
             obsidianHoldsBack = { notes },
             foldersHoldBack = { folders },
-            hasRefusedFolderPhoto = { refused },
+            screenshotsHoldsBack = { shotsHold },
+            calendarHoldsBack = { calHold },
             glowsHoldBack = { glows },
+            foldersHasRefused = { folderRefused },
+            screenshotsHasRefused = { shotsRefused },
+            obsidianHasRefused = { notesRefused },
+            glowsHasRefused = { glowsRefused },
         ).read()
 
         val noteStream = setOf(app.solstone.core.sources.OBSIDIAN_STREAM)
@@ -416,12 +430,25 @@ class RealSeamsTest {
         assertEquals(true, read(screenshots = false, waiting = shots).holdsBack)
         assertEquals(true, read(notes = true).holdsBack)
         assertEquals(true, read(folders = true).holdsBack)
-        assertEquals(true, read(refused = true).hasRefusedFolderPhoto)
-        assertEquals(false, read(refused = true).holdsBack)
+        assertEquals(true, read(shotsHold = true).holdsBack)
+        assertEquals(true, read(calHold = true).holdsBack)
         assertEquals(true, read(glows = true).holdsBack)
+
+        for (status in listOf(
+            read(folderRefused = true),
+            read(shotsRefused = true),
+            read(notesRefused = true),
+            read(glowsRefused = true),
+            read(segmentRefused = true),
+        )) {
+            assertEquals(true, status.hasRefusedItem)
+            assertEquals(false, status.holdsBack)
+        }
+        assertEquals(false, read(instance = null, segmentRefused = true).hasRefusedItem)
 
         // Nothing is kept, or what is here is counted as waiting.
         assertEquals(false, read(obsidian = false, screenshots = false).holdsBack)
+        assertEquals(false, read().hasRefusedItem)
         for (status in listOf(read(obsidian = true, waiting = noteStream), read(screenshots = null, waiting = shots))) {
             assertEquals(false, status.holdsBack)
             assertEquals(1, status.pendingCount)

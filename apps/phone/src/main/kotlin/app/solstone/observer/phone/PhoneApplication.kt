@@ -130,6 +130,9 @@ class PhoneApplication : ObserverApplication(
         BuildConfig.GLOW && !AgeSignalGate.closed() &&
             (!glow.supported.value && glow.delivery.pending() > 0 || glow.delivery.holdsUnread())
 
+    override fun hasRefusedGlows() =
+        BuildConfig.GLOW && !AgeSignalGate.closed() && glow.delivery.hasRefusedConflicts()
+
     override fun deliverGlow(
         client: app.solstone.core.pl.PlHttpClient,
         fingerprint: String,
@@ -316,6 +319,9 @@ class PhoneApplication : ObserverApplication(
         override fun calendarNeedsAttention(): Boolean =
             CalendarRuntimes.current?.ui?.readFailed == true
 
+        override fun calendarHoldsBack(): Boolean =
+            CalendarRuntimes.current?.holdsBack() == true
+
         override fun obsidianNeedsAttention(): Boolean {
             val ui = app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui
             return ui != null && (
@@ -337,6 +343,9 @@ class PhoneApplication : ObserverApplication(
         override fun obsidianHoldsBack(): Boolean =
             app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.holdsBack == true
 
+        override fun obsidianHasRefused(): Boolean =
+            app.solstone.platform.obsidian.ObsidianRuntimes.current?.hasRefused() == true
+
         override fun screenshotsHasAccess(): Boolean =
             app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.hasAccess() == true
 
@@ -345,6 +354,12 @@ class PhoneApplication : ObserverApplication(
 
         override fun screenshotsCapability(): Boolean? =
             app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.ui?.capability
+
+        override fun screenshotsHoldsBack(): Boolean =
+            app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.holdsBack() == true
+
+        override fun screenshotsHasRefused(): Boolean =
+            app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.hasRefused() == true
 
         override fun foldersNeedsAttention(): Boolean =
             app.solstone.platform.folders.FoldersRuntimes.current?.registryStatus()?.anyNeedsAttention == true
@@ -358,8 +373,8 @@ class PhoneApplication : ObserverApplication(
         override fun foldersPending(): Int =
             app.solstone.platform.folders.FoldersRuntimes.current?.sealedPendingCount() ?: 0
 
-        override fun hasRefusedFolderPhoto(): Boolean =
-            app.solstone.platform.folders.FoldersRuntimes.current?.hasRefusedFolderPhoto() == true
+        override fun foldersHasRefused(): Boolean =
+            app.solstone.platform.folders.FoldersRuntimes.current?.hasRefusedItem() == true
 
         override fun foldersHoldBack(): Boolean =
             app.solstone.platform.folders.FoldersRuntimes.current?.holdsBack() == true
@@ -1026,6 +1041,19 @@ private fun anyRecordingFolder(source: File, prefix: String, test: (File) -> Boo
     return kept.any { it.isDirectory && it.name.startsWith(prefix) && test(it) }
 }
 
+/** Unrecoverable Garmin watch audio fragments set aside under `garmin_slabs/dev_<id>/aside_seg_<...>`. */
+internal fun garminSlabSetAside(noBackupFilesDir: File?): Boolean {
+    if (noBackupFilesDir == null) return false
+    val slabs = File(noBackupFilesDir, "garmin_slabs")
+    if (!slabs.exists()) return false
+    val devices = slabs.listFiles() ?: return true
+    return devices.any { dev ->
+        if (!dev.isDirectory || !dev.name.startsWith("dev_")) return@any false
+        val entries = dev.listFiles() ?: return@any true
+        entries.any { it.name.startsWith("aside_seg_") }
+    }
+}
+
 internal fun phoneGapStatus(
     context: Context,
     container: app.solstone.observer.scaffold.ObserverRuntimeContainer? = null,
@@ -1037,6 +1065,7 @@ internal fun phoneGapStatus(
     zone,
     garminInbox(context).aside().size,
     container?.inFlightScreenIds.orEmpty(),
+    context.noBackupFilesDir,
 )
 
 internal fun coldPhoneStatus(
@@ -1046,8 +1075,9 @@ internal fun coldPhoneStatus(
     zone: ZoneId,
     unreadableSwitches: WishStoreState.Unreadable? = null,
     damagedGlows: Int = 0,
+    noBackupFilesDir: File? = null,
 ): PhoneStatusModel {
-    val gaps = liveGapStatus(filesDir, nowEpochMs, zone, damagedGlows)
+    val gaps = liveGapStatus(filesDir, nowEpochMs, zone, damagedGlows, noBackupFilesDir = noBackupFilesDir)
     return PhoneStatusModel(
         paired = coldPaired(filesDir),
         online = false,
@@ -1081,6 +1111,7 @@ internal fun liveGapStatus(
     zone: ZoneId,
     damagedGlows: Int = 0,
     screensInFlight: Set<String> = emptySet(),
+    noBackupFilesDir: File? = null,
 ): PhoneGapStatus {
     val recordingKept = screenRecordingKept(filesDir, screensInFlight)
     val snapshot = gapStore(filesDir).snapshot(zone)
@@ -1088,7 +1119,10 @@ internal fun liveGapStatus(
     val technical = formatGapTechnicalDetails(snapshot.rows, snapshot.conversion, nowEpochMs, zone) +
         if (snapshot.unknownItems.isEmpty()) "" else "\nunknown items kept=${snapshot.unknownItems.size}"
     return PhoneGapStatus(
-        unknownPresent = snapshot.unknownItems.isNotEmpty() || damagedGlows > 0 || recordingSetAside(filesDir),
+        unknownPresent = snapshot.unknownItems.isNotEmpty() ||
+            damagedGlows > 0 ||
+            recordingSetAside(filesDir) ||
+            garminSlabSetAside(noBackupFilesDir),
         technicalDetails = technical,
         recordingKept = recordingKept,
     )

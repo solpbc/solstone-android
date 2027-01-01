@@ -750,8 +750,13 @@ class RealBacklogStatusReader(
     private val lastDelivery: () -> JournalDelivery? = { null },
     private val obsidianHoldsBack: () -> Boolean = { false },
     private val foldersHoldBack: () -> Boolean = { false },
-    private val hasRefusedFolderPhoto: () -> Boolean = { false },
+    private val screenshotsHoldsBack: () -> Boolean = { false },
+    private val calendarHoldsBack: () -> Boolean = { false },
     private val glowsHoldBack: () -> Boolean = { false },
+    private val foldersHasRefused: () -> Boolean = { false },
+    private val screenshotsHasRefused: () -> Boolean = { false },
+    private val obsidianHasRefused: () -> Boolean = { false },
+    private val glowsHasRefused: () -> Boolean = { false },
 ) : BacklogStatusReader {
     override fun read(): HarnessBacklogStatus {
         val status = plStatus()
@@ -815,8 +820,17 @@ class RealBacklogStatusReader(
             syncingLingers = presented?.syncingLingers ?: false,
             networkPresent = presented?.networkPresent ?: false,
             journalTookIn = instance != null && newestDelivery?.instanceId == instance,
-            hasRefusedFolderPhoto = hasRefusedFolderPhoto(),
-            holdsBack = counts.segmentsHeldBack || obsidianHoldsBack() || foldersHoldBack() || glowsHoldBack(),
+            hasRefusedItem = dao.hasRefusedSegment(instance) ||
+                foldersHasRefused() ||
+                screenshotsHasRefused() ||
+                obsidianHasRefused() ||
+                glowsHasRefused(),
+            holdsBack = counts.segmentsHeldBack ||
+                obsidianHoldsBack() ||
+                foldersHoldBack() ||
+                screenshotsHoldsBack() ||
+                calendarHoldsBack() ||
+                glowsHoldBack(),
         )
         return if (presented != null) backlog.copy(connection = presented.connection) else backlog
     }

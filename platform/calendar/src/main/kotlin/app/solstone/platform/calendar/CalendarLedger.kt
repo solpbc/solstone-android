@@ -27,6 +27,7 @@ interface CalendarLedger {
     fun cancellationPending(): Boolean
     fun finishCancellations()
     fun settings(): CalendarSettingsRow
+    fun settingsOrNull(): CalendarSettingsRow? = settings()
     fun saveSettings(row: CalendarSettingsRow)
     fun calendars(): List<CalendarCalendarRow>
     fun saveCalendars(rows: List<CalendarCalendarRow>)
@@ -98,6 +99,8 @@ class RoomCalendarLedger(
 
     override fun settings(): CalendarSettingsRow =
         dao.settings() ?: defaultCalendarSettings().also { dao.upsertSettings(it) }
+
+    override fun settingsOrNull(): CalendarSettingsRow? = dao.settings()
 
     override fun saveSettings(row: CalendarSettingsRow) {
         dao.upsertSettings(row.copy(id = 0))

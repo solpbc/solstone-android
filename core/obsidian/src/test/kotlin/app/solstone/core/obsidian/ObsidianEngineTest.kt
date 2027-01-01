@@ -184,6 +184,26 @@ class ObsidianEngineTest {
         assertEquals(3, again.sumOf { it.initialNotes }, "progress counts this journal's first send")
         assertEquals(counters, s.keys("a", "counter_ops"), "notes taken in are not counted twice")
     }
+
+    @Test fun firstSetupAgainClearsStaleTooLargeAndUnavailableMeta() {
+        val s = MemoryLedger()
+        val e = ObsidianEngine(s, zone)
+        val settings = "@settings"
+        e.scan(
+            "a",
+            "Notes",
+            listOf(entry("big.md"), entry("unavail.md")),
+            t,
+            { if (it.path == "big.md") ObsidianRead.TooLarge else ObsidianRead.Unavailable },
+        )
+        assertEquals("1", s.get("a", "meta", "too_large"))
+        assertEquals("1", s.get("a", "meta", "unavailable"))
+
+        e.firstSetupAgain(settings)
+        assertNull(s.get("a", "meta", "too_large"))
+        assertNull(s.get("a", "meta", "unavailable"))
+        assertNull(s.get("a", "meta", "last_scan"))
+    }
     @Test fun cancelledScanRollsBackMetadataAndPendingTogether() {
         val s = MemoryLedger(); val e = ObsidianEngine(s, zone); var stop = false
         assertFails { e.scan("a", "Notes", listOf(entry("a.md"), entry("b.md")), t,

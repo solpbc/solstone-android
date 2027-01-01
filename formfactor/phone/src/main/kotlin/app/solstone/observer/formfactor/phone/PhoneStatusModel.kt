@@ -140,7 +140,8 @@ data class PhoneStatusModel(
     val journalTookIn: Boolean = false,
     /** Something here can't go yet, and no count or held line says so. Status then says only that it's connected. */
     val holdsBack: Boolean = false,
-    val hasRefusedFolderPhoto: Boolean = false,
+    /** Something on this device was refused or couldn't be taken in, so not everything is in the journal. */
+    val hasRefusedItem: Boolean = false,
 ) {
     val switchesUnreadable: Boolean
         get() = unreadableSwitches != null
@@ -355,7 +356,7 @@ fun statusPaneCopy(
         anyHeldForJournal -> phoneText("android.status.journal.needs.update")
         model.holdsBack -> phoneText("android.source.connected")
         model.unknownPresent || model.switchesUnreadable -> phoneText("android.status.nothing.waiting.sync")
-        !model.journalTookIn || model.hasRefusedFolderPhoto -> phoneText("android.source.connected")
+        !model.journalTookIn || model.hasRefusedItem -> phoneText("android.source.connected")
         else -> phoneText("android.status.all.caught.up")
     }
     val lead = when (summary.lead) {
@@ -385,7 +386,7 @@ fun statusPaneCopy(
                     if (effectiveImportsHeldForJournal) lines += IMPORTS_HELD_SUB
                 }
                 model.holdsBack || model.unknownPresent || model.switchesUnreadable -> Unit
-                !model.journalTookIn || model.hasRefusedFolderPhoto -> lines += phoneText("android.status.nothing.waiting.sync")
+                !model.journalTookIn || model.hasRefusedItem -> lines += phoneText("android.status.nothing.waiting.sync")
                 else -> lines += phoneText("android.status.everything.journal")
             }
             StatusPillKind.SYNCING -> if (model.pendingCount > 0) {
