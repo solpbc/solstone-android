@@ -151,15 +151,16 @@ internal fun readGlowGuideAccess(
     activity: Activity,
     glowPreferences: SharedPreferences,
     captureRequests: CapturePermissionRequestStore,
+    permissionGranted: (String) -> Boolean = activity::granted,
 ): GlowGuideAccess = GlowGuideAccess(
     microphoneDenied = isGlowGuidePermissionDenied(
-        granted = activity.granted(Manifest.permission.RECORD_AUDIO),
+        granted = permissionGranted(Manifest.permission.RECORD_AUDIO),
         askedByGlow = glowAskedForMic(glowPreferences),
         askedOutsideGlow = captureRequests.wasRequested("audio"),
         shouldShowRationale = activity.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO),
     ),
     cameraDenied = isGlowGuidePermissionDenied(
-        granted = activity.granted(Manifest.permission.CAMERA),
+        granted = permissionGranted(Manifest.permission.CAMERA),
         askedByGlow = glowAskedForCamera(glowPreferences),
         askedOutsideGlow = captureRequests.wasRequested("camera"),
         shouldShowRationale = activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA),
@@ -253,9 +254,12 @@ internal fun glowGuideTiles(camera: GlowGuideCamera, dual: Boolean): List<GlowGu
     )
 }
 
-internal fun glowGuideFooterKeys(camera: GlowGuideCamera): List<String> = buildList {
+internal fun glowGuideFooterKeys(
+    camera: GlowGuideCamera,
+    cameraDenied: Boolean,
+): List<String> = buildList {
     add("guide.footer.shortcuts.android")
-    if (camera == GlowGuideCamera.OFF) {
+    if (camera == GlowGuideCamera.OFF && !cameraDenied) {
         add("guide.footer.cameras.off")
     }
     add("guide.footer.android")
@@ -451,7 +455,7 @@ internal fun GlowGuideHost(
     val camera = remember(settingCamera, access.cameraDenied) { glowGuideEffectiveCamera(settingCamera, access.cameraDenied) }
     val leadKeys = remember(settingCamera, access) { glowGuideLeadKeys(settingCamera, access) }
     val tiles = remember(camera, dual) { glowGuideTiles(camera, dual) }
-    val footerKeys = remember(camera) { glowGuideFooterKeys(camera) }
+    val footerKeys = remember(camera, access.cameraDenied) { glowGuideFooterKeys(camera, access.cameraDenied) }
     val columns = glowGuideColumns(windowWidthDp, tiles.size, density.fontScale)
 
     var reducedMotion by remember(context) { mutableStateOf(isGlowReducedMotion(context)) }
@@ -534,6 +538,7 @@ internal fun GlowGuideHost(
                 )
                 GlowGuideContent(
                     camera = camera,
+                    access = access,
                     leadKeys = leadKeys,
                     tiles = tiles,
                     footerKeys = footerKeys,
@@ -588,6 +593,7 @@ internal fun GlowGuideHost(
                 ) {
                     GlowGuideContent(
                         camera = camera,
+                        access = access,
                         leadKeys = leadKeys,
                         tiles = tiles,
                         footerKeys = footerKeys,
@@ -633,6 +639,7 @@ private fun Modifier.topRoundedHairline(
 @Composable
 private fun GlowGuideContent(
     camera: GlowGuideCamera,
+    access: GlowGuideAccess,
     leadKeys: List<String>,
     tiles: List<GlowGuideTile>,
     footerKeys: List<String>,
@@ -768,6 +775,7 @@ private fun GlowGuideContent(
                             GlowGuideTileButton(
                                 tile = tile,
                                 camera = camera,
+                                access = access,
                                 tProvider = tProvider,
                                 isStatic = isStatic,
                                 active = active,
@@ -842,6 +850,7 @@ private fun GlowGuideContent(
 private fun GlowGuideTileButton(
     tile: GlowGuideTile,
     camera: GlowGuideCamera,
+    access: GlowGuideAccess,
     tProvider: () -> Float,
     isStatic: Boolean,
     active: Boolean,
@@ -901,6 +910,7 @@ private fun GlowGuideTileButton(
                 isStatic = isStatic,
                 camera = camera,
                 palette = scenePalette,
+                access = access,
             )
         }
         Text(

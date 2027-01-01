@@ -293,7 +293,7 @@ class PhoneAppPseudoLocaleTest {
                         checkText("app.glow_guide:tile_title:${it.titleKey}", phoneText("android.glow.${it.titleKey}"))
                         checkText("app.glow_guide:tile_caption:${it.captionKey}", phoneText("android.glow.${it.captionKey}"))
                     }
-                    glowGuideFooterKeys(effective).forEach {
+                    glowGuideFooterKeys(effective, cameraDenied = access.cameraDenied).forEach {
                         checkText("app.glow_guide:footer:$it", phoneText("android.glow.$it"))
                     }
                 }

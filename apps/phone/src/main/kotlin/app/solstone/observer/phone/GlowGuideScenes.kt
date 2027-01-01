@@ -164,8 +164,101 @@ internal fun glowGuideScenePalette(dark: Boolean): GlowGuideScenePalette = if (d
 private val SHADOW_LIFT = Color(0x381A1A1A)
 private val BOTTOM_FLASH = Color(0x47FFFFFF)
 private val NIGHT_BAR_COLOR = Color(0xFFFCF3E4)
+private val NIGHT_TRAIL = Color(0xFFF2A451)
+private val NIGHT_GHOST = Color(0x6BFCF3E4)
+private val SPLIT_NIGHT_TRAIL = Color(0xFFB06A1A)
+private val NOTICE_BG = Color(0xEB1E1916)
+private val NOTICE_BORDER = Color(0xFF514840)
+private val NOTICE_TEXT = Color(0xFFFCF3E4)
+private val NOTICE_ACTION = Color(0xFFF2A451)
 private val VIEWBOX_RECT = Rect(0f, 0f, VIEWBOX_W, VIEWBOX_H)
 private val PILL_LAYER_RECT = Rect(-20f, -26f, 20f, 28f)
+
+internal enum class GlowGuideSceneSky {
+    DAY,
+    NIGHT,
+}
+
+internal enum class GlowGuideMicPipState {
+    ACTIVE,
+    MUTED,
+}
+
+internal data class GlowGuideModeSceneState(
+    val sky: GlowGuideSceneSky,
+    val micPip: GlowGuideMicPipState,
+    val showsAccessNotice: Boolean,
+)
+
+internal data class GlowGuideCamOffSceneState(
+    val sky: GlowGuideSceneSky,
+    val pillMode: GlowGuideCamera,
+    val showsOpenGhost: Boolean,
+    val showsAccessNotice: Boolean,
+)
+
+internal fun glowGuideModeSceneState(
+    t: Float,
+    isStatic: Boolean,
+    microphoneDenied: Boolean,
+): GlowGuideModeSceneState {
+    val u = clamp01(t)
+    if (microphoneDenied) {
+        return GlowGuideModeSceneState(
+            sky = GlowGuideSceneSky.NIGHT,
+            micPip = GlowGuideMicPipState.MUTED,
+            showsAccessNotice = isStatic || (u >= 0.60f && u < 0.94f),
+        )
+    }
+    val isNight = !isStatic && u >= 0.23f && u < 0.64f
+    return GlowGuideModeSceneState(
+        sky = if (isNight) GlowGuideSceneSky.NIGHT else GlowGuideSceneSky.DAY,
+        micPip = if (isNight) GlowGuideMicPipState.MUTED else GlowGuideMicPipState.ACTIVE,
+        showsAccessNotice = false,
+    )
+}
+
+internal fun glowGuideCamOffSceneState(
+    t: Float,
+    isStatic: Boolean,
+    access: GlowGuideAccess,
+): GlowGuideCamOffSceneState {
+    val u = clamp01(t)
+    val sky = if (access.microphoneDenied) GlowGuideSceneSky.NIGHT else GlowGuideSceneSky.DAY
+    if (access.cameraDenied) {
+        return GlowGuideCamOffSceneState(
+            sky = sky,
+            pillMode = GlowGuideCamera.OFF,
+            showsOpenGhost = false,
+            showsAccessNotice = isStatic || (u >= 0.28f && u < 0.88f),
+        )
+    }
+    val reset = easeInOut(inv(u, 0.80f, 0.88f))
+    val isOpen = !isStatic && u >= 0.25f && reset < 0.5f
+    return GlowGuideCamOffSceneState(
+        sky = sky,
+        pillMode = if (isOpen) GlowGuideCamera.FRONT else GlowGuideCamera.OFF,
+        showsOpenGhost = isStatic,
+        showsAccessNotice = false,
+    )
+}
+
+internal fun glowGuideSceneSky(
+    scene: GlowGuideScene,
+    t: Float,
+    isStatic: Boolean,
+    access: GlowGuideAccess,
+): GlowGuideSceneSky = when (scene) {
+    GlowGuideScene.MODE_MOBILE -> glowGuideModeSceneState(t, isStatic, access.microphoneDenied).sky
+    GlowGuideScene.CAM_OPEN_OFF -> glowGuideCamOffSceneState(t, isStatic, access).sky
+    GlowGuideScene.OPEN_ANDROID,
+    GlowGuideScene.CAM_SWITCH_DUAL,
+    GlowGuideScene.CAM_SWITCH_SINGLE,
+    GlowGuideScene.CAM_MOVE,
+    GlowGuideScene.CAM_PINCH,
+    GlowGuideScene.CLOSE_ANDROID,
+    -> if (access.microphoneDenied) GlowGuideSceneSky.NIGHT else GlowGuideSceneSky.DAY
+}
 
 private val DASH_2_2 = PathEffect.dashPathEffect(floatArrayOf(2f, 2f), 0f)
 private val DASH_2_5 = PathEffect.dashPathEffect(floatArrayOf(2.5f, 2.5f), 0f)
@@ -685,12 +778,77 @@ private fun DrawScope.drawModeFourEdges(
     }
 }
 
+private fun DrawScope.drawGlowSceneSky(
+    sky: GlowGuideSceneSky,
+    x: Float,
+    y: Float,
+    w: Float,
+    h: Float,
+    p: GlowGuideScenePalette,
+    ripplePhase: Float = 0f,
+    rippleMaxR: Float = 0f,
+) {
+    when (sky) {
+        GlowGuideSceneSky.DAY -> drawGlowDaySky(x, y, w, h, p, ripplePhase = ripplePhase, rippleMaxR = rippleMaxR)
+        GlowGuideSceneSky.NIGHT -> drawGlowNightSky(x, y, w, h, p)
+    }
+}
+
+private fun DrawScope.drawAccessNoticePill(
+    x: Float,
+    y: Float,
+    w: Float,
+    h: Float,
+    alpha: Float = 1f,
+) {
+    val a = clamp01(alpha)
+    if (a <= 0.001f) return
+    val cr = CornerRadius(4f, 4f)
+    drawRoundRect(
+        color = NOTICE_BG,
+        topLeft = Offset(x, y),
+        size = Size(w, h),
+        cornerRadius = cr,
+        alpha = a,
+    )
+    drawRoundRect(
+        color = NOTICE_BORDER,
+        topLeft = Offset(x, y),
+        size = Size(w, h),
+        cornerRadius = cr,
+        alpha = a,
+        style = Stroke(width = 0.9f),
+    )
+    val padX = 5f
+    val barH = 2.4f
+    val barY = y + (h - barH) * 0.5f
+    val innerW = (w - padX * 2f).coerceAtLeast(0f)
+    val gap = 4.5f
+    val actionW = (innerW * 0.30f).coerceAtLeast(8f)
+    val textW = (innerW - actionW - gap).coerceAtLeast(8f)
+    drawRoundRect(
+        color = NOTICE_TEXT,
+        topLeft = Offset(x + padX, barY),
+        size = Size(textW, barH),
+        cornerRadius = CornerRadius(1.2f, 1.2f),
+        alpha = a * 0.85f,
+    )
+    drawRoundRect(
+        color = NOTICE_ACTION,
+        topLeft = Offset(x + padX + textW + gap, barY),
+        size = Size(actionW, barH),
+        cornerRadius = CornerRadius(1.2f, 1.2f),
+        alpha = a * 0.95f,
+    )
+}
+
 internal fun DrawScope.drawGlowGuideScene(
     scene: GlowGuideScene,
     t: Float,
     isStatic: Boolean,
     camera: GlowGuideCamera,
     palette: GlowGuideScenePalette,
+    access: GlowGuideAccess,
 ) {
     if (size.width <= 0f || size.height <= 0f) return
     val scale = min(size.width / VIEWBOX_W, size.height / VIEWBOX_H)
@@ -703,14 +861,14 @@ internal fun DrawScope.drawGlowGuideScene(
     }) {
         clipRect(0f, 0f, VIEWBOX_W, VIEWBOX_H) {
             when (scene) {
-                GlowGuideScene.OPEN_ANDROID -> drawOpenAndroid(u, isStatic, camera, palette)
-                GlowGuideScene.MODE_MOBILE -> drawModeMobile(u, isStatic, camera, palette)
-                GlowGuideScene.CAM_SWITCH_DUAL -> drawCamSwitchDual(u, isStatic, palette)
-                GlowGuideScene.CAM_SWITCH_SINGLE -> drawCamSwitchSingle(u, isStatic, palette)
-                GlowGuideScene.CAM_OPEN_OFF -> drawCamOpenOff(u, isStatic, palette)
-                GlowGuideScene.CAM_MOVE -> drawCamMove(u, isStatic, palette)
-                GlowGuideScene.CAM_PINCH -> drawCamPinch(u, isStatic, palette)
-                GlowGuideScene.CLOSE_ANDROID -> drawCloseAndroid(u, isStatic, camera, palette)
+                GlowGuideScene.OPEN_ANDROID -> drawOpenAndroid(u, isStatic, camera, access, palette)
+                GlowGuideScene.MODE_MOBILE -> drawModeMobile(u, isStatic, camera, access, palette)
+                GlowGuideScene.CAM_SWITCH_DUAL -> drawCamSwitchDual(u, isStatic, access, palette)
+                GlowGuideScene.CAM_SWITCH_SINGLE -> drawCamSwitchSingle(u, isStatic, access, palette)
+                GlowGuideScene.CAM_OPEN_OFF -> drawCamOpenOff(u, isStatic, access, palette)
+                GlowGuideScene.CAM_MOVE -> drawCamMove(u, isStatic, access, palette)
+                GlowGuideScene.CAM_PINCH -> drawCamPinch(u, isStatic, access, palette)
+                GlowGuideScene.CLOSE_ANDROID -> drawCloseAndroid(u, isStatic, camera, access, palette)
             }
         }
     }
@@ -720,27 +878,32 @@ private fun DrawScope.drawOpenAndroid(
     t: Float,
     isStatic: Boolean,
     camera: GlowGuideCamera,
+    access: GlowGuideAccess,
     p: GlowGuideScenePalette,
 ) {
+    val sky = glowGuideSceneSky(GlowGuideScene.OPEN_ANDROID, t, isStatic, access)
+    val isNightSky = sky == GlowGuideSceneSky.NIGHT
     val pillScale = if (camera == GlowGuideCamera.OFF) 0.68f else 0.64f
     val press = easeOut(inv(t, 0.14f, 0.22f))
     val drag = easeInOut(inv(t, 0.22f, 0.44f))
     val commit = easeOut(inv(t, 0.44f, 0.56f))
     val lift = easeOut(inv(t, 0.44f, 0.52f))
     val reset = easeInOut(inv(t, 0.80f, 0.92f))
+    val barColor = if (!isStatic && isNightSky && commit > 0.5f && reset < 0.5f) NIGHT_BAR_COLOR else p.bezelStroke
+    val trailColor = if (isNightSky) SPLIT_NIGHT_TRAIL else p.touchTrail
 
     lateinit var captured: PhoneShell
-    drawPhoneShell(110f, 88f, 92f, 148f, p) { sh ->
+    drawPhoneShell(110f, 88f, 92f, 148f, p, barColor = barColor) { sh ->
         captured = sh
         val screenRect = Rect(sh.x, sh.y, sh.x + sh.w, sh.y + sh.h)
         if (isStatic) {
-            drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p, ripplePhase = 0.45f, rippleMaxR = 38f)
+            drawGlowSceneSky(sky, sh.x, sh.y, sh.w, sh.h, p, ripplePhase = 0.45f, rippleMaxR = 38f)
             drawCameraPill(sh.x + sh.w - 17f, sh.y + 34f, pillScale, mode = camera, p = p, alpha = 0.9f)
             withTransform({ translate(top = 62f) }) {
                 drawHomeMock(sh.x, sh.y, sh.w, sh.h, p)
             }
             drawLine(
-                color = p.touchTrail,
+                color = if (isNightSky) NIGHT_TRAIL else p.touchTrail,
                 start = Offset(sh.x + 8f, sh.y + 13f),
                 end = Offset(sh.x + sh.w - 8f, sh.y + 13f),
                 strokeWidth = 1.1f,
@@ -748,11 +911,11 @@ private fun DrawScope.drawOpenAndroid(
                 alpha = 0.65f,
             )
         } else {
-            val dayOp = if (reset > 0f) 1f - easeOut(inv(reset, 0f, 0.6f)) else 1f
-            withLayerAlpha(dayOp, screenRect) {
-                drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p, ripplePhase = inv(t, 0.48f, 0.82f), rippleMaxR = 40f)
+            val skyOp = if (reset > 0f) 1f - easeOut(inv(reset, 0f, 0.6f)) else 1f
+            withLayerAlpha(skyOp, screenRect) {
+                drawGlowSceneSky(sky, sh.x, sh.y, sh.w, sh.h, p, ripplePhase = inv(t, 0.48f, 0.82f), rippleMaxR = 40f)
             }
-            drawCameraPill(sh.x + sh.w - 17f, sh.y + 34f, pillScale, mode = camera, p = p, alpha = commit * dayOp)
+            drawCameraPill(sh.x + sh.w - 17f, sh.y + 34f, pillScale, mode = camera, p = p, alpha = commit * skyOp)
             val homeY = if (reset > 0.5f) 0f else drag * 54f + commit * (sh.h - 46f)
             val homeOp = if (reset > 0f) {
                 if (reset < 0.5f) 0f else inv(reset, 0.5f, 1f)
@@ -765,7 +928,7 @@ private fun DrawScope.drawOpenAndroid(
             val statusOp = press * (1f - commit) * 0.85f
             if (statusOp > 0.001f) {
                 drawLine(
-                    color = p.touchTrail,
+                    color = if (isNightSky && homeY > 13f) NIGHT_TRAIL else p.touchTrail,
                     start = Offset(sh.x + 8f, sh.y + 13f),
                     end = Offset(sh.x + sh.w - 8f, sh.y + 13f),
                     strokeWidth = 1.1f,
@@ -778,17 +941,17 @@ private fun DrawScope.drawOpenAndroid(
     if (isStatic) {
         val sy0 = captured.y + 26f
         val sy1 = captured.y + 78f
-        drawLine(p.touchTrail, Offset(110f, sy0), Offset(110f, sy1), strokeWidth = 2f, cap = StrokeCap.Round, pathEffect = DASH_3_3)
-        drawArrowHead(110f, sy1 + 1f, 90f, p.touchTrail, 5f)
-        drawCircle(p.touchFillDay, radius = 7f, center = Offset(110f, sy0))
-        drawCircle(p.touchStrokeDay, radius = 7f, center = Offset(110f, sy0), style = Stroke(width = 1.6f))
+        drawLine(trailColor, Offset(110f, sy0), Offset(110f, sy1), strokeWidth = 2f, cap = StrokeCap.Round, pathEffect = DASH_3_3)
+        drawArrowHead(110f, sy1 + 1f, 90f, trailColor, 5f)
+        drawCircle(if (isNightSky) p.touchFillNight else p.touchFillDay, radius = 7f, center = Offset(110f, sy0))
+        drawCircle(if (isNightSky) p.touchStrokeNight else p.touchStrokeDay, radius = 7f, center = Offset(110f, sy0), style = Stroke(width = 1.6f))
     } else {
         val startY = captured.y + 28f
         val endY = captured.y + 92f
         val ty = lerp(startY, endY, drag)
         val trailOp = drag * (1f - lift) * 0.65f
         if (trailOp > 0.001f) {
-            drawLine(p.touchTrail, Offset(110f, startY), Offset(110f, ty), strokeWidth = 2.2f, cap = StrokeCap.Round, pathEffect = DASH_3_3_5, alpha = trailOp)
+            drawLine(trailColor, Offset(110f, startY), Offset(110f, ty), strokeWidth = 2.2f, cap = StrokeCap.Round, pathEffect = DASH_3_3_5, alpha = trailOp)
         }
         drawTouchDisc(110f, ty, press * (1f - lift) * (1f - reset), lerp(1.18f, 0.88f, press), inv(t, 0.14f, 0.28f), p)
     }
@@ -798,17 +961,70 @@ private fun DrawScope.drawModeMobile(
     t: Float,
     isStatic: Boolean,
     camera: GlowGuideCamera,
+    access: GlowGuideAccess,
     p: GlowGuideScenePalette,
 ) {
-    val isNight = !isStatic && t >= 0.23f && t < 0.64f
+    val state = glowGuideModeSceneState(t, isStatic, access.microphoneDenied)
+    val isNight = state.sky == GlowGuideSceneSky.NIGHT
     val bandW = 13f
     val kbH = 42f
     val barColor = if (isNight) NIGHT_BAR_COLOR else p.bezelStroke
+    val pillScale = if (camera == GlowGuideCamera.OFF) 0.56f else 0.52f
 
     lateinit var captured: PhoneShell
     drawPhoneShell(110f, 76f, 86f, 134f, p, barColor = barColor) { sh ->
         captured = sh
-        if (isStatic) {
+        if (access.microphoneDenied) {
+            val kbTop = sh.y + sh.h - kbH
+            drawGlowNightSky(sh.x, sh.y, sh.w, sh.h, p)
+            if (isStatic) {
+                drawModeFourEdges(sh, bandW, kbTop, 0.55f, p)
+                drawRoundRect(p.nightText, Offset(110f - 18f, sh.y + sh.h * 0.36f), Size(36f, 3.2f), CornerRadius(1.6f, 1.6f), alpha = 0.85f)
+                drawRoundRect(p.nightText, Offset(110f - 12f, sh.y + sh.h * 0.43f), Size(24f, 3.2f), CornerRadius(1.6f, 1.6f), alpha = 0.70f)
+                drawKeyboard(sh.x, kbTop, sh.w, kbH, p)
+                drawCameraPill(sh.x + sh.w - 15f, sh.y + 24f, pillScale, mode = camera, p = p)
+                if (state.showsAccessNotice) {
+                    drawAccessNoticePill(x = sh.x + 6f, y = sh.y + 16f, w = 52f, h = 13f, alpha = 1f)
+                }
+            } else {
+                val resetFade = 1f - easeOut(inv(t, 0.92f, 1f))
+                val type1 = easeOut(inv(t, 0.10f, 0.24f)) * resetFade
+                val type2 = easeOut(inv(t, 0.26f, 0.38f)) * resetFade
+                val w1 = type1 * 38f
+                val w2 = type2 * 26f
+                val onLine2 = type2 > 0.02f
+                val caretX = if (onLine2) 110f + w2 / 2f + 2f else 110f + w1 / 2f + 2f
+                val caretY = if (onLine2) sh.y + sh.h * 0.405f else sh.y + sh.h * 0.335f
+                val rph = inv(t, 0.16f, 0.36f)
+                if (rph > 0f && rph < 1f) {
+                    drawCircle(
+                        color = p.nightRipple,
+                        radius = 3f + easeOut(rph) * 24f,
+                        center = Offset(caretX, caretY + 3f),
+                        alpha = sinPi(rph) * 0.45f,
+                        style = Stroke(width = 1.2f),
+                    )
+                }
+                if (w1 > 0f) {
+                    drawRoundRect(p.nightText, Offset(110f - w1 / 2f, sh.y + sh.h * 0.35f), Size(w1, 3.4f), CornerRadius(1.7f, 1.7f), alpha = 0.88f)
+                }
+                if (w2 > 0f) {
+                    drawRoundRect(p.nightText, Offset(110f - w2 / 2f, sh.y + sh.h * 0.42f), Size(w2, 3.4f), CornerRadius(1.7f, 1.7f), alpha = 0.72f)
+                }
+                val caretAlpha = (if (sin(t * 48f) > -0.25f) 0.95f else 0.20f) * resetFade
+                if (caretAlpha > 0.01f) {
+                    drawRoundRect(p.nightText, Offset(caretX, caretY), Size(1.4f, 7.5f), CornerRadius(0.7f, 0.7f), alpha = caretAlpha)
+                }
+                val edgeCue = easeOut(inv(t, 0.46f, 0.54f)) * (1f - easeOut(inv(t, 0.64f, 0.72f)))
+                drawModeFourEdges(sh, bandW, kbTop, edgeCue * 0.75f, p)
+                drawKeyboard(sh.x, kbTop, sh.w, kbH, p)
+                drawCameraPill(sh.x + sh.w - 15f, sh.y + 24f, pillScale, mode = camera, p = p)
+                if (state.showsAccessNotice) {
+                    val noticeAlpha = easeOut(inv(t, 0.60f, 0.68f)) * (1f - easeOut(inv(t, 0.86f, 0.94f)))
+                    drawAccessNoticePill(x = sh.x + 6f, y = sh.y + 16f, w = 52f, h = 13f, alpha = noticeAlpha)
+                }
+            }
+        } else if (isStatic) {
             drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p, ripplePhase = 0.45f, rippleMaxR = 32f)
             val kbTopStatic = sh.y + sh.h - kbH
             clipRect(left = 110f, top = sh.y, right = sh.x + sh.w, bottom = sh.y + sh.h) {
@@ -864,15 +1080,24 @@ private fun DrawScope.drawModeMobile(
             if (kbUp > 0.001f) {
                 drawKeyboard(sh.x, kbTop, sh.w, kbH, p)
             }
-            val pillScale = if (camera == GlowGuideCamera.OFF) 0.56f else 0.52f
             drawCameraPill(sh.x + sh.w - 15f, sh.y + 24f, pillScale, mode = camera, p = p)
         }
     }
 
     // External mic-state indicator sits strictly outside the phone frame.
-    drawMicPip(110f, 159f, muted = isNight, p = p)
+    drawMicPip(110f, 159f, muted = state.micPip == GlowGuideMicPipState.MUTED, p = p)
 
-    if (isStatic) {
+    if (access.microphoneDenied) {
+        if (isStatic) {
+            drawTouchDisc(captured.x + captured.w - bandW / 2f, captured.y + captured.h * 0.52f, 0.9f, 0.95f, 0f, p, onNight = true)
+        } else {
+            val edgeTap = inv(t, 0.52f, 0.64f)
+            if (edgeTap > 0f && edgeTap < 1f) {
+                val op = sinPi(edgeTap)
+                drawTouchDisc(captured.x + bandW / 2f, captured.y + captured.h * 0.50f, op, lerp(1.15f, 0.84f, op), inv(t, 0.56f, 0.64f), p, onNight = true)
+            }
+        }
+    } else if (isStatic) {
         drawTouchDisc(captured.x + captured.w - bandW / 2f, captured.y + captured.h * 0.40f, 0.9f, 0.95f, 0f, p, onNight = true)
     } else {
         val tap1 = inv(t, 0.16f, 0.27f)
@@ -890,14 +1115,21 @@ private fun DrawScope.drawModeMobile(
     }
 }
 
-private fun DrawScope.drawCamSwitchDual(t: Float, isStatic: Boolean, p: GlowGuideScenePalette) {
+private fun DrawScope.drawCamSwitchDual(
+    t: Float,
+    isStatic: Boolean,
+    access: GlowGuideAccess,
+    p: GlowGuideScenePalette,
+) {
+    val sky = glowGuideSceneSky(GlowGuideScene.CAM_SWITCH_DUAL, t, isStatic, access)
+    val isNightSky = sky == GlowGuideSceneSky.NIGHT
     val px = 110f
     val py = 86f
     val baseScale = 1.55f
     // Splitting keeps the current lens (front in this example) on top.
     val rearY = py + baseScale * PILL_H / 4f
-    drawPhoneShell(110f, 88f, 92f, 148f, p) { sh ->
-        drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p)
+    drawPhoneShell(110f, 88f, 92f, 148f, p, barColor = if (isNightSky) NIGHT_BAR_COLOR else p.bezelStroke) { sh ->
+        drawGlowSceneSky(sky, sh.x, sh.y, sh.w, sh.h, p)
         if (isStatic) {
             drawCameraPill(px, py, baseScale, mode = GlowGuideCamera.BOTH, p = p, frontOnTop = true)
         } else {
@@ -913,29 +1145,37 @@ private fun DrawScope.drawCamSwitchDual(t: Float, isStatic: Boolean, p: GlowGuid
         }
     }
     if (isStatic) {
-        drawTouchDisc(px, rearY, 0.9f, 0.96f, 0.3f, p)
+        drawTouchDisc(px, rearY, 0.9f, 0.96f, 0.3f, p, onNight = isNightSky)
     } else {
         val tap1 = inv(t, 0.14f, 0.24f)
         val tap2 = inv(t, 0.48f, 0.58f)
         when {
             tap1 > 0f && tap1 < 1f -> {
                 val op = sinPi(tap1)
-                drawTouchDisc(px, py, op, lerp(1.15f, 0.86f, op), inv(t, 0.17f, 0.24f), p)
+                drawTouchDisc(px, py, op, lerp(1.15f, 0.86f, op), inv(t, 0.17f, 0.24f), p, onNight = isNightSky)
             }
             tap2 > 0f && tap2 < 1f -> {
                 val op = sinPi(tap2)
-                drawTouchDisc(px, rearY, op, lerp(1.15f, 0.86f, op), inv(t, 0.51f, 0.58f), p)
+                drawTouchDisc(px, rearY, op, lerp(1.15f, 0.86f, op), inv(t, 0.51f, 0.58f), p, onNight = isNightSky)
             }
         }
     }
 }
 
-private fun DrawScope.drawCamSwitchSingle(t: Float, isStatic: Boolean, p: GlowGuideScenePalette) {
+private fun DrawScope.drawCamSwitchSingle(
+    t: Float,
+    isStatic: Boolean,
+    access: GlowGuideAccess,
+    p: GlowGuideScenePalette,
+) {
+    val sky = glowGuideSceneSky(GlowGuideScene.CAM_SWITCH_SINGLE, t, isStatic, access)
+    val isNightSky = sky == GlowGuideSceneSky.NIGHT
+    val trailColor = if (isNightSky) NIGHT_TRAIL else p.touchTrail
     val px = 110f
     val py = 86f
     val baseScale = 1.55f
-    drawPhoneShell(110f, 88f, 92f, 148f, p) { sh ->
-        drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p)
+    drawPhoneShell(110f, 88f, 92f, 148f, p, barColor = if (isNightSky) NIGHT_BAR_COLOR else p.bezelStroke) { sh ->
+        drawGlowSceneSky(sky, sh.x, sh.y, sh.w, sh.h, p)
         if (isStatic) {
             drawCameraPill(px, py, baseScale, mode = GlowGuideCamera.REAR, p = p)
         } else {
@@ -946,10 +1186,10 @@ private fun DrawScope.drawCamSwitchSingle(t: Float, isStatic: Boolean, p: GlowGu
         }
     }
     if (isStatic) {
-        drawTouchDisc(px, py, 0.9f, 0.96f, 0f, p)
+        drawTouchDisc(px, py, 0.9f, 0.96f, 0f, p, onNight = isNightSky)
         withLayerAlpha(0.9f, VIEWBOX_RECT) {
             drawArc(
-                color = p.touchTrail,
+                color = trailColor,
                 startAngle = 202.62f,
                 sweepAngle = 134.76f,
                 useCenter = false,
@@ -957,51 +1197,80 @@ private fun DrawScope.drawCamSwitchSingle(t: Float, isStatic: Boolean, p: GlowGu
                 size = Size(52f, 32f),
                 style = Stroke(width = 1.7f, pathEffect = DASH_3_2_5),
             )
-            drawArrowHead(px + 25f, py - 33f, 36f, p.touchTrail, 4f)
+            drawArrowHead(px + 25f, py - 33f, 36f, trailColor, 4f)
         }
     } else {
         val tap = inv(t, 0.18f, 0.30f)
         if (tap > 0f && tap < 1f) {
             val op = sinPi(tap)
-            drawTouchDisc(px, py, op, lerp(1.15f, 0.86f, op), inv(t, 0.22f, 0.30f), p)
+            drawTouchDisc(px, py, op, lerp(1.15f, 0.86f, op), inv(t, 0.22f, 0.30f), p, onNight = isNightSky)
         }
     }
 }
 
-private fun DrawScope.drawCamOpenOff(t: Float, isStatic: Boolean, p: GlowGuideScenePalette) {
+private fun DrawScope.drawCamOpenOff(
+    t: Float,
+    isStatic: Boolean,
+    access: GlowGuideAccess,
+    p: GlowGuideScenePalette,
+) {
+    val state = glowGuideCamOffSceneState(t, isStatic, access)
+    val isNightSky = state.sky == GlowGuideSceneSky.NIGHT
+    val ghostColor = if (isNightSky) NIGHT_GHOST else p.ghost
     val px = 110f
-    val py = 86f
-    drawPhoneShell(110f, 88f, 92f, 148f, p) { sh ->
-        drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p)
-        if (isStatic) {
-            drawCameraPill(px, py, 1.45f, mode = GlowGuideCamera.OFF, p = p)
+    val py = if (access.cameraDenied) 94f else 86f
+    drawPhoneShell(110f, 88f, 92f, 148f, p, barColor = if (isNightSky) NIGHT_BAR_COLOR else p.bezelStroke) { sh ->
+        drawGlowSceneSky(state.sky, sh.x, sh.y, sh.w, sh.h, p)
+        if (access.cameraDenied) {
+            val tapDip = if (isStatic) 0f else sinPi(inv(t, 0.22f, 0.34f))
+            val sc = if (isStatic) 1.45f else lerp(1.42f, 1.32f, tapDip)
+            drawCameraPill(px, py, sc, mode = state.pillMode, p = p)
+            if (state.showsAccessNotice) {
+                val noticeAlpha = if (isStatic) {
+                    1f
+                } else {
+                    easeOut(inv(t, 0.28f, 0.38f)) * (1f - easeOut(inv(t, 0.78f, 0.88f)))
+                }
+                drawAccessNoticePill(x = sh.x + 9f, y = sh.y + 17f, w = sh.w - 18f, h = 15f, alpha = noticeAlpha)
+            }
+        } else if (isStatic) {
+            drawCameraPill(px, py, 1.45f, mode = state.pillMode, p = p)
         } else {
             val open = springOut(inv(t, 0.25f, 0.42f))
-            val reset = easeInOut(inv(t, 0.80f, 0.88f))
-            val isOpen = t >= 0.25f && reset < 0.5f
-            val sc = if (isOpen) lerp(0.9f, 1.52f, open) else 1.38f
-            drawCameraPill(px, py, sc, mode = if (isOpen) GlowGuideCamera.FRONT else GlowGuideCamera.OFF, p = p)
+            val sc = if (state.pillMode == GlowGuideCamera.FRONT) lerp(0.9f, 1.52f, open) else 1.38f
+            drawCameraPill(px, py, sc, mode = state.pillMode, p = p)
         }
     }
-    if (isStatic) {
+    if (state.showsOpenGhost) {
         drawRoundRect(
-            color = p.ghost,
+            color = ghostColor,
             topLeft = Offset(px - 22f, py - 32f),
             size = Size(44f, 64f),
             cornerRadius = CornerRadius(22f, 22f),
             style = Stroke(width = 1.4f, pathEffect = DASH_3_3),
         )
-        drawTouchDisc(px, py, 0.9f, 0.95f, 0.3f, p)
+    }
+    if (isStatic) {
+        drawTouchDisc(px, py, 0.9f, 0.95f, 0.3f, p, onNight = isNightSky)
     } else {
         val tap = inv(t, 0.18f, 0.30f)
         if (tap > 0f && tap < 1f) {
             val op = sinPi(tap)
-            drawTouchDisc(px, py, op, lerp(1.15f, 0.86f, op), inv(t, 0.22f, 0.30f), p)
+            drawTouchDisc(px, py, op, lerp(1.15f, 0.86f, op), inv(t, 0.22f, 0.30f), p, onNight = isNightSky)
         }
     }
 }
 
-private fun DrawScope.drawCamMove(t: Float, isStatic: Boolean, p: GlowGuideScenePalette) {
+private fun DrawScope.drawCamMove(
+    t: Float,
+    isStatic: Boolean,
+    access: GlowGuideAccess,
+    p: GlowGuideScenePalette,
+) {
+    val sky = glowGuideSceneSky(GlowGuideScene.CAM_MOVE, t, isStatic, access)
+    val isNightSky = sky == GlowGuideSceneSky.NIGHT
+    val trailColor = if (isNightSky) NIGHT_TRAIL else p.touchTrail
+    val ghostColor = if (isNightSky) NIGHT_GHOST else p.ghost
     val press = easeOut(inv(t, 0.14f, 0.22f))
     val drag = easeInOut(inv(t, 0.22f, 0.56f))
     val drop = easeOut(inv(t, 0.56f, 0.64f))
@@ -1012,8 +1281,8 @@ private fun DrawScope.drawCamMove(t: Float, isStatic: Boolean, p: GlowGuideScene
     var py = 0f
     var x1 = 0f
     var y1 = 0f
-    drawPhoneShell(110f, 88f, 92f, 148f, p) { sh ->
-        drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p)
+    drawPhoneShell(110f, 88f, 92f, 148f, p, barColor = if (isNightSky) NIGHT_BAR_COLOR else p.bezelStroke) { sh ->
+        drawGlowSceneSky(sky, sh.x, sh.y, sh.w, sh.h, p)
         val x0 = sh.x + sh.w - 22f
         val y0 = sh.y + 38f
         x1 = sh.x + 24f
@@ -1025,10 +1294,10 @@ private fun DrawScope.drawCamMove(t: Float, isStatic: Boolean, p: GlowGuideScene
             quadraticTo(cpx, cpy, x1, y1)
         }
         if (isStatic) {
-            drawRoundRect(p.ghost, Offset(x0 - 11f, y0 - 16f), Size(22f, 32f), CornerRadius(11f, 11f), alpha = 0.85f, style = Stroke(width = 1.2f, pathEffect = DASH_2_5))
-            drawPath(curve, p.touchTrail, alpha = 0.75f, style = Stroke(width = 1.8f, cap = StrokeCap.Round, pathEffect = DASH_3_3))
+            drawRoundRect(ghostColor, Offset(x0 - 11f, y0 - 16f), Size(22f, 32f), CornerRadius(11f, 11f), alpha = 0.85f, style = Stroke(width = 1.2f, pathEffect = DASH_2_5))
+            drawPath(curve, trailColor, alpha = 0.75f, style = Stroke(width = 1.8f, cap = StrokeCap.Round, pathEffect = DASH_3_3))
             withLayerAlpha(0.85f, VIEWBOX_RECT) {
-                drawArrowHead(x1 + 9f, y1 - 7f, 138f, p.touchTrail, 4.2f)
+                drawArrowHead(x1 + 9f, y1 - 7f, 138f, trailColor, 4.2f)
             }
             drawCameraPill(x1, y1, 0.82f, mode = GlowGuideCamera.FRONT, p = p)
         } else {
@@ -1039,10 +1308,10 @@ private fun DrawScope.drawCamMove(t: Float, isStatic: Boolean, p: GlowGuideScene
             val ghostOp = drag * (1f - drop) * 0.65f
             val pathOp = drag * (1f - drop) * 0.60f
             if (ghostOp > 0.001f) {
-                drawRoundRect(p.ghost, Offset(x0 - 11f, y0 - 16f), Size(22f, 32f), CornerRadius(11f, 11f), alpha = ghostOp, style = Stroke(width = 1.2f, pathEffect = DASH_2_5))
+                drawRoundRect(ghostColor, Offset(x0 - 11f, y0 - 16f), Size(22f, 32f), CornerRadius(11f, 11f), alpha = ghostOp, style = Stroke(width = 1.2f, pathEffect = DASH_2_5))
             }
             if (pathOp > 0.001f) {
-                drawPath(curve, p.touchTrail, alpha = pathOp, style = Stroke(width = 1.8f, cap = StrokeCap.Round, pathEffect = DASH_3_3))
+                drawPath(curve, trailColor, alpha = pathOp, style = Stroke(width = 1.8f, cap = StrokeCap.Round, pathEffect = DASH_3_3))
             }
             val sc = 0.82f + hold * 0.08f
             val pillOp = if (reset > 0f) abs(cos(reset * PI).toFloat()) else 1f
@@ -1050,13 +1319,22 @@ private fun DrawScope.drawCamMove(t: Float, isStatic: Boolean, p: GlowGuideScene
         }
     }
     if (isStatic) {
-        drawTouchDisc(x1, y1, 0.9f, 0.92f, 0f, p)
+        drawTouchDisc(x1, y1, 0.9f, 0.92f, 0f, p, onNight = isNightSky)
     } else {
-        drawTouchDisc(px, py, hold * (1f - reset), lerp(1.14f, 0.88f, press), inv(t, 0.14f, 0.24f), p)
+        drawTouchDisc(px, py, hold * (1f - reset), lerp(1.14f, 0.88f, press), inv(t, 0.14f, 0.24f), p, onNight = isNightSky)
     }
 }
 
-private fun DrawScope.drawCamPinch(t: Float, isStatic: Boolean, p: GlowGuideScenePalette) {
+private fun DrawScope.drawCamPinch(
+    t: Float,
+    isStatic: Boolean,
+    access: GlowGuideAccess,
+    p: GlowGuideScenePalette,
+) {
+    val sky = glowGuideSceneSky(GlowGuideScene.CAM_PINCH, t, isStatic, access)
+    val isNightSky = sky == GlowGuideSceneSky.NIGHT
+    val trailColor = if (isNightSky) NIGHT_TRAIL else p.touchTrail
+    val ghostColor = if (isNightSky) NIGHT_GHOST else p.ghost
     val px = 110f
     val py = 86f
     val appear = easeOut(inv(t, 0.08f, 0.14f))
@@ -1066,15 +1344,15 @@ private fun DrawScope.drawCamPinch(t: Float, isStatic: Boolean, p: GlowGuideScen
     val reopenTap = inv(t, 0.62f, 0.72f)
     val reopenSpring = springOut(inv(t, 0.67f, 0.80f))
 
-    drawPhoneShell(110f, 88f, 92f, 148f, p) { sh ->
-        drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p)
+    drawPhoneShell(110f, 88f, 92f, 148f, p, barColor = if (isNightSky) NIGHT_BAR_COLOR else p.bezelStroke) { sh ->
+        drawGlowSceneSky(sky, sh.x, sh.y, sh.w, sh.h, p)
         if (isStatic) {
-            drawRoundRect(p.ghost, Offset(px - 24f, py - 35f), Size(48f, 70f), CornerRadius(24f, 24f), alpha = 0.9f, style = Stroke(width = 1.3f, pathEffect = DASH_3_3))
+            drawRoundRect(ghostColor, Offset(px - 24f, py - 35f), Size(48f, 70f), CornerRadius(24f, 24f), alpha = 0.9f, style = Stroke(width = 1.3f, pathEffect = DASH_3_3))
             drawCameraPill(px, py, 1.25f, mode = GlowGuideCamera.OFF, p = p)
         } else {
             val ghostOp = pinch * (1f - reopenSpring) * if (t >= 0.88f) 0f else 0.75f
             if (ghostOp > 0.001f) {
-                drawRoundRect(p.ghost, Offset(px - 24f, py - 35f), Size(48f, 70f), CornerRadius(24f, 24f), alpha = ghostOp, style = Stroke(width = 1.3f, pathEffect = DASH_3_3))
+                drawRoundRect(ghostColor, Offset(px - 24f, py - 35f), Size(48f, 70f), CornerRadius(24f, 24f), alpha = ghostOp, style = Stroke(width = 1.3f, pathEffect = DASH_3_3))
             }
             when {
                 snap -> {
@@ -1091,18 +1369,18 @@ private fun DrawScope.drawCamPinch(t: Float, isStatic: Boolean, p: GlowGuideScen
         }
     }
     if (isStatic) {
-        drawLine(p.touchTrail, Offset(px - 36f, py - 34f), Offset(px - 14f, py - 14f), strokeWidth = 1.8f, cap = StrokeCap.Round)
-        drawArrowHead(px - 13f, py - 13f, 42f, p.touchTrail, 4f)
-        drawLine(p.touchTrail, Offset(px + 36f, py + 34f), Offset(px + 14f, py + 14f), strokeWidth = 1.8f, cap = StrokeCap.Round)
-        drawArrowHead(px + 13f, py + 13f, -138f, p.touchTrail, 4f)
+        drawLine(trailColor, Offset(px - 36f, py - 34f), Offset(px - 14f, py - 14f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+        drawArrowHead(px - 13f, py - 13f, 42f, trailColor, 4f)
+        drawLine(trailColor, Offset(px + 36f, py + 34f), Offset(px + 14f, py + 14f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+        drawArrowHead(px + 13f, py + 13f, -138f, trailColor, 4f)
     } else {
         val spread = lerp(34f, 10f, pinch)
         val dop = appear * (1f - lift)
-        drawTouchDisc(px - spread * 0.78f, py - spread, dop, 0.86f, 0f, p)
-        drawTouchDisc(px + spread * 0.78f, py + spread, dop, 0.86f, 0f, p)
+        drawTouchDisc(px - spread * 0.78f, py - spread, dop, 0.86f, 0f, p, onNight = isNightSky)
+        drawTouchDisc(px + spread * 0.78f, py + spread, dop, 0.86f, 0f, p, onNight = isNightSky)
         if (reopenTap > 0f && reopenTap < 1f) {
             val op = sinPi(reopenTap)
-            drawTouchDisc(px, py, op, lerp(1.12f, 0.86f, op), inv(t, 0.65f, 0.72f), p)
+            drawTouchDisc(px, py, op, lerp(1.12f, 0.86f, op), inv(t, 0.65f, 0.72f), p, onNight = isNightSky)
         }
     }
 }
@@ -1111,17 +1389,22 @@ private fun DrawScope.drawCloseAndroid(
     t: Float,
     isStatic: Boolean,
     camera: GlowGuideCamera,
+    access: GlowGuideAccess,
     p: GlowGuideScenePalette,
 ) {
+    val sky = glowGuideSceneSky(GlowGuideScene.CLOSE_ANDROID, t, isStatic, access)
+    val isNightSky = sky == GlowGuideSceneSky.NIGHT
     val press = easeOut(inv(t, 0.16f, 0.24f))
     val drag = easeInOut(inv(t, 0.24f, 0.46f))
     val dismiss = easeIn(inv(t, 0.44f, 0.56f))
     val lift = easeOut(inv(t, 0.44f, 0.52f))
     val reset = easeInOut(inv(t, 0.80f, 0.92f))
     val pillScale = if (camera == GlowGuideCamera.OFF) 0.66f else 0.60f
+    val barColor = if (!isStatic && isNightSky && (drag < 0.20f || reset > 0.65f)) NIGHT_BAR_COLOR else p.bezelStroke
+    val trailColor = if (isNightSky) SPLIT_NIGHT_TRAIL else p.touchTrail
 
     lateinit var captured: PhoneShell
-    drawPhoneShell(110f, 88f, 92f, 148f, p) { sh ->
+    drawPhoneShell(110f, 88f, 92f, 148f, p, barColor = barColor) { sh ->
         captured = sh
         val screenRect = Rect(sh.x, sh.y, sh.x + sh.w, sh.y + sh.h)
         drawHomeMock(sh.x, sh.y, sh.w, sh.h, p)
@@ -1133,7 +1416,7 @@ private fun DrawScope.drawCloseAndroid(
         }
         if (isStatic) {
             withTransform({ translate(top = -sh.h * 0.45f) }) {
-                drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p)
+                drawGlowSceneSky(sky, sh.x, sh.y, sh.w, sh.h, p)
                 drawCameraPill(sh.x + sh.w - 17f, sh.y + 30f, pillScale, mode = camera, p = p)
             }
             drawLine(p.touchTrail, Offset(sh.x + 10f, sh.y + sh.h - 14f), Offset(sh.x + sh.w - 10f, sh.y + sh.h - 14f), strokeWidth = 1.1f, pathEffect = DASH_2_5, alpha = 0.65f)
@@ -1145,33 +1428,34 @@ private fun DrawScope.drawCloseAndroid(
             } else 1f
             withLayerAlpha(glowOp, screenRect) {
                 withTransform({ translate(top = gy) }) {
-                    drawGlowDaySky(sh.x, sh.y, sh.w, sh.h, p, ripplePhase = inv(t, 0f, 0.30f), rippleMaxR = 34f)
+                    drawGlowSceneSky(sky, sh.x, sh.y, sh.w, sh.h, p, ripplePhase = inv(t, 0f, 0.30f), rippleMaxR = 34f)
                     drawCameraPill(sh.x + sh.w - 17f, sh.y + 30f, pillScale, mode = camera, p = p)
                 }
             }
             val bottomOp = press * (1f - dismiss) * 0.8f
             if (bottomOp > 0.001f) {
-                drawLine(p.touchTrail, Offset(sh.x + 10f, sh.y + sh.h - 14f), Offset(sh.x + sh.w - 10f, sh.y + sh.h - 14f), strokeWidth = 1.1f, pathEffect = DASH_2_5, alpha = bottomOp)
+                val bottomLineColor = if (isNightSky && drag < 0.15f) NIGHT_TRAIL else p.touchTrail
+                drawLine(bottomLineColor, Offset(sh.x + 10f, sh.y + sh.h - 14f), Offset(sh.x + sh.w - 10f, sh.y + sh.h - 14f), strokeWidth = 1.1f, pathEffect = DASH_2_5, alpha = bottomOp)
             }
             val chevOp = sinPi(inv(t, 0.06f, 0.28f)) * 0.55f
             if (chevOp > 0.001f) {
-                drawPath(backChev, p.touchTrail, alpha = chevOp, style = Stroke(width = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(backChev, if (isNightSky) NIGHT_TRAIL else p.touchTrail, alpha = chevOp, style = Stroke(width = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
     }
     val startY = captured.y + captured.h - 26f
     val endY = captured.y + 42f
     if (isStatic) {
-        drawLine(p.touchTrail, Offset(110f, startY), Offset(110f, endY), strokeWidth = 2f, pathEffect = DASH_3_3)
-        drawArrowHead(110f, endY - 1f, -90f, p.touchTrail, 5f)
+        drawLine(trailColor, Offset(110f, startY), Offset(110f, endY), strokeWidth = 2f, pathEffect = DASH_3_3)
+        drawArrowHead(110f, endY - 1f, -90f, if (isNightSky) NIGHT_TRAIL else p.touchTrail, 5f)
         drawCircle(p.touchFillDay, radius = 7f, center = Offset(110f, startY))
         drawCircle(p.touchStrokeDay, radius = 7f, center = Offset(110f, startY), style = Stroke(width = 1.6f))
     } else {
         val ty = lerp(startY, endY, drag)
         val trailOp = drag * (1f - lift) * 0.62f
         if (trailOp > 0.001f) {
-            drawLine(p.touchTrail, Offset(110f, startY), Offset(110f, ty), strokeWidth = 2.2f, cap = StrokeCap.Round, pathEffect = DASH_3_3_5, alpha = trailOp)
+            drawLine(trailColor, Offset(110f, startY), Offset(110f, ty), strokeWidth = 2.2f, cap = StrokeCap.Round, pathEffect = DASH_3_3_5, alpha = trailOp)
         }
-        drawTouchDisc(110f, ty, press * (1f - lift) * (1f - reset), lerp(1.16f, 0.88f, press), inv(t, 0.16f, 0.26f), p)
+        drawTouchDisc(110f, ty, press * (1f - lift) * (1f - reset), lerp(1.16f, 0.88f, press), inv(t, 0.16f, 0.26f), p, onNight = isNightSky)
     }
 }

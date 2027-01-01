@@ -94,6 +94,7 @@ internal fun glowBinding(
     cameraLenses: (Context) -> Pair<Set<String>, Boolean> = { ctx ->
         GlowLenses(ctx).let { it.ids.keys to it.dual }
     },
+    permissionGranted: (String) -> Boolean = activity::granted,
 ): PhoneGlowBinding? {
     val glow = (activity.application as PhoneApplication).glow
     val supported by glow.supported.collectAsState()
@@ -248,7 +249,13 @@ internal fun glowBinding(
                                     }
                                 }
                             }
-                            else -> GlowChoices(activity, glow) { guide = GlowGuide.Preview }
+                            else -> GlowChoices(
+                                activity = activity,
+                                glow = glow,
+                                resumeGeneration = resumeGeneration,
+                                cameraLenses = cameraLenses,
+                                permissionGranted = permissionGranted,
+                            ) { guide = GlowGuide.Preview }
                         }
                     }
                 },
@@ -261,7 +268,12 @@ internal fun glowBinding(
             val (lensKeys, dual) = remember(shown, peer) { cameraLenses(activity) }
             val layout = remember(shown, peer) { glowCameraLayout(prefs.getString("camera", null), lensKeys, dual) }
             val access = remember(shown, peer, resumeGeneration) {
-                readGlowGuideAccess(activity, prefs, CapturePermissionRequestStore(activity))
+                readGlowGuideAccess(
+                    activity = activity,
+                    glowPreferences = prefs,
+                    captureRequests = CapturePermissionRequestStore(activity),
+                    permissionGranted = permissionGranted,
+                )
             }
             GlowGuideHost(
                 mode = shown,
@@ -354,8 +366,17 @@ internal fun GlowConflicts(refused: Set<String>, discard: (Set<String>, (String?
 }
 
 @Composable
-private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) {
+private fun GlowChoices(
+    activity: Activity,
+    glow: PhoneGlow,
+    resumeGeneration: Int,
+    cameraLenses: (Context) -> Pair<Set<String>, Boolean>,
+    permissionGranted: (String) -> Boolean,
+    guide: () -> Unit,
+) {
     val prefs = glow.preferences
+    val micGranted = remember(resumeGeneration) { permissionGranted(Manifest.permission.RECORD_AUDIO) }
+    val cameraGranted = remember(resumeGeneration) { permissionGranted(Manifest.permission.CAMERA) }
     @Composable fun choices(key: String, initial: String?, options: List<Pair<String, String>>) {
         var selected by remember(key) { mutableStateOf(initial) }
         if (key == "camera" && selected == null) Text(glowText("state.camera.unavailable"))
@@ -408,12 +429,12 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
             android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
         ) }
     choices("mic", prefs.getString("mic", ""), listOf("" to glowText("settings.mic.auto")) + inputs.map { it.glowDeviceKey() to it.productName.toString() })
-    if (!activity.granted(Manifest.permission.RECORD_AUDIO)) permission("mic")
+    if (!micGranted) permission("mic")
     heading("cameras.label")
-    val cameras = remember { GlowLenses(activity) }
-    val layouts = listOf("rear", "front").filter { it in cameras.ids } + (if (cameras.dual) listOf("both") else emptyList()) + "off"
-    val selected = glowCameraSelection(prefs.getString("camera", null), cameras.ids.keys, cameras.dual)
+    val (lensKeys, dual) = remember(activity) { cameraLenses(activity) }
+    val layouts = listOf("rear", "front").filter { it in lensKeys } + (if (dual) listOf("both") else emptyList()) + "off"
+    val selected = glowCameraSelection(prefs.getString("camera", null), lensKeys, dual)
     choices("camera", selected, layouts.map { it to glowText("settings.cameras.$it") })
-    if (!activity.granted(Manifest.permission.CAMERA)) permission("cameras")
+    if (!cameraGranted) permission("cameras")
     TextButton(onClick = guide) { Text(glowText("settings.guide.button")) }
 }

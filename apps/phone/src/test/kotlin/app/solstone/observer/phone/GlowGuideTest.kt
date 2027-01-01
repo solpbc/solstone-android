@@ -92,15 +92,148 @@ class GlowGuideTest {
     }
 
     @Test
-    fun footerKeysIncludeCamerasOffOnlyWhenOff() {
-        assertEquals(2, glowGuideFooterKeys(GlowGuideCamera.FRONT).size)
-        assertEquals(2, glowGuideFooterKeys(GlowGuideCamera.REAR).size)
-        assertEquals(2, glowGuideFooterKeys(GlowGuideCamera.BOTH).size)
-        val offKeys = glowGuideFooterKeys(GlowGuideCamera.OFF)
+    fun footerKeysIncludeCamerasOffOnlyWhenSettingOffAndCameraNotDenied() {
+        assertEquals(2, glowGuideFooterKeys(GlowGuideCamera.FRONT, cameraDenied = false).size)
+        assertEquals(2, glowGuideFooterKeys(GlowGuideCamera.REAR, cameraDenied = false).size)
+        assertEquals(2, glowGuideFooterKeys(GlowGuideCamera.BOTH, cameraDenied = false).size)
+        val offKeys = glowGuideFooterKeys(GlowGuideCamera.OFF, cameraDenied = false)
         assertEquals(3, offKeys.size)
         assertEquals("guide.footer.shortcuts.android", offKeys[0])
         assertEquals("guide.footer.cameras.off", offKeys[1])
         assertEquals("guide.footer.android", offKeys[2])
+
+        val deniedOffKeys = glowGuideFooterKeys(GlowGuideCamera.OFF, cameraDenied = true)
+        assertEquals(2, deniedOffKeys.size)
+        assertEquals("guide.footer.shortcuts.android", deniedOffKeys[0])
+        assertEquals("guide.footer.android", deniedOffKeys[1])
+    }
+
+    @Test
+    fun modeSceneStateNeverLightsRefusedMicAndPreservesNormalVoiceCycle() {
+        val samples = (0..100).map { it / 100f }
+
+        // Refused mic: night sky and muted mic pip on static and every animated frame;
+        // access notice appears on static and during the post-edge-tap window only.
+        val deniedStatic = glowGuideModeSceneState(t = 0f, isStatic = true, microphoneDenied = true)
+        assertEquals(GlowGuideSceneSky.NIGHT, deniedStatic.sky)
+        assertEquals(GlowGuideMicPipState.MUTED, deniedStatic.micPip)
+        assertTrue(deniedStatic.showsAccessNotice)
+
+        var sawPreTapNoNotice = false
+        var sawPostTapNotice = false
+        for (t in samples) {
+            val state = glowGuideModeSceneState(t = t, isStatic = false, microphoneDenied = true)
+            assertEquals(GlowGuideSceneSky.NIGHT, state.sky, "refused mic must stay night at t=$t")
+            assertEquals(GlowGuideMicPipState.MUTED, state.micPip, "refused mic pip must stay muted at t=$t")
+            val expectedNotice = t >= 0.60f && t < 0.94f
+            assertEquals(expectedNotice, state.showsAccessNotice, "notice state at t=$t")
+            if (t < 0.60f && !state.showsAccessNotice) sawPreTapNoNotice = true
+            if (state.showsAccessNotice) sawPostTapNotice = true
+        }
+        assertTrue(sawPreTapNoNotice)
+        assertTrue(sawPostTapNotice)
+
+        // Negative twin (mic allowed/askable): static shows active day state; animated toggles day/night
+        // with active/muted pip and never shows the access notice.
+        val normalStatic = glowGuideModeSceneState(t = 0f, isStatic = true, microphoneDenied = false)
+        assertEquals(GlowGuideSceneSky.DAY, normalStatic.sky)
+        assertEquals(GlowGuideMicPipState.ACTIVE, normalStatic.micPip)
+        assertFalse(normalStatic.showsAccessNotice)
+
+        var sawNormalDay = false
+        var sawNormalNight = false
+        for (t in samples) {
+            val state = glowGuideModeSceneState(t = t, isStatic = false, microphoneDenied = false)
+            assertFalse(state.showsAccessNotice, "normal mode must never show access notice at t=$t")
+            val expectedNight = t >= 0.23f && t < 0.64f
+            assertEquals(if (expectedNight) GlowGuideSceneSky.NIGHT else GlowGuideSceneSky.DAY, state.sky, "sky at t=$t")
+            assertEquals(if (expectedNight) GlowGuideMicPipState.MUTED else GlowGuideMicPipState.ACTIVE, state.micPip, "pip at t=$t")
+            if (expectedNight) sawNormalNight = true else sawNormalDay = true
+        }
+        assertTrue(sawNormalDay)
+        assertTrue(sawNormalNight)
+    }
+
+    @Test
+    fun camOffSceneStateStaysClosedOnCameraDenialAndOpensWhenSettingOff() {
+        val samples = (0..100).map { it / 100f }
+
+        // Refused camera (with mic allowed or refused): pill stays OFF, open ghost stays hidden,
+        // access notice shows on static and during the post-tap window.
+        for (micDenied in listOf(false, true)) {
+            val access = GlowGuideAccess(microphoneDenied = micDenied, cameraDenied = true)
+            val expectedSky = if (micDenied) GlowGuideSceneSky.NIGHT else GlowGuideSceneSky.DAY
+            val staticState = glowGuideCamOffSceneState(t = 0f, isStatic = true, access = access)
+            assertEquals(expectedSky, staticState.sky)
+            assertEquals(GlowGuideCamera.OFF, staticState.pillMode)
+            assertFalse(staticState.showsOpenGhost)
+            assertTrue(staticState.showsAccessNotice)
+
+            var sawPreTapNoNotice = false
+            var sawPostTapNotice = false
+            for (t in samples) {
+                val state = glowGuideCamOffSceneState(t = t, isStatic = false, access = access)
+                assertEquals(expectedSky, state.sky, "sky at t=$t micDenied=$micDenied")
+                assertEquals(GlowGuideCamera.OFF, state.pillMode, "denied camera must stay OFF at t=$t")
+                assertFalse(state.showsOpenGhost, "denied camera must not show open ghost at t=$t")
+                val expectedNotice = t >= 0.28f && t < 0.88f
+                assertEquals(expectedNotice, state.showsAccessNotice, "notice at t=$t")
+                if (t < 0.28f && !state.showsAccessNotice) sawPreTapNoNotice = true
+                if (state.showsAccessNotice) sawPostTapNotice = true
+            }
+            assertTrue(sawPreTapNoNotice)
+            assertTrue(sawPostTapNotice)
+        }
+
+        // Negative twin (camera access allowed/askable, setting OFF): static shows open ghost,
+        // animated reaches FRONT during the open window, access notice never shows.
+        for (micDenied in listOf(false, true)) {
+            val access = GlowGuideAccess(microphoneDenied = micDenied, cameraDenied = false)
+            val expectedSky = if (micDenied) GlowGuideSceneSky.NIGHT else GlowGuideSceneSky.DAY
+            val staticState = glowGuideCamOffSceneState(t = 0f, isStatic = true, access = access)
+            assertEquals(expectedSky, staticState.sky)
+            assertEquals(GlowGuideCamera.OFF, staticState.pillMode)
+            assertTrue(staticState.showsOpenGhost)
+            assertFalse(staticState.showsAccessNotice)
+
+            var sawOpenedFront = false
+            var sawClosedOff = false
+            for (t in samples) {
+                val state = glowGuideCamOffSceneState(t = t, isStatic = false, access = access)
+                assertEquals(expectedSky, state.sky, "sky at t=$t micDenied=$micDenied")
+                assertFalse(state.showsOpenGhost, "animated setting-off should not draw static ghost at t=$t")
+                assertFalse(state.showsAccessNotice, "setting-off must never show access notice at t=$t")
+                if (state.pillMode == GlowGuideCamera.FRONT) sawOpenedFront = true
+                if (state.pillMode == GlowGuideCamera.OFF) sawClosedOff = true
+            }
+            assertTrue(sawOpenedFront)
+            assertTrue(sawClosedOff)
+        }
+    }
+
+    @Test
+    fun nonModeScenesFollowNightSkyWhenMicrophoneDenied() {
+        val nonModeScenes = GlowGuideScene.entries.filter { it != GlowGuideScene.MODE_MOBILE }
+        for (scene in nonModeScenes) {
+            for (camDenied in listOf(false, true)) {
+                val micDeniedAccess = GlowGuideAccess(microphoneDenied = true, cameraDenied = camDenied)
+                val micAllowedAccess = GlowGuideAccess(microphoneDenied = false, cameraDenied = camDenied)
+                for (isStatic in listOf(true, false)) {
+                    for (t in listOf(0f, 0.25f, 0.5f, 0.75f, 1f)) {
+                        assertEquals(
+                            GlowGuideSceneSky.NIGHT,
+                            glowGuideSceneSky(scene, t, isStatic, micDeniedAccess),
+                            "$scene must use NIGHT when mic denied (isStatic=$isStatic t=$t)",
+                        )
+                        assertEquals(
+                            GlowGuideSceneSky.DAY,
+                            glowGuideSceneSky(scene, t, isStatic, micAllowedAccess),
+                            "$scene must use DAY when mic allowed (isStatic=$isStatic t=$t)",
+                        )
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -125,7 +258,9 @@ class GlowGuideTest {
             add(GLOW_GUIDE_PLAY_A11Y_KEY)
             addAll(leadKeys)
             for (camera in GlowGuideCamera.entries) {
-                addAll(glowGuideFooterKeys(camera))
+                for (cameraDenied in listOf(false, true)) {
+                    addAll(glowGuideFooterKeys(camera, cameraDenied = cameraDenied))
+                }
                 for (dual in listOf(false, true)) {
                     for (tile in glowGuideTiles(camera, dual)) {
                         add(tile.titleKey)
@@ -194,14 +329,15 @@ class GlowGuideTest {
                 assertEquals(listOf(glowGuideLeadKey(setting)), glowGuideLeadKeys(setting, noneDenied))
                 assertEquals(layout, glowGuideDisclosedCamera(layout, noneDenied.cameraDenied))
 
-                // Camera denied only: cameras-off body + denied line, 4-tile cameras-off grid, 3-line footer, disclosed "off".
+                // Camera denied only: cameras-off body + denied line, 4-tile cameras-off grid, 2-line footer (no cameras-off drag reminder), disclosed "off".
                 val camDenied = GlowGuideAccess(microphoneDenied = false, cameraDenied = true)
                 val camDeniedEffective = glowGuideEffectiveCamera(setting, camDenied.cameraDenied)
                 assertEquals(GlowGuideCamera.OFF, camDeniedEffective)
                 assertEquals(listOf("guide.mobile.body.cameras.off", "settings.cameras.denied"), glowGuideLeadKeys(setting, camDenied))
                 assertEquals(4, glowGuideTiles(camDeniedEffective, dual).size)
                 assertEquals(GlowGuideScene.CAM_OPEN_OFF, glowGuideTiles(camDeniedEffective, dual)[2].scene)
-                assertEquals(3, glowGuideFooterKeys(camDeniedEffective).size)
+                assertEquals(2, glowGuideFooterKeys(camDeniedEffective, cameraDenied = camDenied.cameraDenied).size)
+                assertFalse("guide.footer.cameras.off" in glowGuideFooterKeys(camDeniedEffective, cameraDenied = camDenied.cameraDenied))
                 assertEquals("off", glowGuideDisclosedCamera(layout, camDenied.cameraDenied))
 
                 // Mic denied only: camera setting drives both lead key and active-vs-off tiles.
@@ -213,21 +349,23 @@ class GlowGuideTest {
                     assertEquals(listOf("guide.mobile.body.micdeniedcamerasoff"), glowGuideLeadKeys(setting, micDenied))
                     assertEquals(4, glowGuideTiles(micDeniedEffective, dual).size)
                     assertEquals(GlowGuideScene.CAM_OPEN_OFF, glowGuideTiles(micDeniedEffective, dual)[2].scene)
-                    assertEquals(3, glowGuideFooterKeys(micDeniedEffective).size)
+                    assertEquals(3, glowGuideFooterKeys(micDeniedEffective, cameraDenied = micDenied.cameraDenied).size)
+                    assertTrue("guide.footer.cameras.off" in glowGuideFooterKeys(micDeniedEffective, cameraDenied = micDenied.cameraDenied))
                 } else {
                     assertEquals(listOf("guide.mobile.body.micdenied"), glowGuideLeadKeys(setting, micDenied))
                     assertEquals(6, glowGuideTiles(micDeniedEffective, dual).size)
-                    assertEquals(2, glowGuideFooterKeys(micDeniedEffective).size)
+                    assertEquals(2, glowGuideFooterKeys(micDeniedEffective, cameraDenied = micDenied.cameraDenied).size)
                 }
 
-                // Both denied: typing-only body, 4-tile cameras-off grid, 3-line footer, disclosed "off".
+                // Both denied: typing-only body, 4-tile cameras-off grid, 2-line footer (no cameras-off drag reminder), disclosed "off".
                 val bothDenied = GlowGuideAccess(microphoneDenied = true, cameraDenied = true)
                 val bothDeniedEffective = glowGuideEffectiveCamera(setting, bothDenied.cameraDenied)
                 assertEquals(GlowGuideCamera.OFF, bothDeniedEffective)
                 assertEquals(listOf("guide.mobile.body.typingonly"), glowGuideLeadKeys(setting, bothDenied))
                 assertEquals(4, glowGuideTiles(bothDeniedEffective, dual).size)
                 assertEquals(GlowGuideScene.CAM_OPEN_OFF, glowGuideTiles(bothDeniedEffective, dual)[2].scene)
-                assertEquals(3, glowGuideFooterKeys(bothDeniedEffective).size)
+                assertEquals(2, glowGuideFooterKeys(bothDeniedEffective, cameraDenied = bothDenied.cameraDenied).size)
+                assertFalse("guide.footer.cameras.off" in glowGuideFooterKeys(bothDeniedEffective, cameraDenied = bothDenied.cameraDenied))
                 assertEquals("off", glowGuideDisclosedCamera(layout, bothDenied.cameraDenied))
             }
         }
