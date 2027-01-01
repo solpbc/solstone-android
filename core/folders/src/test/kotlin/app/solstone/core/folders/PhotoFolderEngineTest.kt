@@ -777,6 +777,14 @@ class PhotoFolderEngineTest {
         assertTrue(refusal(403, refused.toJsonMap()) is PhotoUploadOutcome.AuthStop)
         assertTrue(refusal(400, refused.copy(candidateId = "other").toJsonMap()) is PhotoUploadOutcome.Hold)
         assertTrue(refusal(400, "bad") is PhotoUploadOutcome.Hold)
+        fun withdrawn(ack: Any) = classifyPhotoUploadResponse(
+            409, toJson(mapOf("reason_code" to "photo_not_wanted", "pixel_receipt_ack" to ack)), upload,
+        )
+        val released = baseAck.copy(clientClass = PixelReceiptClientClass.NOT_WANTED)
+        assertTrue(withdrawn(released.toJsonMap()) is PhotoUploadOutcome.NotWanted)
+        assertTrue(withdrawn(released.copy(wantedRevision = "other").toJsonMap()) is PhotoUploadOutcome.Hold)
+        assertTrue(withdrawn(refused.toJsonMap()) is PhotoUploadOutcome.Hold)
+        assertTrue(withdrawn("bad") is PhotoUploadOutcome.Hold)
         assertTrue(classifyPhotoUploadResponse(400, """{"reason_code":"multipart_malformed"}""") is PhotoUploadOutcome.Hold)
         assertTrue(classifyPhotoUploadResponse(413, """{"reason_code":"multipart_part_too_large"}""") is PhotoUploadOutcome.Attention)
 
@@ -2697,6 +2705,19 @@ class PhotoFolderEngineTest {
         ps.pendingWanted.clear()
         assertTrue(engine.recordPhotoWanted(folderId, col, emptyList(), paused = false, backpressured = true))
         assertFalse(ps.statusRefreshPending, "backpressured empty wanted must not trigger statusRefreshPending")
+
+        // A new selection can reoffer the same local bytes. Refresh the old count once.
+        assertTrue(engine.markPhotoStatusReported(folderId, "authorized", null, onWaitingStatus.copy(selectionRevision = "srev-1")))
+        ps.recordWantedBatch(col, listOf(lease))
+        assertNotNull(ps.pendingWanted[cid]?.boundRevision)
+        ps.markWantedAttention(cid, lease.wantedRevision)
+        ps.recordWantedBatch(col, listOf(lease.copy(selectionRevision = "srev-2", wantedRevision = "wrev-2")))
+        assertEquals(0, ps.eligiblePendingWantedCount())
+        assertTrue(ps.statusRefreshPending)
+        assertTrue(engine.markPhotoStatusReported(folderId, "authorized", null, onWaitingStatus.copy(selectionRevision = "srev-2")))
+        ps.recordWantedBatch(col, emptyList())
+        assertFalse(ps.statusRefreshPending)
+        assertEquals(0L, ps.waitingWithoutRefusals(1L))
 
         // Journal OFF status clears pendingWanted and never masks local keepOriginals=true in summaries().
         assertTrue(engine.recordPhotoWanted(folderId, col, listOf(lease), paused = false, backpressured = false))

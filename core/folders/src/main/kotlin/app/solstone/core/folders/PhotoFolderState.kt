@@ -1822,12 +1822,15 @@ class PhotoFolderState(
                     existing.item.deliveryMode == item.deliveryMode
                 ) {
                     attentionWantedRevisions[item.candidateId] = item.wantedRevision
+                    if (lastStatus?.selectionRevision?.let { it != item.selectionRevision } == true) {
+                        statusRefreshPending = true
+                    }
                 } else {
                     attentionWantedRevisions.remove(item.candidateId)
                 }
             }
         }
-        val cachedWaiting = lastStatus?.counts?.let { it.waitingOnPhone ?: it.waitingOnDevice } ?: 0L
+        val cachedWaiting = lastStatus?.counts?.let { waitingWithoutRefusals(it.waitingOnPhone ?: it.waitingOnDevice) } ?: 0L
         if (paused) {
             if (!wasJournalPaused && (lastStatus == null || lastStatus?.state == PhotoCollectionState.ON)) {
                 statusRefreshPending = true
@@ -1835,7 +1838,7 @@ class PhotoFolderState(
         } else {
             if (wasJournalPaused && lastStatus?.state == PhotoCollectionState.PAUSED) {
                 statusRefreshPending = true
-            } else if (!backpressured && wanted.isEmpty() && pendingWanted.isEmpty() && cachedWaiting > 0L) {
+            } else if (!backpressured && wanted.isEmpty() && eligiblePendingWantedCount() == 0 && cachedWaiting > 0L) {
                 statusRefreshPending = true
             }
         }

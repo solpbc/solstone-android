@@ -318,6 +318,11 @@ fun classifyPhotoUploadResponse(status: Int, bodyText: String, expected: MetaPho
     if (status == 401 || status == 403) return PhotoUploadOutcome.AuthStop
     val parsed = runCatching { parseJson(bodyText) as? Map<*, *> }.getOrNull()
     val reasonCode = parsed?.get("reason_code") as? String
+    fun matchesAck(kind: PixelReceiptClientClass): Boolean {
+        val ack = PixelReceiptAck.fromJson(parsed?.get("pixel_receipt_ack")) ?: return false
+        return expected != null && ack.clientClass == kind && ack.collection == expected.collection &&
+            ack.candidateId == expected.assetId && ack.wantedRevision == expected.wantedRevision
+    }
     return when (status) {
         200 -> {
             if (parsed == null) {
@@ -337,17 +342,16 @@ fun classifyPhotoUploadResponse(status: Int, bodyText: String, expected: MetaPho
                 else -> PhotoUploadOutcome.Hold(200, reasonCode)
             }
         }
-        409 -> if (reasonCode == "photo_not_wanted") {
+        409 -> if (reasonCode == "photo_not_wanted" &&
+            (parsed?.containsKey("pixel_receipt_ack") != true || matchesAck(PixelReceiptClientClass.NOT_WANTED))
+        ) {
             PhotoUploadOutcome.NotWanted(reasonCode)
         } else {
             PhotoUploadOutcome.Hold(409, reasonCode)
         }
         400, 413, 422 -> {
             val refused = if (parsed?.containsKey("pixel_receipt_ack") == true) {
-                val ack = PixelReceiptAck.fromJson(parsed["pixel_receipt_ack"])
-                ack != null && expected != null && ack.clientClass == PixelReceiptClientClass.ATTENTION &&
-                    ack.collection == expected.collection && ack.candidateId == expected.assetId &&
-                    ack.wantedRevision == expected.wantedRevision
+                status == 400 && matchesAck(PixelReceiptClientClass.ATTENTION)
             } else {
                 // Interrupted multipart bodies also get a 400. Only the photo itself can be set aside.
                 when (reasonCode) {
