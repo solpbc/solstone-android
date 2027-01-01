@@ -15,7 +15,10 @@ import app.solstone.core.model.ReasonCode
 import app.solstone.core.sources.CALENDAR_STREAM
 import app.solstone.core.spool.GapNoticeStore
 import app.solstone.core.spool.formatGapTechnicalDetails
+import app.solstone.core.spool.gapLossFactExists
 import app.solstone.core.spool.ownerMaterialExists
+import app.solstone.core.spool.payloadBytesExisted
+import app.solstone.core.spool.screenIndexHasRealSample
 import app.solstone.observer.formfactor.phone.PhoneGapStatus
 import app.solstone.observer.formfactor.phone.PhoneIntakeNotificationModel
 import app.solstone.observer.formfactor.phone.PhoneObserverWidgetModel
@@ -987,11 +990,47 @@ internal fun audioAttemptStillWaiting(dir: File): Boolean {
     return record || payload
 }
 
+/** A recording that recovery couldn't put together, kept after it noted the loss. It won't go by itself. */
+internal fun recordingSetAside(filesDir: File): Boolean =
+    listOf("audio-source" to "rec-", "audio-source/legacy" to "", "screen-source" to "rec-").any { (source, prefix) ->
+        anyRecordingFolder(File(filesDir, source), prefix) { gapLossFactExists(it.toPath()) }
+    }
+
+/**
+ * A screen recording kept with no loss noted. Recovery tries it again at the next start, so it is
+ * neither set aside nor waiting to sync. A folder with no frame in it holds no recording.
+ */
+internal fun screenRecordingKept(filesDir: File, inFlight: Set<String>): Boolean =
+    anyRecordingFolder(File(filesDir, "screen-source"), "rec-") { dir ->
+        dir.name !in inFlight && !gapLossFactExists(dir.toPath()) &&
+            runCatching { screenRecordingExisted(dir) }.getOrDefault(true)
+    }
+
+private fun screenRecordingExisted(dir: File): Boolean {
+    if (payloadBytesExisted(File(dir, "screen.mp4").length())) return true
+    val index = File(dir, "samples.idx")
+    return index.isFile && screenIndexHasRealSample(index.readText())
+}
+
+/** True too when [source] can't be listed: what it keeps is then unknown. */
+private fun anyRecordingFolder(source: File, prefix: String, test: (File) -> Boolean): Boolean {
+    if (!source.exists()) return false
+    val kept = source.listFiles() ?: return true
+    return kept.any { it.isDirectory && it.name.startsWith(prefix) && test(it) }
+}
+
 internal fun phoneGapStatus(
     context: Context,
+    container: app.solstone.observer.scaffold.ObserverRuntimeContainer? = null,
     nowEpochMs: Long = System.currentTimeMillis(),
     zone: ZoneId = ZoneId.systemDefault(),
-): PhoneGapStatus = liveGapStatus(context.filesDir, nowEpochMs, zone, garminInbox(context).aside().size)
+): PhoneGapStatus = liveGapStatus(
+    context.filesDir,
+    nowEpochMs,
+    zone,
+    garminInbox(context).aside().size,
+    container?.inFlightScreenIds.orEmpty(),
+)
 
 internal fun coldPhoneStatus(
     filesDir: File,
@@ -1012,6 +1051,7 @@ internal fun coldPhoneStatus(
         recoveryCompleted = false,
         audioAwaitingCustody = audioAwaitingCustody(cacheDir, filesDir, emptySet()),
         unknownPresent = gaps.unknownPresent,
+        holdsBack = gaps.recordingKept,
         gapTechnicalDetails = gaps.technicalDetails,
         connectivityKnown = false,
         unreadableSwitches = unreadableSwitches,
@@ -1024,15 +1064,26 @@ internal fun coldPaired(filesDir: File): Boolean {
     return marker?.status == CommitMarkerStatus.COMMITTED
 }
 
-/** [damagedGlows]: pieces of a Garmin's glows that no journal could take. While one is kept, not everything is in the journal. */
-internal fun liveGapStatus(filesDir: File, nowEpochMs: Long, zone: ZoneId, damagedGlows: Int = 0): PhoneGapStatus {
+/**
+ * [damagedGlows]: pieces of a Garmin's glows that no journal could take. While one is kept, or a
+ * recording is, not everything is in the journal. [screensInFlight] are still being recorded or saved.
+ */
+internal fun liveGapStatus(
+    filesDir: File,
+    nowEpochMs: Long,
+    zone: ZoneId,
+    damagedGlows: Int = 0,
+    screensInFlight: Set<String> = emptySet(),
+): PhoneGapStatus {
+    val recordingKept = screenRecordingKept(filesDir, screensInFlight)
     val snapshot = gapStore(filesDir).snapshot(zone)
-        ?: return PhoneGapStatus(unknownPresent = true, technicalDetails = "unreadable")
+        ?: return PhoneGapStatus(unknownPresent = true, technicalDetails = "unreadable", recordingKept = recordingKept)
     val technical = formatGapTechnicalDetails(snapshot.rows, snapshot.conversion, nowEpochMs, zone) +
         if (snapshot.unknownItems.isEmpty()) "" else "\nunknown items kept=${snapshot.unknownItems.size}"
     return PhoneGapStatus(
-        unknownPresent = snapshot.unknownItems.isNotEmpty() || damagedGlows > 0,
+        unknownPresent = snapshot.unknownItems.isNotEmpty() || damagedGlows > 0 || recordingSetAside(filesDir),
         technicalDetails = technical,
+        recordingKept = recordingKept,
     )
 }
 

@@ -68,6 +68,7 @@ interface ObserverRuntimeContainer {
     val backlogStatus: BacklogStatusReader
     val recoveryCompleted: Boolean
     val inFlightAudioIds: Set<String> get() = emptySet()
+    val inFlightScreenIds: Set<String> get() = emptySet()
     fun setBackgroundStatusRefreshListener(listener: (() -> Unit)?)
     fun rehydrateInBackground()
     fun close()
@@ -244,7 +245,7 @@ class ObserverAppContainer(
     @Volatile private var recoveryClosed = false
     override val inFlightAudioIds: Set<String>
         get() = captureSetup.inFlightAudioIds()
-    val inFlightScreenIds: Set<String>
+    override val inFlightScreenIds: Set<String>
         get() = captureSetup.inFlightScreenIds()
     private val deferredStart: DeferredStart = DeferredStart(
         ready = { recoveryCompleted },

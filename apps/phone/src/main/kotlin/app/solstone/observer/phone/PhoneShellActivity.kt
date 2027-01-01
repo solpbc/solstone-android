@@ -1776,7 +1776,7 @@ class PhoneShellActivity : ComponentActivity() {
             awaitingMarkConfirmation = { phoneAwaitingMarkConfirmation(this@PhoneShellActivity) },
             recoveryCompleted = { container.recoveryCompleted },
             audioAwaitingCustody = { phoneAudioAwaitingCustody(this@PhoneShellActivity, container) },
-            gapStatus = { phoneGapStatus(this@PhoneShellActivity) },
+            gapStatus = { phoneGapStatus(this@PhoneShellActivity, container) },
             unknownJournals = DialDiagnostics.sightings::current,
             capturedStatusState = capture.capturedStatusState,
         )

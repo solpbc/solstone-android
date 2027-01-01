@@ -247,6 +247,74 @@ class ColdGapStatusTest {
     }
 
     @Test
+    fun audioKeptAfterItsLossWasNotedIsNotInTheJournal() = withKeptRecordings { files ->
+        val kept = File(files, "audio-source/rec-kept").apply { mkdirs() }
+        File(kept, "record.txt").writeText("record")
+        File(kept, "gap-loss").writeBytes(ByteArray(0))
+        assertPane(files, "nothing waiting to sync")
+        kept.deleteRecursively()
+        assertPane(files, "all caught up", "everything is in your journal")
+
+        File(files, "audio-source/legacy/old").apply { mkdirs() }.resolve("gap-loss").writeBytes(ByteArray(0))
+        assertPane(files, "nothing waiting to sync")
+    }
+
+    @Test
+    fun aScreenRecordingKeptAfterItsLossWasNotedIsNotInTheJournal() = withKeptRecordings { files ->
+        val kept = File(files, "screen-source/rec-kept").apply { mkdirs() }
+        File(kept, "gap-loss").writeBytes(ByteArray(0))
+        assertPane(files, "nothing waiting to sync")
+        kept.deleteRecursively()
+        assertPane(files, "all caught up", "everything is in your journal")
+    }
+
+    @Test
+    fun aScreenRecordingKeptForAnotherTryIsNotInTheJournal() = withKeptRecordings { files ->
+        val kept = File(files, "screen-source/rec-kept").apply { mkdirs() }
+        // No frame came before it ended: flag 4 is the codec's own setup.
+        File(kept, "record.txt").writeText("record")
+        File(kept, "screen.mp4").writeBytes(ByteArray(0))
+        File(kept, "samples.idx").writeText("0,24,4\n")
+        assertPane(files, "all caught up", "everything is in your journal")
+
+        File(kept, "samples.idx").appendText("33000,900,1\n")
+        assertPane(files, "connected")
+        assertTrue(coldPhoneStatus(files, File(files, "no-cache"), 1_000L, ZoneId.of("UTC")).holdsBack)
+        // The one being recorded now isn't kept.
+        assertPane(files, "all caught up", "everything is in your journal", inFlight = setOf("rec-kept"))
+
+        File(kept, "samples.idx").delete()
+        File(kept, "screen.mp4").writeBytes(byteArrayOf(1))
+        assertPane(files, "connected")
+    }
+
+    private fun withKeptRecordings(test: (File) -> Unit) {
+        val files = Files.createTempDirectory("kept-recordings").toFile()
+        try {
+            test(files)
+        } finally {
+            files.deleteRecursively()
+        }
+    }
+
+    /** What status says with nothing waiting, on a journal that has taken something in. */
+    private fun assertPane(files: File, lead: String, vararg lines: String, inFlight: Set<String> = emptySet()) {
+        val zone = ZoneId.of("UTC")
+        val status = phoneStatusSnapshotOf(
+            backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList(), journalTookIn = true),
+            registered = emptyList(),
+            awaitingMarkConfirmation = false,
+            recoveryCompleted = true,
+            audioAwaitingCustody = audioAwaitingCustody(File(files, "no-cache"), files, emptySet()),
+            gaps = liveGapStatus(files, 1_000L, zone, screensInFlight = inFlight),
+        ).status
+        assertEquals(StatusPillKind.CONNECTED, statusPillKind(status, 1_000L, zone))
+        val pane = statusPaneCopy(status, 1_000L, zone)!!
+        assertEquals(lead, pane.lead)
+        assertEquals(lines.toList(), pane.lines)
+    }
+
+    @Test
     fun custodyUnprovenAndSealFailedFoldersStillWait() {
         val root = Files.createTempDirectory("custody-shape").toFile()
         try {

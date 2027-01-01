@@ -85,7 +85,7 @@ fun phoneStatusSnapshotOf(
             journalAnswered = (backlog.plStatus as? HarnessPlStatus.PairedButUnreachable)?.journalAnswered == true,
             unreadableSwitches = unreadableSwitches,
             journalTookIn = backlog.journalTookIn,
-            holdsBack = backlog.holdsBack,
+            holdsBack = backlog.holdsBack || gaps.recordingKept,
         ),
         waiting = waiting,
     )

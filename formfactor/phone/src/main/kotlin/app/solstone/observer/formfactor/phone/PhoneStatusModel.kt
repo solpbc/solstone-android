@@ -92,6 +92,8 @@ enum class StatusPillKind {
 data class PhoneGapStatus(
     val unknownPresent: Boolean = false,
     val technicalDetails: String = phoneText("android.gap.not.run"),
+    /** A recording that isn't in the journal is kept here, and nothing counts it as waiting. */
+    val recordingKept: Boolean = false,
 )
 
 data class PhoneStatusModel(

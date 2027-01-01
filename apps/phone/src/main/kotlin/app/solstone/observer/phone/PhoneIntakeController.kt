@@ -876,7 +876,7 @@ internal class PhoneIntakeController(
                     awaitingMarkConfirmation = phoneAwaitingMarkConfirmation(app.applicationContext),
                     recoveryCompleted = initialized.recoveryCompleted,
                     audioAwaitingCustody = phoneAudioAwaitingCustody(app.applicationContext, initialized),
-                    gaps = phoneGapStatus(app.applicationContext, now, zone),
+                    gaps = phoneGapStatus(app.applicationContext, initialized, now, zone),
                 )
                 onStatusBacklogRead(
                     snapshot.takeIf { presentedReadModel != null },
