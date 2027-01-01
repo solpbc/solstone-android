@@ -3938,11 +3938,13 @@ class PhoneShellActivity : ComponentActivity() {
         )
         when (route) {
             CapturePermissionRoute.AlreadyGranted -> {
+                if (intake.permissionRequests.wasRequested(sourceId)) {
+                    intake.permissionRequests.clearRequested(sourceId)
+                }
                 requestNotificationsOnce()
             }
             CapturePermissionRoute.RequestDialog -> {
                 intake.permissionRequests.recordAwaiting(sourceId, prior)
-                intake.permissionRequests.recordRequested(sourceId)
                 container.sources.setPermissionRequestInFlight(sourceId)
                 requestPermissions(permissions.toTypedArray(), PERMISSION_REQUEST)
             }
@@ -3954,6 +3956,22 @@ class PhoneShellActivity : ComponentActivity() {
                         Uri.fromParts("package", packageName, null),
                     ),
                 )
+            }
+        }
+    }
+
+    private fun applyCapturePermissionRequestRecord(
+        sourceId: String,
+        hasAnswer: Boolean,
+        allGranted: Boolean,
+    ) {
+        when (capturePermissionRequestRecord(hasAnswer = hasAnswer, allGranted = allGranted)) {
+            CapturePermissionRequestRecord.Unchanged -> Unit
+            CapturePermissionRequestRecord.RecordDenied -> intake.permissionRequests.recordRequested(sourceId)
+            CapturePermissionRequestRecord.ClearGranted -> {
+                if (intake.permissionRequests.wasRequested(sourceId)) {
+                    intake.permissionRequests.clearRequested(sourceId)
+                }
             }
         }
     }
@@ -4457,6 +4475,12 @@ class PhoneShellActivity : ComponentActivity() {
             return
         }
         if (requestCode == CAMERA_FOR_SCAN_REQUEST) {
+            val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            applyCapturePermissionRequestRecord(
+                sourceId = "camera",
+                hasAnswer = grantResults.isNotEmpty(),
+                allGranted = allGranted,
+            )
             pairingViewModel.cameraAsk = CameraAsk.Answered
             container.controller.onPermissionsRequested()
             hasCameraPermission = hasCamera()
@@ -4470,6 +4494,11 @@ class PhoneShellActivity : ComponentActivity() {
             val awaiting = intake.permissionRequests.readAwaiting()
             val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
             if (awaiting != null) {
+                applyCapturePermissionRequestRecord(
+                    sourceId = awaiting.sourceId,
+                    hasAnswer = grantResults.isNotEmpty(),
+                    allGranted = allGranted,
+                )
                 val began = intake.onCapturePermissionResult(
                     container = container,
                     sourceId = awaiting.sourceId,
@@ -4546,7 +4575,7 @@ class PhoneShellActivity : ComponentActivity() {
 
         private fun isTileLink(raw: String?): Boolean =
             raw != null && android.net.Uri.parse(raw).let { it.scheme == "solstone" && it.host == "tile" }
-        private const val CAMERA_FOR_SCAN_REQUEST = 12
+        internal const val CAMERA_FOR_SCAN_REQUEST = 12
         private const val EXTRA_RETURN_FROM_PAIRING = "app.solstone.return_from_pairing"
         private const val STATE_INITIAL_PAIRING_TASK = "initial_pairing_task"
         private const val STATE_AGE_HELD = "age_held"

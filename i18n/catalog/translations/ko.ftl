@@ -713,6 +713,9 @@ android.glow.guide.mobile.body.cameras.off = 음성 모드에서는 마이크가
 android.glow.guide.mobile.body.front = 음성 모드에서는 마이크가 켜져 있고, glow가 열려 있는 동안 전면 카메라가 켜져 있습니다. 공유한 것은 곧바로 내 저널로 들어갑니다. glow는 내 저널에 내 목소리와 얼굴도 알려 줍니다.
 
 android.glow.guide.mobile.body.rear = 음성 모드에서는 마이크가 켜져 있고, glow가 열려 있는 동안 후면 카메라가 켜져 있습니다. 공유한 것은 곧바로 내 저널로 들어갑니다. glow는 내 저널에 내 목소리도 알려 주며, 전면 카메라가 켜져 있으면 내 얼굴도 알려 줍니다.
+android.glow.guide.mobile.body.micdenied = android 설정에서 마이크 접근이 꺼져 있어 glow가 입력 모드로 열립니다. glow가 열려 있는 동안 카메라가 켜져 있으며, 두 카메라를 선택했다면 모두 켜져 있습니다. 공유한 것은 곧바로 내 저널로 들어갑니다. 전면 카메라가 켜져 있으면 glow는 내 저널에 내 얼굴도 알려 줍니다.
+android.glow.guide.mobile.body.micdeniedcamerasoff = android 설정에서 마이크 접근이 꺼져 있어 glow가 입력 모드로 열리며, 카메라는 꺼져 있습니다. 공유한 것은 곧바로 내 저널로 들어갑니다. 전면 카메라를 켜면 glow는 내 저널에 내 얼굴도 알려 줍니다.
+android.glow.guide.mobile.body.typingonly = 마이크와 카메라 접근이 꺼져 있어 glow에서는 입력만 할 수 있습니다. 입력한 것은 곧바로 내 저널로 들어갑니다.
 
 android.glow.guide.mobile.cta = 확인
 

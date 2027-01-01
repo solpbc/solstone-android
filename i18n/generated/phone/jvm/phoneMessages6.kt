@@ -2,6 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.settings.scene.stars" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7363656e652e7374617273", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "stars"))),
+    "android.glow.settings.sensitivity.heading" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "voice sensitivity"))),
+    "android.glow.settings.sensitivity.help" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "how strongly the scene responds to a quiet voice."))),
     "android.glow.settings.sensitivity.reset" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e7265736574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reset to 3x"))),
     "android.glow.settings.title" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow"))),
     "android.glow.state.android.os.floor" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e6f732e666c6f6f72", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow needs a newer version of android to open."))),
@@ -59,7 +62,4 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.import.moreimports" to PhoneMessage("m616e64726f69642e696d706f72742e6d6f7265696d706f727473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more imports"))),
     "android.import.moreimports.subline" to PhoneMessage("m616e64726f69642e696d706f72742e6d6f7265696d706f7274732e7375626c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "guides, options, and import history in your journal"))),
     "android.import.note.incomplete" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f74652e696e636f6d706c657465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this note has missing or unreadable attachments. include all the attachments and try again."))),
-    "android.import.note.update" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f74652e757064617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this note is saved on this device. update your journal to import it with its attachments."))),
-    "android.import.notgoingjournalright" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f74676f696e676a6f75726e616c7269676874", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not going to your journal right now. each one says why."))),
-    "android.import.nothing.changed.may.have.moved" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f7468696e672e6368616e6765642e6d61792e686176652e6d6f766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing changed. it may have moved on; check the list."))),
 )

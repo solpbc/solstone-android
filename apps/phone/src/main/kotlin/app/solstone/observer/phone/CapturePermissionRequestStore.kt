@@ -16,6 +16,10 @@ class CapturePermissionRequestStore(context: Context) {
         preferences.edit().putBoolean(KEY_REQUESTED_PREFIX + sourceId, true).commit()
     }
 
+    fun clearRequested(sourceId: String) {
+        preferences.edit().remove(KEY_REQUESTED_PREFIX + sourceId).commit()
+    }
+
     fun recordAwaiting(sourceId: String, priorWish: PriorSourceWish) {
         preferences.edit()
             .putString(KEY_AWAITING_SOURCE_ID, sourceId)

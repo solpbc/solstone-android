@@ -90,6 +90,10 @@ internal fun glowBinding(
     onConsumePendingGlow: (Long) -> Unit = {},
     onDismissJournalForGlow: () -> Unit = {},
     afterTile: (() -> Unit) -> Unit = { it() },
+    platformAdmits: (Int, String?) -> Boolean = SolstoneTileHost::platformAdmits,
+    cameraLenses: (Context) -> Pair<Set<String>, Boolean> = { ctx ->
+        GlowLenses(ctx).let { it.ids.keys to it.dual }
+    },
 ): PhoneGlowBinding? {
     val glow = (activity.application as PhoneApplication).glow
     val supported by glow.supported.collectAsState()
@@ -104,6 +108,7 @@ internal fun glowBinding(
     var pendingGuideTyping by remember(peer) { mutableStateOf(false) }
     var started by remember { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
+    var resumeGeneration by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     var provider by remember(activity) {
         mutableStateOf(runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull())
@@ -116,12 +121,13 @@ internal fun glowBinding(
             resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             if (event == Lifecycle.Event.ON_RESUME) {
                 provider = runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull()
+                resumeGeneration++
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val modern = SolstoneTileHost.platformAdmits(Build.VERSION.SDK_INT, provider?.versionName)
+    val modern = platformAdmits(Build.VERSION.SDK_INT, provider?.versionName)
     val canOpen = supported && modern && ready && peer != null
     val canShowSettings = peer != null && (supported || !modern)
     val canShowPreview = canShowSettings && supported && modern
@@ -252,13 +258,16 @@ internal fun glowBinding(
         val shown = guide
         if (shown != null && canShowGlowGuide(shown, canOpen, canShowPreview)) {
             val prefs = glow.preferences
-            val lenses = remember(shown, peer) { GlowLenses(activity) }
-            val dual = lenses.dual
-            val layout = remember(shown, peer) { glowCameraLayout(prefs.getString("camera", null), lenses.ids.keys, dual) }
+            val (lensKeys, dual) = remember(shown, peer) { cameraLenses(activity) }
+            val layout = remember(shown, peer) { glowCameraLayout(prefs.getString("camera", null), lensKeys, dual) }
+            val access = remember(shown, peer, resumeGeneration) {
+                readGlowGuideAccess(activity, prefs, CapturePermissionRequestStore(activity))
+            }
             GlowGuideHost(
                 mode = shown,
                 layout = layout,
                 dual = dual,
+                access = access,
                 hostStarted = started,
                 hostResumed = resumed,
                 onDismiss = {
@@ -269,7 +278,8 @@ internal fun glowBinding(
                     val openTyping = pendingGuideTyping
                     guide = null
                     pendingGuideTyping = false
-                    shown.accept({ glow.acknowledge(peer) }) { start(layout, typing = openTyping) }
+                    val disclosed = glowGuideDisclosedCamera(layout, access.cameraDenied)
+                    shown.accept({ glow.acknowledge(peer) }) { start(disclosed, typing = openTyping) }
                 },
             )
         }

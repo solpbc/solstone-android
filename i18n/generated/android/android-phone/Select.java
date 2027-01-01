@@ -321,7 +321,10 @@ public final class Select {
             case "android.glow.guide.mobile.body.both": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e626f7468";
             case "android.glow.guide.mobile.body.cameras.off": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e63616d657261732e6f6666";
             case "android.glow.guide.mobile.body.front": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e66726f6e74";
+            case "android.glow.guide.mobile.body.micdenied": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e6d696364656e696564";
+            case "android.glow.guide.mobile.body.micdeniedcamerasoff": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e6d696364656e69656463616d657261736f6666";
             case "android.glow.guide.mobile.body.rear": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e72656172";
+            case "android.glow.guide.mobile.body.typingonly": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e747970696e676f6e6c79";
             case "android.glow.guide.mobile.cta": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e637461";
             case "android.glow.guide.mobile.title": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e7469746c65";
             case "android.glow.guide.motion.pause.a11y": return "m616e64726f69642e676c6f772e67756964652e6d6f74696f6e2e70617573652e61313179";

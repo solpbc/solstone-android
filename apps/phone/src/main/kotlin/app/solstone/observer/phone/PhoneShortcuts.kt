@@ -7,6 +7,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
@@ -209,6 +210,24 @@ internal fun decideInitialGlowPermissions(
 /** The capture permissions glow uses. */
 internal val GLOW_PERMISSIONS = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
 
+/** Whether glow has asked for a permission, accounting for the legacy shared flag. */
+internal fun glowAskedForPermission(
+    bothRequested: Boolean,
+    permissionRequested: Boolean,
+): Boolean = bothRequested || permissionRequested
+
+internal fun glowAskedForMic(preferences: SharedPreferences): Boolean =
+    glowAskedForPermission(
+        bothRequested = preferences.getBoolean(GLOW_PREF_LEGACY_REQUESTED, false),
+        permissionRequested = preferences.getBoolean(GLOW_PREF_REQUESTED_MIC, false),
+    )
+
+internal fun glowAskedForCamera(preferences: SharedPreferences): Boolean =
+    glowAskedForPermission(
+        bothRequested = preferences.getBoolean(GLOW_PREF_LEGACY_REQUESTED, false),
+        permissionRequested = preferences.getBoolean(GLOW_PREF_REQUESTED_CAMERA, false),
+    )
+
 /** Whether glow has asked for the permission [sourceId] captures with. The oldest flag covered both. */
 internal fun glowAskedForSource(
     sourceId: String,
@@ -216,8 +235,8 @@ internal fun glowAskedForSource(
     micRequested: Boolean,
     cameraRequested: Boolean,
 ): Boolean = when (captureForegroundTypeForSourceId(sourceId)?.let(::capturePermission)) {
-    Manifest.permission.RECORD_AUDIO -> bothRequested || micRequested
-    Manifest.permission.CAMERA -> bothRequested || cameraRequested
+    Manifest.permission.RECORD_AUDIO -> glowAskedForPermission(bothRequested, micRequested)
+    Manifest.permission.CAMERA -> glowAskedForPermission(bothRequested, cameraRequested)
     else -> false
 }
 

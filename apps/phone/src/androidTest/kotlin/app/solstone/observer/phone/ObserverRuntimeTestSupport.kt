@@ -200,15 +200,22 @@ internal fun resetPersistence(context: Context) {
     // order-dependent on whichever test touched them. Measured: one test's `stop intake` broadcast
     // set `phone_owner_stopped`, and the next SEVEN tests failed with `Timed out waiting for … on`
     // because resume then correctly refused to restart intake the owner had stopped.
-    listOf("phone_owner_stopped", "phone_notification_prompt", "phone_photo_location_prompt").forEach { name ->
+    listOf(
+        "phone_owner_stopped",
+        "phone_notification_prompt",
+        "phone_photo_location_prompt",
+        "phone_capture_permission_requests",
+    ).forEach { name ->
         context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
     }
     // A leftover request flag says glow asked for the microphone, so a granted one no longer turns
-    // audio on for the tests that rely on it.
+    // audio on for the tests that rely on it. Camera and guidedPeer also persist across tests.
     context.getSharedPreferences(GLOW_PREFERENCES, Context.MODE_PRIVATE).edit()
         .remove(GLOW_PREF_LEGACY_REQUESTED)
         .remove(GLOW_PREF_REQUESTED_MIC)
         .remove(GLOW_PREF_REQUESTED_CAMERA)
+        .remove("camera")
+        .remove("guidedPeer")
         .commit()
 }
 

@@ -105,13 +105,26 @@ class GlowGuideTest {
 
     @Test
     fun allReferencedGuideKeysResolveInCatalog() {
+        val accessStates = listOf(
+            GlowGuideAccess(microphoneDenied = false, cameraDenied = false),
+            GlowGuideAccess(microphoneDenied = false, cameraDenied = true),
+            GlowGuideAccess(microphoneDenied = true, cameraDenied = false),
+            GlowGuideAccess(microphoneDenied = true, cameraDenied = true),
+        )
+        val leadKeys = buildSet {
+            for (camera in GlowGuideCamera.entries) {
+                for (access in accessStates) {
+                    addAll(glowGuideLeadKeys(camera, access))
+                }
+            }
+        }
         val keys = buildSet {
             add(GLOW_GUIDE_TITLE_KEY)
             add(GLOW_GUIDE_CTA_KEY)
             add(GLOW_GUIDE_PAUSE_A11Y_KEY)
             add(GLOW_GUIDE_PLAY_A11Y_KEY)
+            addAll(leadKeys)
             for (camera in GlowGuideCamera.entries) {
-                add(glowGuideLeadKey(camera))
                 addAll(glowGuideFooterKeys(camera))
                 for (dual in listOf(false, true)) {
                     for (tile in glowGuideTiles(camera, dual)) {
@@ -121,10 +134,121 @@ class GlowGuideTest {
                 }
             }
         }
-        assertEquals(26, keys.size)
+        assertEquals(30, keys.size)
         for (key in keys) {
             assertTrue(glowText(key).isNotBlank(), "blank catalog entry for $key")
         }
+        val distinctLeadTexts = leadKeys.map { glowText(it) }.toSet()
+        assertEquals(leadKeys.size, distinctLeadTexts.size)
+    }
+
+    @Test
+    fun permissionRefusalPredicateCoversAllSixteenStates() {
+        for (granted in listOf(false, true)) {
+            for (askedByGlow in listOf(false, true)) {
+                for (askedOutsideGlow in listOf(false, true)) {
+                    for (shouldShowRationale in listOf(false, true)) {
+                        val expected = !granted && (askedByGlow || (askedOutsideGlow && !shouldShowRationale))
+                        assertEquals(
+                            expected,
+                            isGlowGuidePermissionDenied(
+                                granted = granted,
+                                askedByGlow = askedByGlow,
+                                askedOutsideGlow = askedOutsideGlow,
+                                shouldShowRationale = shouldShowRationale,
+                            ),
+                            "granted=$granted askedByGlow=$askedByGlow askedOutsideGlow=$askedOutsideGlow rationale=$shouldShowRationale",
+                        )
+                    }
+                }
+            }
+        }
+        // Named behavioral cases:
+        // Never asked -> not denied (Android will prompt on first open).
+        assertFalse(isGlowGuidePermissionDenied(granted = false, askedByGlow = false, askedOutsideGlow = false, shouldShowRationale = false))
+        // Refused once outside glow -> Android will still prompt, so not denied.
+        assertFalse(isGlowGuidePermissionDenied(granted = false, askedByGlow = false, askedOutsideGlow = true, shouldShowRationale = true))
+        // Refused for good outside glow -> Android will not prompt, so denied.
+        assertTrue(isGlowGuidePermissionDenied(granted = false, askedByGlow = false, askedOutsideGlow = true, shouldShowRationale = false))
+        // Refused once by glow -> glow asks only once, so denied even when rationale is true.
+        assertTrue(isGlowGuidePermissionDenied(granted = false, askedByGlow = true, askedOutsideGlow = false, shouldShowRationale = true))
+        // Refused for good by glow -> denied.
+        assertTrue(isGlowGuidePermissionDenied(granted = false, askedByGlow = true, askedOutsideGlow = false, shouldShowRationale = false))
+        // Granted always wins even with historical request flags.
+        assertFalse(isGlowGuidePermissionDenied(granted = true, askedByGlow = true, askedOutsideGlow = true, shouldShowRationale = false))
+    }
+
+    @Test
+    fun leadCopyEffectiveCameraTilesFooterAndDisclosureFollowAccessTable() {
+        val layouts = mapOf(
+            GlowGuideCamera.FRONT to "front",
+            GlowGuideCamera.REAR to "rear",
+            GlowGuideCamera.BOTH to "both",
+            GlowGuideCamera.OFF to "off",
+        )
+        for ((setting, layout) in layouts) {
+            for (dual in listOf(false, true)) {
+                // Allowed or not asked for both: unchanged.
+                val noneDenied = GlowGuideAccess(microphoneDenied = false, cameraDenied = false)
+                assertEquals(setting, glowGuideEffectiveCamera(setting, noneDenied.cameraDenied))
+                assertEquals(listOf(glowGuideLeadKey(setting)), glowGuideLeadKeys(setting, noneDenied))
+                assertEquals(layout, glowGuideDisclosedCamera(layout, noneDenied.cameraDenied))
+
+                // Camera denied only: cameras-off body + denied line, 4-tile cameras-off grid, 3-line footer, disclosed "off".
+                val camDenied = GlowGuideAccess(microphoneDenied = false, cameraDenied = true)
+                val camDeniedEffective = glowGuideEffectiveCamera(setting, camDenied.cameraDenied)
+                assertEquals(GlowGuideCamera.OFF, camDeniedEffective)
+                assertEquals(listOf("guide.mobile.body.cameras.off", "settings.cameras.denied"), glowGuideLeadKeys(setting, camDenied))
+                assertEquals(4, glowGuideTiles(camDeniedEffective, dual).size)
+                assertEquals(GlowGuideScene.CAM_OPEN_OFF, glowGuideTiles(camDeniedEffective, dual)[2].scene)
+                assertEquals(3, glowGuideFooterKeys(camDeniedEffective).size)
+                assertEquals("off", glowGuideDisclosedCamera(layout, camDenied.cameraDenied))
+
+                // Mic denied only: camera setting drives both lead key and active-vs-off tiles.
+                val micDenied = GlowGuideAccess(microphoneDenied = true, cameraDenied = false)
+                val micDeniedEffective = glowGuideEffectiveCamera(setting, micDenied.cameraDenied)
+                assertEquals(setting, micDeniedEffective)
+                assertEquals(layout, glowGuideDisclosedCamera(layout, micDenied.cameraDenied))
+                if (setting == GlowGuideCamera.OFF) {
+                    assertEquals(listOf("guide.mobile.body.micdeniedcamerasoff"), glowGuideLeadKeys(setting, micDenied))
+                    assertEquals(4, glowGuideTiles(micDeniedEffective, dual).size)
+                    assertEquals(GlowGuideScene.CAM_OPEN_OFF, glowGuideTiles(micDeniedEffective, dual)[2].scene)
+                    assertEquals(3, glowGuideFooterKeys(micDeniedEffective).size)
+                } else {
+                    assertEquals(listOf("guide.mobile.body.micdenied"), glowGuideLeadKeys(setting, micDenied))
+                    assertEquals(6, glowGuideTiles(micDeniedEffective, dual).size)
+                    assertEquals(2, glowGuideFooterKeys(micDeniedEffective).size)
+                }
+
+                // Both denied: typing-only body, 4-tile cameras-off grid, 3-line footer, disclosed "off".
+                val bothDenied = GlowGuideAccess(microphoneDenied = true, cameraDenied = true)
+                val bothDeniedEffective = glowGuideEffectiveCamera(setting, bothDenied.cameraDenied)
+                assertEquals(GlowGuideCamera.OFF, bothDeniedEffective)
+                assertEquals(listOf("guide.mobile.body.typingonly"), glowGuideLeadKeys(setting, bothDenied))
+                assertEquals(4, glowGuideTiles(bothDeniedEffective, dual).size)
+                assertEquals(GlowGuideScene.CAM_OPEN_OFF, glowGuideTiles(bothDeniedEffective, dual)[2].scene)
+                assertEquals(3, glowGuideFooterKeys(bothDeniedEffective).size)
+                assertEquals("off", glowGuideDisclosedCamera(layout, bothDenied.cameraDenied))
+            }
+        }
+    }
+
+    @Test
+    fun glowAskedHelpersHonorLegacyAndPerPermissionFlags() {
+        assertFalse(glowAskedForPermission(bothRequested = false, permissionRequested = false))
+        assertTrue(glowAskedForPermission(bothRequested = true, permissionRequested = false))
+        assertTrue(glowAskedForPermission(bothRequested = false, permissionRequested = true))
+        assertTrue(glowAskedForPermission(bothRequested = true, permissionRequested = true))
+
+        assertFalse(glowAskedForSource("audio", bothRequested = false, micRequested = false, cameraRequested = true))
+        assertTrue(glowAskedForSource("audio", bothRequested = false, micRequested = true, cameraRequested = false))
+        assertTrue(glowAskedForSource("audio", bothRequested = true, micRequested = false, cameraRequested = false))
+
+        assertFalse(glowAskedForSource("camera", bothRequested = false, micRequested = true, cameraRequested = false))
+        assertTrue(glowAskedForSource("camera", bothRequested = false, micRequested = false, cameraRequested = true))
+        assertTrue(glowAskedForSource("camera", bothRequested = true, micRequested = false, cameraRequested = false))
+
+        assertFalse(glowAskedForSource("location", bothRequested = true, micRequested = true, cameraRequested = true))
     }
 
     @Test

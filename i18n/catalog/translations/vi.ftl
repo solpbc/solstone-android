@@ -726,6 +726,9 @@ android.glow.guide.mobile.body.cameras.off = micrô bật khi ở chế độ gi
 android.glow.guide.mobile.body.front = micrô bật khi ở chế độ giọng nói, và camera trước bật khi glow đang mở. những gì bạn chia sẻ đi trực tiếp vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói và khuôn mặt của bạn.
 
 android.glow.guide.mobile.body.rear = micrô bật khi ở chế độ giọng nói, và camera sau bật khi glow đang mở. những gì bạn chia sẻ đi trực tiếp vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra giọng nói của bạn, và khuôn mặt của bạn khi camera trước bật.
+android.glow.guide.mobile.body.micdenied = quyền truy cập micrô đang tắt trong cài đặt android nên glow mở ở chế độ gõ phím. khi glow đang mở, một hoặc cả hai camera sẽ bật tùy theo lựa chọn của bạn. những gì bạn chia sẻ đi trực tiếp vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra khuôn mặt của bạn khi bật camera trước.
+android.glow.guide.mobile.body.micdeniedcamerasoff = quyền truy cập micrô đang tắt trong cài đặt android nên glow mở ở chế độ gõ phím, và các camera đang tắt. những gì bạn chia sẻ đi trực tiếp vào nhật ký của bạn. glow cũng dạy nhật ký nhận ra khuôn mặt của bạn nếu bạn bật camera trước.
+android.glow.guide.mobile.body.typingonly = quyền truy cập micrô và camera đang tắt nên glow chỉ dùng để gõ phím. những gì bạn gõ đi trực tiếp vào nhật ký của bạn.
 
 android.glow.guide.mobile.cta = đã hiểu
 

@@ -54,6 +54,7 @@ import app.solstone.platform.fgs.ObserverForegroundService.ObserverWidgetStartHa
 import app.solstone.platform.fgs.ObserverNotification
 import app.solstone.platform.fgs.ObserverNotificationDecorator
 import app.solstone.platform.fgs.captureForegroundTypeForSourceId
+import app.solstone.platform.fgs.capturePermission
 import app.solstone.platform.fgs.effectiveCapturePlan
 import app.solstone.platform.fgs.shouldOfferStartAction
 import app.solstone.platform.folders.FoldersRuntimes
@@ -536,6 +537,15 @@ internal class PhoneIntakeController(
     fun handlePhoneResume(container: ObserverRuntimeContainer) {
         container.sources.tryReadStoreAgain()
         container.controller.refreshPermissions()
+        for (sourceId in GRANTED_PERMISSION_CLEAR_SOURCE_IDS) {
+            val permission = captureForegroundTypeForSourceId(sourceId)?.let(::capturePermission) ?: continue
+            if (
+                app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED &&
+                permissionRequests.wasRequested(sourceId)
+            ) {
+                permissionRequests.clearRequested(sourceId)
+            }
+        }
         val awaiting = permissionRequests.readAwaiting()
         var grantCalledEnsureObserving = false
         if (awaiting != null) {
@@ -974,5 +984,6 @@ internal class PhoneIntakeController(
         const val START_CAPTURE_REQUEST_CODE = 201
         const val STOP_CAPTURE_REQUEST_CODE = 202
         const val PHONE_ROUTE_REQUEST_CODE = 203
+        val GRANTED_PERMISSION_CLEAR_SOURCE_IDS = listOf("audio", "camera", "location")
     }
 }

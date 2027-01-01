@@ -716,6 +716,9 @@ android.glow.guide.mobile.body.cameras.off = seu microfone está ativado no modo
 android.glow.guide.mobile.body.front = seu microfone está ativado no modo de voz, e a sua câmera frontal está ativada enquanto um glow está aberto. o que você compartilha vai direto para o seu diário. os glows também ensinam o seu diário a reconhecer a sua própria voz e o seu rosto.
 
 android.glow.guide.mobile.body.rear = seu microfone está ativado no modo de voz, e a sua câmera traseira está ativada enquanto um glow está aberto. o que você compartilha vai direto para o seu diário. os glows também ensinam o seu diário a reconhecer a sua própria voz, e o seu rosto quando a câmera frontal está ativada.
+android.glow.guide.mobile.body.micdenied = o acesso ao microfone está desativado nas Configurações do android, então um glow abre no modo de digitação. enquanto um glow está aberto, uma ou as duas câmeras ficam ativadas, conforme a sua escolha. o que você compartilha vai direto para o seu diário. os glows também ensinam o seu diário a reconhecer o seu próprio rosto quando a câmera frontal está ativada.
+android.glow.guide.mobile.body.micdeniedcamerasoff = o acesso ao microfone está desativado nas Configurações do android, então um glow abre no modo de digitação, e as suas câmeras estão desativadas. o que você compartilha vai direto para o seu diário. os glows também ensinam o seu diário a reconhecer o seu próprio rosto se você ativar a câmera frontal.
+android.glow.guide.mobile.body.typingonly = o acesso ao microfone e à câmera está desativado, então um glow é só para digitar. o que você digita vai direto para o seu diário.
 
 android.glow.guide.mobile.cta = entendi
 

@@ -175,13 +175,12 @@ class GlowActivity : Activity(), ServiceConnection {
             override fun surfaceDestroyed(holder: SurfaceHolder) { if (mounted) end() }
         })
         val prefs = runtime.preferences
-        val legacyRequested = prefs.getBoolean(GLOW_PREF_LEGACY_REQUESTED, false)
         val wanted = decideInitialGlowPermissions(
             initialTyping = initialTyping,
             micGranted = granted(Manifest.permission.RECORD_AUDIO),
-            micRequested = legacyRequested || prefs.getBoolean(GLOW_PREF_REQUESTED_MIC, false),
+            micRequested = glowAskedForMic(prefs),
             cameraGranted = granted(Manifest.permission.CAMERA),
-            cameraRequested = legacyRequested || prefs.getBoolean(GLOW_PREF_REQUESTED_CAMERA, false),
+            cameraRequested = glowAskedForCamera(prefs),
         )
         // Not asking leaves glow as a denial does, and it can ask the next time it opens.
         val permissions = if (wanted.isNotEmpty() && mayAskFor(wanted)) wanted else emptyList()
@@ -551,8 +550,7 @@ class GlowActivity : Activity(), ServiceConnection {
         if (!live() || changing || mic != null || permissionDialogInFlight()) return
         if (!granted(Manifest.permission.RECORD_AUDIO)) {
             val prefs = runtime.preferences
-            val micRequested = prefs.getBoolean(GLOW_PREF_LEGACY_REQUESTED, false) ||
-                prefs.getBoolean(GLOW_PREF_REQUESTED_MIC, false)
+            val micRequested = glowAskedForMic(prefs)
             if (!micRequested && mayAskFor(listOf(Manifest.permission.RECORD_AUDIO))) {
                 requesting = true
                 pausedWhileRequesting = false

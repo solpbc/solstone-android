@@ -275,13 +275,28 @@ class PhoneAppPseudoLocaleTest {
             if (!sawEnabled || sawDisabled < 3) badCanaries += "shortcut-branches-incomplete"
 
             scenarios += "app.glow_guide"
+            val accessCases = listOf(
+                GlowGuideAccess(microphoneDenied = false, cameraDenied = false),
+                GlowGuideAccess(microphoneDenied = false, cameraDenied = true),
+                GlowGuideAccess(microphoneDenied = true, cameraDenied = false),
+                GlowGuideAccess(microphoneDenied = true, cameraDenied = true),
+            )
             for (cam in GlowGuideCamera.entries) {
-                checkText("app.glow_guide:lead:$cam", phoneText("android.glow.${glowGuideLeadKey(cam)}"))
-                glowGuideTiles(cam, dual = (cam == GlowGuideCamera.BOTH)).forEach {
-                    checkText("app.glow_guide:tile_title:${it.titleKey}", phoneText("android.glow.${it.titleKey}"))
-                    checkText("app.glow_guide:tile_caption:${it.captionKey}", phoneText("android.glow.${it.captionKey}"))
+                for (access in accessCases) {
+                    val effective = glowGuideEffectiveCamera(cam, access.cameraDenied)
+                    val lead = glowGuideLeadKeys(cam, access).joinToString("\n") { phoneText("android.glow.$it") }
+                    checkText(
+                        "app.glow_guide:lead:$cam:mic${access.microphoneDenied}:cam${access.cameraDenied}",
+                        lead,
+                    )
+                    glowGuideTiles(effective, dual = (effective == GlowGuideCamera.BOTH)).forEach {
+                        checkText("app.glow_guide:tile_title:${it.titleKey}", phoneText("android.glow.${it.titleKey}"))
+                        checkText("app.glow_guide:tile_caption:${it.captionKey}", phoneText("android.glow.${it.captionKey}"))
+                    }
+                    glowGuideFooterKeys(effective).forEach {
+                        checkText("app.glow_guide:footer:$it", phoneText("android.glow.$it"))
+                    }
                 }
-                glowGuideFooterKeys(cam).forEach { checkText("app.glow_guide:footer:$it", phoneText("android.glow.$it")) }
             }
 
             scenarios += "app.web_tile_bar"

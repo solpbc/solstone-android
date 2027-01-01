@@ -274,4 +274,34 @@ class PhoneRuntimeRecoveryTest {
             }
         }
     }
+
+    @Test
+    fun grantedPermissionsClearStaleCaptureRequestFlagsOnResumeAndDialogResult() {
+        val requests = CapturePermissionRequestStore(context)
+        requests.recordRequested("audio")
+        requests.recordRequested("camera")
+        assertTrue(requests.wasRequested("audio"))
+        assertTrue(requests.wasRequested("camera"))
+
+        ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+            val container = obtainObserverContainer()
+            assertTrue(waitForRecovery(container))
+            waitUntil("granted permissions clear stale request flags on resume") {
+                !requests.wasRequested("audio") && !requests.wasRequested("camera")
+            }
+
+            requests.recordRequested("audio")
+            requests.recordAwaiting("audio", PriorSourceWish.Off)
+            scenario.onActivity { activity ->
+                activity.onRequestPermissionsResult(
+                    PhoneShellActivity.PERMISSION_REQUEST,
+                    arrayOf(Manifest.permission.RECORD_AUDIO),
+                    intArrayOf(android.content.pm.PackageManager.PERMISSION_GRANTED),
+                )
+            }
+            waitUntil("dialog grant clears awaiting and requested flag") {
+                requests.readAwaiting() == null && !requests.wasRequested("audio")
+            }
+        }
+    }
 }

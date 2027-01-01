@@ -3,8 +3,11 @@
 
 package app.solstone.observer.phone
 
+import android.Manifest
 import android.animation.ValueAnimator
+import android.app.Activity
 import android.content.Context
+import android.content.SharedPreferences
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -127,11 +130,68 @@ internal data class GlowGuideTile(
     val captionKey: String,
 )
 
+internal data class GlowGuideAccess(
+    val microphoneDenied: Boolean = false,
+    val cameraDenied: Boolean = false,
+)
+
+/**
+ * On Android a permission counts as refused for the glow guide when it is not granted and either
+ * glow has already asked (glow only asks once per permission) or an outside source asked and
+ * Android will no longer show the runtime dialog (`!shouldShowRationale`).
+ */
+internal fun isGlowGuidePermissionDenied(
+    granted: Boolean,
+    askedByGlow: Boolean,
+    askedOutsideGlow: Boolean,
+    shouldShowRationale: Boolean,
+): Boolean = !granted && (askedByGlow || (askedOutsideGlow && !shouldShowRationale))
+
+internal fun readGlowGuideAccess(
+    activity: Activity,
+    glowPreferences: SharedPreferences,
+    captureRequests: CapturePermissionRequestStore,
+): GlowGuideAccess = GlowGuideAccess(
+    microphoneDenied = isGlowGuidePermissionDenied(
+        granted = activity.granted(Manifest.permission.RECORD_AUDIO),
+        askedByGlow = glowAskedForMic(glowPreferences),
+        askedOutsideGlow = captureRequests.wasRequested("audio"),
+        shouldShowRationale = activity.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO),
+    ),
+    cameraDenied = isGlowGuidePermissionDenied(
+        granted = activity.granted(Manifest.permission.CAMERA),
+        askedByGlow = glowAskedForCamera(glowPreferences),
+        askedOutsideGlow = captureRequests.wasRequested("camera"),
+        shouldShowRationale = activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA),
+    ),
+)
+
+internal fun glowGuideEffectiveCamera(
+    setting: GlowGuideCamera,
+    cameraDenied: Boolean,
+): GlowGuideCamera = if (cameraDenied) GlowGuideCamera.OFF else setting
+
+internal fun glowGuideDisclosedCamera(
+    layout: String,
+    cameraDenied: Boolean,
+): String = if (cameraDenied) "off" else layout
+
 internal fun glowGuideLeadKey(camera: GlowGuideCamera): String = when (camera) {
     GlowGuideCamera.FRONT -> "guide.mobile.body.front"
     GlowGuideCamera.REAR -> "guide.mobile.body.rear"
     GlowGuideCamera.BOTH -> "guide.mobile.body.both"
     GlowGuideCamera.OFF -> "guide.mobile.body.cameras.off"
+}
+
+internal fun glowGuideLeadKeys(
+    setting: GlowGuideCamera,
+    access: GlowGuideAccess = GlowGuideAccess(),
+): List<String> = when {
+    access.microphoneDenied && access.cameraDenied -> listOf("guide.mobile.body.typingonly")
+    access.microphoneDenied && setting == GlowGuideCamera.OFF -> listOf("guide.mobile.body.micdeniedcamerasoff")
+    access.microphoneDenied -> listOf("guide.mobile.body.micdenied")
+    access.cameraDenied -> listOf("guide.mobile.body.cameras.off", "settings.cameras.denied")
+    else -> listOf(glowGuideLeadKey(setting))
 }
 
 internal fun glowGuideTiles(camera: GlowGuideCamera, dual: Boolean): List<GlowGuideTile> {
@@ -372,6 +432,7 @@ internal fun GlowGuideHost(
     mode: GlowGuide,
     layout: String,
     dual: Boolean,
+    access: GlowGuideAccess,
     hostStarted: Boolean,
     hostResumed: Boolean,
     onDismiss: () -> Unit,
@@ -386,7 +447,9 @@ internal fun GlowGuideHost(
     val wide = windowWidthDp > GLOW_GUIDE_WIDE_BREAKPOINT_DP
     val useSheet = glowGuideUseBottomSheet(mode, windowWidthDp)
 
-    val camera = remember(layout) { glowGuideCamera(layout) }
+    val settingCamera = remember(layout) { glowGuideCamera(layout) }
+    val camera = remember(settingCamera, access.cameraDenied) { glowGuideEffectiveCamera(settingCamera, access.cameraDenied) }
+    val leadKeys = remember(settingCamera, access) { glowGuideLeadKeys(settingCamera, access) }
     val tiles = remember(camera, dual) { glowGuideTiles(camera, dual) }
     val footerKeys = remember(camera) { glowGuideFooterKeys(camera) }
     val columns = glowGuideColumns(windowWidthDp, tiles.size, density.fontScale)
@@ -471,6 +534,7 @@ internal fun GlowGuideHost(
                 )
                 GlowGuideContent(
                     camera = camera,
+                    leadKeys = leadKeys,
                     tiles = tiles,
                     footerKeys = footerKeys,
                     columns = columns,
@@ -524,6 +588,7 @@ internal fun GlowGuideHost(
                 ) {
                     GlowGuideContent(
                         camera = camera,
+                        leadKeys = leadKeys,
                         tiles = tiles,
                         footerKeys = footerKeys,
                         columns = columns,
@@ -568,6 +633,7 @@ private fun Modifier.topRoundedHairline(
 @Composable
 private fun GlowGuideContent(
     camera: GlowGuideCamera,
+    leadKeys: List<String>,
     tiles: List<GlowGuideTile>,
     footerKeys: List<String>,
     columns: Int,
@@ -667,7 +733,7 @@ private fun GlowGuideContent(
                 .verticalScroll(scrollState),
         ) {
             Text(
-                text = glowText(glowGuideLeadKey(camera)),
+                text = leadKeys.joinToString("\n") { glowText(it) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 11.dp),

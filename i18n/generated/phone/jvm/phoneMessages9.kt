@@ -2,6 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
+    "android.journalmark.continue.anyway" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e616e79776179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "continue anyway"))),
+    "android.journalmark.continue.pairing.without.verifying.journal" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e70616972696e672e776974686f75742e766572696679696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "continue pairing without verifying the journal mark"))),
+    "android.journalmark.couldn.t.disconnect.phone.try" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e646973636f6e6e6563742e70686f6e652e747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't disconnect this device. try again."))),
     "android.journalmark.couldn.t.verify" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e766572696679", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't verify"))),
     "android.journalmark.couldntsaveanswer" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e7473617665616e73776572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save your answer. try again."))),
     "android.journalmark.disconnecting.phone" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e646973636f6e6e656374696e672e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "disconnecting this device…"))),
@@ -59,7 +62,4 @@ internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
     "android.migration.no.other.paired.devices" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6e6f2e6f746865722e7061697265642e64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "no other paired devices"))),
     "android.migration.pair.again" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e706169722e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair again"))),
     "android.migration.replace" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7265706c616365", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "replace \"%1\$s\"?"))),
-    "android.migration.replace.selected.device" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7265706c6163652e73656c65637465642e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "replace the selected device?"))),
-    "android.migration.replacing.one.devices" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7265706c6163696e672e6f6e652e64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "is this replacing one of your devices?"))),
-    "android.migration.saved.connection.unavailable" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e73617665642e636f6e6e656374696f6e2e756e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved connection unavailable"))),
 )

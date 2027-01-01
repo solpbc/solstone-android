@@ -2,6 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.from.journal" to PhoneMessage("m616e64726f69642e70686f6e652e66726f6d2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "from your journal"))),
+    "android.phone.google.play.services" to PhoneMessage("m616e64726f69642e70686f6e652e676f6f676c652e706c61792e7365727669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Google Play services"))),
+    "android.phone.help" to PhoneMessage("m616e64726f69642e70686f6e652e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "help"))),
     "android.phone.image" to PhoneMessage("m616e64726f69642e70686f6e652e696d616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "image"))),
     "android.phone.import.saved" to PhoneMessage("m616e64726f69642e70686f6e652e696d706f72742e7361766564", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "saved on this device: %1\$s", "other" to "saved on this device: %1\$s"))),
     "android.phone.item" to PhoneMessage("m616e64726f69642e70686f6e652e6974656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "item"))),
@@ -59,7 +62,4 @@ internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
     "android.push.intake" to PhoneMessage("m616e64726f69642e707573682e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake"))),
     "android.push.needs.attention" to PhoneMessage("m616e64726f69642e707573682e6e656564732e617474656e74696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "needs attention"))),
     "android.push.off" to PhoneMessage("m616e64726f69642e707573682e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off"))),
-    "android.push.on" to PhoneMessage("m616e64726f69642e707573682e6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on"))),
-    "android.push.setting.up" to PhoneMessage("m616e64726f69642e707573682e73657474696e672e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "setting up"))),
-    "android.push.short.heads.up.never.content" to PhoneMessage("m616e64726f69642e707573682e73686f72742e68656164732e75702e6e657665722e636f6e74656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a short heads-up, never the content"))),
 )

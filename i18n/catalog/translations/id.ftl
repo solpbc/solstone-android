@@ -713,6 +713,9 @@ android.glow.guide.mobile.body.cameras.off = mikrofon Anda aktif dalam mode suar
 android.glow.guide.mobile.body.front = mikrofon Anda aktif dalam mode suara, dan kamera depan aktif selama glow terbuka. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara dan wajah Anda sendiri.
 
 android.glow.guide.mobile.body.rear = mikrofon Anda aktif dalam mode suara, dan kamera belakang aktif selama glow terbuka. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara Anda sendiri, dan wajah Anda saat kamera depan aktif.
+android.glow.guide.mobile.body.micdenied = akses mikrofon nonaktif di Setelan android, sehingga glow terbuka dalam mode mengetik. selama glow terbuka, satu atau kedua kamera Anda aktif sesuai pilihan Anda. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali wajah Anda sendiri saat kamera depan aktif.
+android.glow.guide.mobile.body.micdeniedcamerasoff = akses mikrofon nonaktif di Setelan android, sehingga glow terbuka dalam mode mengetik, dan kamera Anda nonaktif. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali wajah Anda sendiri jika Anda mengaktifkan kamera depan.
+android.glow.guide.mobile.body.typingonly = akses mikrofon dan kamera nonaktif, sehingga glow hanya untuk mengetik. apa yang Anda ketik langsung masuk ke jurnal Anda.
 
 android.glow.guide.mobile.cta = mengerti
 

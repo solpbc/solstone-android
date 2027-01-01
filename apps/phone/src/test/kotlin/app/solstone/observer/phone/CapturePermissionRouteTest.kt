@@ -42,6 +42,26 @@ class CapturePermissionRouteTest {
     }
 
     @Test
+    fun permissionResultHistoryRecordsOnlyNonEmptyDenialsAndClearsOnGrant() {
+        assertEquals(
+            CapturePermissionRequestRecord.Unchanged,
+            capturePermissionRequestRecord(hasAnswer = false, allGranted = false),
+        )
+        assertEquals(
+            CapturePermissionRequestRecord.Unchanged,
+            capturePermissionRequestRecord(hasAnswer = false, allGranted = true),
+        )
+        assertEquals(
+            CapturePermissionRequestRecord.ClearGranted,
+            capturePermissionRequestRecord(hasAnswer = true, allGranted = true),
+        )
+        assertEquals(
+            CapturePermissionRequestRecord.RecordDenied,
+            capturePermissionRequestRecord(hasAnswer = true, allGranted = false),
+        )
+    }
+
+    @Test
     fun denialWishWriteRules() {
         assertEquals(DenialWishWrite.RemoveEntry, denialWishWrite(PriorSourceWish.Unexpressed))
         assertEquals(DenialWishWrite.KeepOff, denialWishWrite(PriorSourceWish.Off))

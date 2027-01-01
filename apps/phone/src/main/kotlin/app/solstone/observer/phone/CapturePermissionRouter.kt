@@ -19,6 +19,22 @@ fun capturePermissionRoute(
         else -> CapturePermissionRoute.OpenAppSettings
     }
 
+enum class CapturePermissionRequestRecord { Unchanged, RecordDenied, ClearGranted }
+
+/**
+ * Updates outside-glow permission history from the owner's settled dialog answer rather than before
+ * asking. A canceled dialog (`!hasAnswer`) leaves history unchanged; a grant clears any prior
+ * refusal so a lapsed one-time grant or later Settings revoke does not read as permanently denied.
+ */
+fun capturePermissionRequestRecord(
+    hasAnswer: Boolean,
+    allGranted: Boolean,
+): CapturePermissionRequestRecord = when {
+    !hasAnswer -> CapturePermissionRequestRecord.Unchanged
+    allGranted -> CapturePermissionRequestRecord.ClearGranted
+    else -> CapturePermissionRequestRecord.RecordDenied
+}
+
 enum class PriorSourceWish { Unexpressed, Off, On }
 enum class DenialWishWrite { RemoveEntry, KeepOff, KeepOn }
 

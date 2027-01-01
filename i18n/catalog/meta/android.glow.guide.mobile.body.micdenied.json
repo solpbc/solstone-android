@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow guide mobile body when microphone access is off",
+  "context": "Opening paragraph of the phone/tablet glow guide when microphone access is off and at least one camera is enabled.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 400,
+  "source_revision": "62bd3a50bab8cf6ace5c9913c65d40bc4f250609b44c833bc96a9e5db98986c5",
+  "risk": "routine",
+  "auto_merge": true
+}
