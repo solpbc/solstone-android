@@ -225,11 +225,13 @@ class GarminGlowDeliveryTest {
             journal.reply = { if (it == bad) passing else 201 to null }
             assertEquals(GlowResult.RETRY, journal.sync())
             assertTrue(queue.conflicts().isEmpty())
+            assertFalse(queue.holdsUnread())
         }
         assertEquals(1, queue.pending())
         journal.reply = { 400 to "glow_invalid" }
         assertEquals(setOf(bad), run { journal.sync(); queue.conflicts() })
         assertEquals(0, queue.pending())
+        assertTrue(queue.holdsUnread())
         voiceOnly(4, 30)
         journal.reply = { if (it == bad) 400 to "glow_invalid" else 201 to null }
         journal.sent.clear()
@@ -241,6 +243,7 @@ class GarminGlowDeliveryTest {
         journal.sync()
         assertEquals(setOf(bad), journal.ids())
         assertTrue(queue.conflicts().isEmpty())
+        assertFalse(queue.holdsUnread())
         assertEquals(0, root.resolve("sealed").list()!!.size)
     }
 

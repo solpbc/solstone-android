@@ -23,6 +23,7 @@ interface ObserverHostHooks {
     fun obsidianHasAccess(): Boolean = false
     fun obsidianPaused(): Boolean = false
     fun obsidianCapability(): Boolean? = null
+    fun obsidianHoldsBack(): Boolean = false
 
     fun screenshotsHasAccess(): Boolean = false
     fun screenshotsPaused(): Boolean = false

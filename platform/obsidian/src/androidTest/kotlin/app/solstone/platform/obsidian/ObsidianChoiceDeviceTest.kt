@@ -154,6 +154,24 @@ class ObsidianChoiceDeviceTest {
         assertEquals("the next look finds the rest", provider.notes.keys, provider.opened)
     }
 
+    @Test fun whatAPauseKeepsIsHeldUntilItCanBeCounted() {
+        fun counted() = database.segmentDao().pendingCount("obsidian")
+        session.pause()
+        session.runCheckBlocking { false }
+        assertTrue(session.ui.paused)
+        assertEquals(provider.notes.size, session.ui.pending)
+        assertEquals("nothing is in the spool for status to count", 0, counted())
+        assertTrue(session.ui.holdsBack)
+        reopenSession()
+        assertTrue("a restart keeps it", session.ui.holdsBack)
+
+        session.resume()
+        waitUntil("resumed") { !session.ui.paused }
+        session.runCheckBlocking { false }
+        assertEquals(1, counted())
+        assertFalse("it is counted as waiting instead", session.ui.holdsBack)
+    }
+
     @Test fun offDoesntWaitForAJournalThatDoesntAnswer() {
         val asked = CountDownLatch(1)
         val answer = CountDownLatch(1)

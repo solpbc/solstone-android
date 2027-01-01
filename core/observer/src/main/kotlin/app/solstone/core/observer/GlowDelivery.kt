@@ -213,6 +213,11 @@ class GlowDelivery(
     /** Glows this journal would not take. They stay here until the owner removes them. */
     fun conflicts(): Set<String> = synchronized(monitor) { refused().map { it.name }.toSet() }
 
+    /** True while a glow this journal's version couldn't read waits for a later version. */
+    fun holdsUnread(): Boolean = synchronized(monitor) {
+        refused().any { it.readText().startsWith(UNREAD) }
+    }
+
     /**
      * Removes the refused glows the owner confirmed. One refused since then, or still waiting, stays.
      * A glow that can't be removed doesn't stop the others; the failures come back to the caller.

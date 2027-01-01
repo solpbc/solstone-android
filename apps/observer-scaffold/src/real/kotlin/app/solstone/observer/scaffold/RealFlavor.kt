@@ -210,6 +210,7 @@ fun buildObserverFlavor(
                 ?.let { it.pairing.instanceId to it.caChainFingerprint }
         },
         lastDelivery = { stores.journalDeliveryStore?.last() },
+        obsidianHoldsBack = hostHooks::obsidianHoldsBack,
         foldersHoldBack = hostHooks::foldersHoldBack,
         glowsHoldBack = { glowHost?.holdsBackGlows() == true },
     )

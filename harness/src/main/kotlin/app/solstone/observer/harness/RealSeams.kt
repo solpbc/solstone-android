@@ -748,6 +748,7 @@ class RealBacklogStatusReader(
     /** The keyed pairing's journal and its CA fingerprint, read only when there is no older pairing. */
     private val keyedJournal: () -> Pair<String, String>? = { null },
     private val lastDelivery: () -> JournalDelivery? = { null },
+    private val obsidianHoldsBack: () -> Boolean = { false },
     private val foldersHoldBack: () -> Boolean = { false },
     private val glowsHoldBack: () -> Boolean = { false },
 ) : BacklogStatusReader {
@@ -813,7 +814,7 @@ class RealBacklogStatusReader(
             syncingLingers = presented?.syncingLingers ?: false,
             networkPresent = presented?.networkPresent ?: false,
             journalTookIn = instance != null && newestDelivery?.instanceId == instance,
-            holdsBack = counts.segmentsHeldBack || foldersHoldBack() || glowsHoldBack(),
+            holdsBack = counts.segmentsHeldBack || obsidianHoldsBack() || foldersHoldBack() || glowsHoldBack(),
         )
         return if (presented != null) backlog.copy(connection = presented.connection) else backlog
     }

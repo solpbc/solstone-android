@@ -132,6 +132,8 @@ data class ObsidianUi(
     val treeUri: String? = null,
     /** The owner turned this off or paused it, and that couldn't be saved yet. */
     val isChoiceUnsaved: Boolean = false,
+    /** Obsidian is on and keeps a change that status can't count as waiting: it is paused, or its window is still open. */
+    val holdsBack: Boolean = false,
 )
 
 /** One actor owns the private ledger, provider scans and the handoff to the normal spool. */
@@ -553,6 +555,7 @@ class ObsidianSession(
             fault = effectiveFault, persistedReadFailure = persistedReadFailure, turnOffFirst = turnOffFirst,
             capability = capability, warning = warning,
             treeUri = meta("uri"), isChoiceUnsaved = owesSave,
+            holdsBack = enabled && ledger.holdsUnspooledChanges(),
 )
         changed()
     }

@@ -127,7 +127,8 @@ class PhoneApplication : ObserverApplication(
         BuildConfig.GLOW && !AgeSignalGate.closed() && glow.delivery.heldForJournal()
 
     override fun holdsBackGlows() =
-        BuildConfig.GLOW && !AgeSignalGate.closed() && !glow.supported.value && glow.delivery.pending() > 0
+        BuildConfig.GLOW && !AgeSignalGate.closed() &&
+            (!glow.supported.value && glow.delivery.pending() > 0 || glow.delivery.holdsUnread())
 
     override fun deliverGlow(
         client: app.solstone.core.pl.PlHttpClient,
@@ -332,6 +333,9 @@ class PhoneApplication : ObserverApplication(
 
         override fun obsidianCapability(): Boolean? =
             app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.capability
+
+        override fun obsidianHoldsBack(): Boolean =
+            app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.holdsBack == true
 
         override fun screenshotsHasAccess(): Boolean =
             app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.hasAccess() == true

@@ -139,6 +139,19 @@ class ObsidianEngineTest {
         e.scan("a", "A", listOf(entry("a.md")), t + 400_000, { error("unchanged note must not be read") })
         assertEquals(2, lines(s).size)
     }
+    @Test fun aChangeFromAnyVaultIsKeptHereUntilItIsSpooled() {
+        val s = MemoryLedger(); val e = ObsidianEngine(s, zone)
+        assertFalse(s.holdsUnspooledChanges())
+        e.scan("earlier", "A", listOf(entry("a.md")), t, { ObsidianRead.Stable("first") })
+        e.scan("current", "B", emptyList(), t, { error("no read") })
+        assertTrue(s.batches().isEmpty())
+        assertTrue(s.holdsUnspooledChanges(), "its window is still open, or the source is paused")
+        e.closeDueWindows(t + 300_000)
+        assertTrue(s.keys("earlier", "pending").isEmpty())
+        assertTrue(s.holdsUnspooledChanges(), "the window is closed and not in the spool yet")
+        s.batches().forEach { s.markSpooled(it.root, it.name) }
+        assertFalse(s.holdsUnspooledChanges(), "what is in the spool is counted there")
+    }
     @Test fun aNewPairingSendsTheVaultAgainAsAFirstSendAndAsksAboutTheNameAgain() {
         val s = MemoryLedger(); val e = ObsidianEngine(s, zone); val settings = "@settings"
         val notes = listOf(entry("a.md"), entry("b.md"))

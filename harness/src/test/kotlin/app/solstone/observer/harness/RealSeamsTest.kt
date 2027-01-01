@@ -391,6 +391,7 @@ class RealSeamsTest {
         fun read(
             obsidian: Boolean? = null,
             screenshots: Boolean? = null,
+            notes: Boolean = false,
             folders: Boolean = false,
             glows: Boolean = false,
             waiting: Set<String> = emptySet(),
@@ -402,20 +403,22 @@ class RealSeamsTest {
             currentJournalId = { "journal-a" },
             obsidianCapability = { obsidian },
             screenshotsCapability = { screenshots },
+            obsidianHoldsBack = { notes },
             foldersHoldBack = { folders },
             glowsHoldBack = { glows },
         ).read()
 
-        val notes = setOf(app.solstone.core.sources.OBSIDIAN_STREAM)
+        val noteStream = setOf(app.solstone.core.sources.OBSIDIAN_STREAM)
         val shots = setOf(app.solstone.core.sources.SCREENSHOTS_STREAM)
-        assertEquals(true, read(obsidian = false, waiting = notes).holdsBack)
+        assertEquals(true, read(obsidian = false, waiting = noteStream).holdsBack)
         assertEquals(true, read(screenshots = false, waiting = shots).holdsBack)
+        assertEquals(true, read(notes = true).holdsBack)
         assertEquals(true, read(folders = true).holdsBack)
         assertEquals(true, read(glows = true).holdsBack)
 
         // Nothing is kept, or what is here is counted as waiting.
         assertEquals(false, read(obsidian = false, screenshots = false).holdsBack)
-        for (status in listOf(read(obsidian = true, waiting = notes), read(screenshots = null, waiting = shots))) {
+        for (status in listOf(read(obsidian = true, waiting = noteStream), read(screenshots = null, waiting = shots))) {
             assertEquals(false, status.holdsBack)
             assertEquals(1, status.pendingCount)
         }

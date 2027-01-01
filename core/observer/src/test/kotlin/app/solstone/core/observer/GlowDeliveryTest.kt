@@ -248,6 +248,7 @@ class GlowDeliveryTest {
         assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
         assertEquals(setOf(bad.id), queue.conflicts())
         assertEquals(0, queue.pending())
+        assertFalse(queue.holdsUnread(), "a refused glow doesn't wait for a later journal")
         val resumed = GlowDelivery(root).apply { pair("a") }
         journal.sent.clear()
         assertEquals(GlowResult.CLEAN, resumed.sync(journal, "a") { true })

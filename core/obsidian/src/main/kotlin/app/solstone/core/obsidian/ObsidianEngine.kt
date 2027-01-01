@@ -30,6 +30,10 @@ data class PreparedObsidianBatch(
     val lines: Int, val initialNotes: Int, val spooled: Boolean = false,
 )
 
+/** True while a note change from any vault is kept here and isn't in the spool, where status counts it. */
+fun ObsidianLedger.holdsUnspooledChanges(): Boolean =
+    batches().any { !it.spooled } || roots().any { keys(it, "pending").isNotEmpty() }
+
 data class ObsidianEntry(val path: String, val modifiedMs: Long?, val size: Long?, val documentId: String)
 sealed interface ObsidianRead {
     data class Stable(val text: String, val fileId: String? = null, val observedMs: Long? = null) : ObsidianRead
