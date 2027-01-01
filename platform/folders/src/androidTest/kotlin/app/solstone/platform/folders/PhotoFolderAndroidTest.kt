@@ -57,6 +57,7 @@ import app.solstone.core.folders.PhotoHashOutcome
 import app.solstone.core.folders.PhotoIoCounters
 import app.solstone.core.folders.PhotoMetadataProbeResult
 import app.solstone.core.folders.PhotoPrepareFailure
+import app.solstone.core.folders.PhotoSegmentCoordinate
 import app.solstone.core.folders.PixelReceiptAck
 import app.solstone.core.folders.PixelReceiptClientClass
 import app.solstone.core.folders.PreparedPhotoPayload
@@ -3337,6 +3338,110 @@ class PhotoFolderAndroidTest {
         assertEquals(0, finalSummary.photoPendingWantedCount)
         assertEquals(itemsTakenAfterMetadata + 2L, finalSummary.itemsTakenIn)
         assertEquals(2L, finalSummary.photoStatus?.counts?.received)
+    }
+
+    @Test
+    fun foldersSessionSaysOnlyWhatTheJournalTookIn() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+
+        // Delivers two photos, as folder windows or through the shared photo path, and lists the uploads in
+        // order with "taken in" after each one that counted.
+        fun deliver(tag: String, sharedPhotos: Boolean, answer: (upload: Int, body: String) -> HttpResponse?): List<String> {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2F$tag")
+            val root = "primary:DCIM/$tag"
+            val provider = FakeSafPhotoProvider(temp.newFolder("saf-$tag"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            // Ten minutes apart, so that each has a window of its own.
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", makeSampleJpeg(orientation = 1), oldMs - 600_000L, flags = 0)
+            provider.put("$root/pic2.jpg", "pic2.jpg", "image/jpeg", makeSampleJpeg(orientation = 6), oldMs, flags = 0)
+            val server = FakePhotoJournalServer("sha256:dev-$tag", advertiseFolderPhotos = sharedPhotos)
+            val events = CopyOnWriteArrayList<String>()
+            val uploads = AtomicInteger(0)
+            val client = object : PlHttpClient {
+                override fun request(
+                    method: String,
+                    path: String,
+                    headers: Map<String, String>,
+                    body: ByteArray?,
+                    maxResponseBytes: Int,
+                ): HttpResponse {
+                    if (path != "/app/devices/ingest") return server.request(method, path, headers, body, maxResponseBytes)
+                    val bodyText = body?.toString(Charsets.UTF_8).orEmpty()
+                    val isPhoto = Regex("\"source\"\\s*:\\s*\"photos\"").containsMatchIn(bodyText)
+                    if (isPhoto != sharedPhotos) return server.request(method, path, headers, body, maxResponseBytes)
+                    val upload = uploads.incrementAndGet()
+                    events.add("upload $upload")
+                    return answer(upload, bodyText) ?: server.request(method, path, headers, body, maxResponseBytes)
+                }
+            }
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { client },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-$tag"), "ledger.json"),
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            val takenIn = { events.add("taken in"); Unit }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(client, { true }, "fp-init", takenIn))
+            session.addFolder(tree)
+            waitUntil("$tag added") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("$tag ON") { session.ui.folders.single().mode == FolderMode.ON }
+            assertEquals("nothing has gone", emptyList<String>(), events.toList())
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(client, { true }, "fp-$tag", takenIn))
+            return events.toList()
+        }
+
+        val windows = deliver("TookWindows", sharedPhotos = false) { upload, _ ->
+            if (upload == 1) {
+                HttpResponse(409, emptyMap(), toJson(mapOf("reason_code" to "segment_removed")).toByteArray(Charsets.UTF_8))
+            } else {
+                null
+            }
+        }
+        assertEquals("a window the journal is removing isn't in it", listOf("upload 1", "upload 2", "taken in"), windows)
+
+        // The fake journal's own receipt names no place in the journal, as when the journal leaves a photo out.
+        val photos = deliver("TookPhotos", sharedPhotos = true) { upload, body ->
+            if (upload == 1) return@deliver null
+            fun field(name: String) =
+                checkNotNull(Regex("\"$name\"\\s*:\\s*\"([^\"]+)\"").find(body)) { name }.groupValues[1]
+            val fid = field("folder_id")
+            val cid = field("asset_id")
+            val ack = PixelReceiptAck(
+                collection = PhotoCollectionRef.Folder("sha256:dev-TookPhotos", fid),
+                candidateId = cid,
+                wantedRevision = "wrev-$fid-$cid",
+                rendition = RenditionIdentity(
+                    renditionKind = RenditionKind.PROVIDER_TRANSFORMED,
+                    transformReason = "android_saf_unverified_original",
+                ),
+                coordinate = PhotoSegmentCoordinate("20261113", "photos", "120000_1"),
+                clientClass = PixelReceiptClientClass.DELIVERED,
+                receiptId = "rcpt-$cid",
+            )
+            HttpResponse(
+                200,
+                emptyMap(),
+                toJson(mapOf("status" to "ok", "pixel_receipt_ack" to ack.toJsonMap())).toByteArray(Charsets.UTF_8),
+            )
+        }
+        // The folder's own windows go first, and count.
+        assertEquals("taken in", photos.first())
+        assertEquals(listOf("upload 1", "upload 2", "taken in"), photos.dropWhile { it == "taken in" })
     }
 
     @Test

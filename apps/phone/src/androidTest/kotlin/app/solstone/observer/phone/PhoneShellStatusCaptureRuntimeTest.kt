@@ -70,7 +70,7 @@ class PhoneShellStatusCaptureRuntimeTest {
         val reads = AtomicInteger(0)
         PhoneStatusSupplier.override = {
             reads.incrementAndGet()
-            HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList())
+            HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList(), journalTookIn = true)
         }
 
         val capturedIntent = Intent(context, PhoneShellActivity::class.java)
