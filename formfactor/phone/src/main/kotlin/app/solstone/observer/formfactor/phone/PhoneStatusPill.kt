@@ -112,24 +112,10 @@ internal fun PhoneStatusPill(
     // the ring shape at reduced ink. Derived from the scheme so it holds in both
     // appearances rather than pinning a light-ground grey.
     val calm = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-    val mark = when (kind) {
-        StatusPillKind.SWITCHES_UNREADABLE -> TileDotMark.DIAMOND
-        StatusPillKind.CONNECTED, StatusPillKind.SYNCING -> TileDotMark.DISC
-        StatusPillKind.WAITING,
-        StatusPillKind.CONNECTING,
-        StatusPillKind.OFFLINE,
-        StatusPillKind.NOT_PAIRED,
-        StatusPillKind.REFUSED,
-        StatusPillKind.AWAITING_MARK_CONFIRMATION,
-        StatusPillKind.PAIRING_UNFINISHED,
-        StatusPillKind.IMPORT_ATTENTION,
-        StatusPillKind.IMPORT_REVIEW,
-        StatusPillKind.UNAVAILABLE,
-        -> TileDotMark.RING
-    }
+    val mark = statusPillMark(kind, model.holdsBack)
     val dotColor = when (kind) {
         StatusPillKind.SWITCHES_UNREADABLE -> MaterialTheme.colorScheme.error
-        StatusPillKind.CONNECTED -> LocalStatusOnGreen.current
+        StatusPillKind.CONNECTED -> if (model.holdsBack) calm else LocalStatusOnGreen.current
         StatusPillKind.SYNCING -> MaterialTheme.colorScheme.primaryContainer
         StatusPillKind.IMPORT_REVIEW -> MaterialTheme.colorScheme.outline
         StatusPillKind.WAITING,
@@ -185,6 +171,24 @@ internal fun PhoneStatusPill(
             }
         }
     }
+}
+
+/** The shape of the pill's dot. It is hollow while something on this phone is kept back, when the pill still says connected. */
+internal fun statusPillMark(kind: StatusPillKind, holdsBack: Boolean): TileDotMark = when (kind) {
+    StatusPillKind.SWITCHES_UNREADABLE -> TileDotMark.DIAMOND
+    StatusPillKind.CONNECTED -> if (holdsBack) TileDotMark.RING else TileDotMark.DISC
+    StatusPillKind.SYNCING -> TileDotMark.DISC
+    StatusPillKind.WAITING,
+    StatusPillKind.CONNECTING,
+    StatusPillKind.OFFLINE,
+    StatusPillKind.NOT_PAIRED,
+    StatusPillKind.REFUSED,
+    StatusPillKind.AWAITING_MARK_CONFIRMATION,
+    StatusPillKind.PAIRING_UNFINISHED,
+    StatusPillKind.IMPORT_ATTENTION,
+    StatusPillKind.IMPORT_REVIEW,
+    StatusPillKind.UNAVAILABLE,
+    -> TileDotMark.RING
 }
 
 @Composable

@@ -45,4 +45,11 @@ class TileDotMarkTest {
         assertEquals(TileDotMark.DIAMOND, tileDotMark(SourceState.NEEDS_ATTENTION))
         assertEquals(TileDotMark.PLUS, tileDotMark(SourceState.READY_TO_SET_UP))
     }
+
+    @Test
+    fun theStatusDotIsHollowWhileSomethingIsKeptBack() {
+        assertEquals(TileDotMark.DISC, statusPillMark(StatusPillKind.CONNECTED, holdsBack = false))
+        assertEquals(TileDotMark.RING, statusPillMark(StatusPillKind.CONNECTED, holdsBack = true))
+        assertEquals(TileDotMark.DISC, statusPillMark(StatusPillKind.SYNCING, holdsBack = true))
+    }
 }
