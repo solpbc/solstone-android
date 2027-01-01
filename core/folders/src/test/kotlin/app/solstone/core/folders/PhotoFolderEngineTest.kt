@@ -765,6 +765,21 @@ class PhotoFolderEngineTest {
         assertFalse(engine.applyPhotoReceiptAck(folderId, baseAck.copy(clientClass = PixelReceiptClientClass.ATTENTION)))
         assertTrue(engine.photoState(folderId)!!.pendingWanted.containsKey(cid))
 
+        val refused = baseAck.copy(clientClass = PixelReceiptClientClass.ATTENTION)
+        val upload = MetaPhotoUpload(
+            assetId = cid, collection = col, wantedRevision = "wrev-1",
+            deliveryMode = PhotoDeliveryMode.PREVIEW_512, renditionKind = RenditionKind.PREVIEW,
+        )
+        fun refusal(status: Int, ack: Any) = classifyPhotoUploadResponse(
+            status, toJson(mapOf("pixel_receipt_ack" to ack, "reason_code" to "envelope_invalid")), upload,
+        )
+        assertTrue(refusal(400, refused.toJsonMap()) is PhotoUploadOutcome.Attention)
+        assertTrue(refusal(403, refused.toJsonMap()) is PhotoUploadOutcome.AuthStop)
+        assertTrue(refusal(400, refused.copy(candidateId = "other").toJsonMap()) is PhotoUploadOutcome.Hold)
+        assertTrue(refusal(400, "bad") is PhotoUploadOutcome.Hold)
+        assertTrue(classifyPhotoUploadResponse(400, """{"reason_code":"multipart_malformed"}""") is PhotoUploadOutcome.Hold)
+        assertTrue(classifyPhotoUploadResponse(413, """{"reason_code":"multipart_part_too_large"}""") is PhotoUploadOutcome.Attention)
+
         // A receipt puts a photo in the journal only when it names where. A photo it left out settles too.
         fun receipt(ack: PixelReceiptAck) = classifyPhotoUploadResponse(
             200,

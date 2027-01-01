@@ -3893,7 +3893,7 @@ class FolderEngine(
             if (f.mode != FolderMode.ON && f.mode != FolderMode.PAUSED) continue
             val ps = photoStates[f.id] ?: continue
             val holdUntil = ps.settleHoldUntilMs ?: continue
-            if (ps.pendingWanted.isEmpty() || nowMs >= holdUntil) {
+            if (ps.pendingWanted.values.none(ps::isEligible) || nowMs >= holdUntil) {
                 ps.settleHoldUntilMs = null
                 continue
             }
@@ -3963,7 +3963,7 @@ class FolderEngine(
             if (ps.buildPendingChanges(f.id, f.lastWalkComplete, photoChangesChunkLimit).isNotEmpty()) return true
             if (!ps.journalPaused &&
                 ps.lastStatus?.state != PhotoCollectionState.OFF &&
-                ps.pendingWanted.isNotEmpty()
+                ps.pendingWanted.values.any(ps::isEligible)
             ) {
                 val holdUntil = ps.settleHoldUntilMs
                 if (holdUntil == null || nowMs >= holdUntil) return true
@@ -4440,7 +4440,7 @@ class FolderEngine(
         if (folder.mode != FolderMode.ON || appPaused || folderId in softwarePackagesRechecking) return null
         val ps = photoStates[folderId] ?: return null
         val nowMs = clock.nowMs()
-        if (ps.pendingWanted.isEmpty() ||
+        if (ps.pendingWanted.values.none(ps::isEligible) ||
             !ps.scanCompleted ||
             ps.needsFullScan ||
             ps.hasPendingConfigure() ||
@@ -4456,7 +4456,7 @@ class FolderEngine(
             allowRemote = folder.readsRemoteContents(),
             folderHealthy = folder.attention == null,
             photoState = ps.deepCopy(),
-            items = ps.pendingWanted.values.map { it.item },
+            items = ps.pendingWanted.values.filter(ps::isEligible).map { it.item },
             photoSettleMs = photoSettleMs,
             authEpoch = epoch,
         )
@@ -4563,8 +4563,9 @@ class FolderEngine(
         }
         val ps = photoStates[folderId] ?: return false
         if (ps.pendingWanted[candidateId]?.item?.wantedRevision != wantedRevision) return false
-        if (ps.markWantedAttention(candidateId, wantedRevision)) {
-            savePhotoState(folderId)
+        if (ps.markWantedAttention(candidateId, wantedRevision) && !savePhotoState(folderId)) {
+            ps.attentionWantedRevisions.remove(candidateId)
+            return false
         }
         return true
     }
@@ -4595,8 +4596,7 @@ class FolderEngine(
                 } else {
                     // The journal can have chosen more than it has asked for yet. Its count also keeps photos this
                     // phone said it can't copy, so it is only used while the folder is stopped.
-                    val setAside = ps.pendingWanted.size - eligible
-                    heldPhotos += ((ps.lastStatus?.counts?.waitingOnDevice ?: 0L) - setAside)
+                    heldPhotos += ps.waitingWithoutRefusals(ps.lastStatus?.counts?.waitingOnDevice ?: 0L)
                         .coerceIn(eligible.toLong(), Int.MAX_VALUE.toLong()).toInt()
                 }
             }
@@ -4615,7 +4615,7 @@ class FolderEngine(
 
     fun pendingPhotoWantedCount(): Int = folders.sumOf { f ->
         if (f.sharedPhotoPathLocal() && (f.mode == FolderMode.ON || f.mode == FolderMode.PAUSED)) {
-            photoStates[f.id]?.pendingWanted?.size ?: 0
+            photoStates[f.id]?.eligiblePendingWantedCount() ?: 0
         } else {
             0
         }
@@ -4704,10 +4704,16 @@ class FolderEngine(
             keepOriginals = effectiveKeepOriginals,
             photoHistoryOptedIn = f.hasPhotoHistory(),
             photoUpgradeState = computePhotoUpgradeState(f, ps),
-            photoStatus = ps?.lastStatus,
+            photoStatus = ps?.let { state ->
+                state.lastStatus?.let { status ->
+                    status.copy(counts = status.counts.copy(
+                        waitingOnDevice = state.waitingWithoutRefusals(status.counts.waitingOnDevice),
+                    ))
+                }
+            },
             photoScannedCount = scannedCount,
             photoScanning = scanning,
-            photoPendingWantedCount = if (activePhotoLocal) ps?.pendingWanted?.size ?: 0 else 0,
+            photoPendingWantedCount = if (activePhotoLocal) ps?.eligiblePendingWantedCount() ?: 0 else 0,
             photoRecognizedExport = ps?.recognizedExport ?: ps?.lastStatus?.recognizedExport,
             collectionDeviceCid = deviceCid,
             hasHeldOutPhotoHistory = activePhotoLocal && ps?.hasHeldOutPhotoHistory() == true,

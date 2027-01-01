@@ -1894,6 +1894,67 @@ class PhotoFolderAndroidTest {
     }
 
     @Test
+    fun foldersSessionSkipsOnlyTheRefusedPhotoOnReoffer() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+        val pic1 = makeSampleJpeg(orientation = 1)
+
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FRefusalTest")
+            val root = "primary:DCIM/RefusalTest"
+            val provider = FakeSafPhotoProvider(temp.newFolder("refusal-saf"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+
+            provider.put("$root/pic2.jpg", "pic2.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            val server = FakePhotoJournalServer("sha256:dev-refusal").apply {
+                onPhotoUploadHook = { fid, cid ->
+                    if (cid != "fp-1") null else {
+                        val ack = PixelReceiptAck(
+                            collection = PhotoCollectionRef.Folder("sha256:dev-refusal", fid),
+                            candidateId = cid, wantedRevision = "wrev-$fid-$cid",
+                            rendition = RenditionIdentity(RenditionKind.PREVIEW),
+                            clientClass = PixelReceiptClientClass.ATTENTION,
+                        )
+                        HttpResponse(400, emptyMap(), toJson(mapOf("pixel_receipt_ack" to ack.toJsonMap())).toByteArray())
+                    }
+                }
+            }
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-refusal"), "ledger.json"),
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            session.addFolder(tree)
+            waitUntil("folder added") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON") { session.ui.folders.single().mode == FolderMode.ON }
+
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            assertEquals(listOf("$folderId:fp-1", "$folderId:fp-2"), server.photoIngestCalls.toList())
+            assertEquals(0, session.ui.folders.single().photoPendingWantedCount)
+            assertEquals(1L, session.ui.folders.single().photoStatus?.counts?.received)
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            assertEquals(2, server.photoIngestCalls.size)
+        }
+    }
+
+    @Test
     fun foldersSessionPreservesReceiptRetryAndOlderJournalInlineFallback() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val tNow = 1_795_837_800_000L

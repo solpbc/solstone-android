@@ -1389,7 +1389,7 @@ class FoldersSession(
         if (folderEntries == null) {
             return PhotoSyncStageOutcome(FolderStageResult.RETRY)
         }
-        var uploadedThisSync = 0
+        var resolvedThisSync = 0
 
         for ((folderId, passEpoch) in folderEntries) {
             if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
@@ -1931,7 +1931,7 @@ class FoldersSession(
                     var loopAborted = false
                     try {
                         for (item in prepCtx.items) {
-                            if (uploadedThisSync >= MAX_PHOTO_UPLOADS_PER_SYNC) {
+                            if (resolvedThisSync >= MAX_PHOTO_UPLOADS_PER_SYNC) {
                                 loopAborted = true
                                 break
                             }
@@ -2051,15 +2051,15 @@ class FoldersSession(
                                     }
                                     if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
                                     when (uploadOutcome) {
-                                        is PhotoUploadOutcome.Receipt, is PhotoUploadOutcome.NotWanted -> {
+                                        is PhotoUploadOutcome.Receipt, is PhotoUploadOutcome.NotWanted, is PhotoUploadOutcome.Attention -> {
                                             val isReceipt = uploadOutcome is PhotoUploadOutcome.Receipt
                                             val commitOutcome = commitAuthorizedLeaseOutcome(
                                                 folderId = folderId,
                                                 expectedEpoch = prepCtx.authEpoch,
                                                 timeoutSec = if (isReceipt) 15 else 10,
                                             ) {
-                                                if (uploadOutcome is PhotoUploadOutcome.Receipt) {
-                                                    engine.applyPhotoReceiptAck(
+                                                when (uploadOutcome) {
+                                                    is PhotoUploadOutcome.Receipt -> engine.applyPhotoReceiptAck(
                                                         folderId = folderId,
                                                         ack = uploadOutcome.ack,
                                                         expectedEpoch = prepCtx.authEpoch,
@@ -2067,8 +2067,10 @@ class FoldersSession(
                                                         expectedCandidateId = item.candidateId,
                                                         expectedWantedRevision = item.wantedRevision,
                                                     )
-                                                } else {
-                                                    engine.releasePhotoWantedNotWanted(
+                                                    is PhotoUploadOutcome.Attention -> engine.recordPhotoWantedAttention(
+                                                        folderId, item.candidateId, item.wantedRevision, prepCtx.authEpoch,
+                                                    )
+                                                    else -> engine.releasePhotoWantedNotWanted(
                                                         folderId = folderId,
                                                         candidateId = item.candidateId,
                                                         wantedRevision = item.wantedRevision,
@@ -2079,9 +2081,9 @@ class FoldersSession(
                                             when (commitOutcome) {
                                                 PhotoLeaseCommitOutcome.PAIRING_LEFT ->
                                                     return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                                                PhotoLeaseCommitOutcome.APPLIED -> if (uploadOutcome is PhotoUploadOutcome.Receipt) {
-                                                    uploadedThisSync++
-                                                    if (uploadOutcome.tookIn) onTakenIn()
+                                                PhotoLeaseCommitOutcome.APPLIED -> {
+                                                    resolvedThisSync++
+                                                    if (uploadOutcome is PhotoUploadOutcome.Receipt && uploadOutcome.tookIn) onTakenIn()
                                                 }
                                                 PhotoLeaseCommitOutcome.UNMATCHED, PhotoLeaseCommitOutcome.TIMED_OUT -> {
                                                     hadRetryable = true
@@ -2103,32 +2105,6 @@ class FoldersSession(
                                                     return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
                                                 PhotoAuthStatus.REVOKED -> folderRevoked = true
                                                 PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
-                                            }
-                                            folderDeliveryStopped = true
-                                            loopAborted = true
-                                            break
-                                        }
-                                        is PhotoUploadOutcome.Attention -> {
-                                            val backoffAuth = checks.blocking(10) {
-                                                val marked = engine.recordPhotoWantedAttention(
-                                                    folderId = folderId,
-                                                    candidateId = item.candidateId,
-                                                    wantedRevision = item.wantedRevision,
-                                                    expectedEpoch = prepCtx.authEpoch,
-                                                )
-                                                val backedOff = engine.markPhotoRetryBackoff(
-                                                    folderId = folderId,
-                                                    expectedEpoch = prepCtx.authEpoch,
-                                                )
-                                                if (marked || backedOff) publishLocked()
-                                                backedOff
-                                            }
-                                            when {
-                                                !pairingCurrent() ->
-                                                    return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                                                backoffAuth == null -> hadRetryable = true
-                                                backoffAuth -> hadRetryable = true
-                                                else -> folderRevoked = true
                                             }
                                             folderDeliveryStopped = true
                                             loopAborted = true
@@ -2277,7 +2253,7 @@ class FoldersSession(
 
         return PhotoSyncStageOutcome(
             result = if (hadRetryable) FolderStageResult.RETRY else FolderStageResult.CLEAN,
-            moreWanted = moreWantedOnServer && uploadedThisSync > 0,
+            moreWanted = moreWantedOnServer && resolvedThisSync > 0,
         )
     }
 

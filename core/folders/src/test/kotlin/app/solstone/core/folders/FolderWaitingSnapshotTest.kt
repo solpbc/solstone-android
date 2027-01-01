@@ -62,6 +62,13 @@ class FolderWaitingSnapshotTest {
             val reloaded = PhotoFolderState.loadFromFile(stateFile)
             assertEquals(1, reloaded.eligiblePendingWantedCount())
 
+            reloaded.recordWantedBatch(ref, listOf(item1, item2))
+            assertEquals(listOf(item2), reloaded.pendingWanted.values.filter(reloaded::isEligible).map { it.item })
+            assertEquals(1L, reloaded.waitingCount())
+            val legacy = File(tempDir, "legacy.json")
+            legacy.writeText(stateFile.readText().replace("refused_wanted_revisions", "attention_wanted_revisions"))
+            assertEquals(2, PhotoFolderState.loadFromFile(legacy).eligiblePendingWantedCount())
+
             // Advancing wantedRevision un-suppresses fp-1.
             reloaded.recordWantedBatch(ref, listOf(item1.copy(wantedRevision = "rev-1b")))
             assertEquals(2, reloaded.eligiblePendingWantedCount())
@@ -209,6 +216,7 @@ class FolderWaitingSnapshotTest {
             photoState.journalPaused = true
             photoState.lastStatus = journalWaitsFor(1L)
             assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd), "only the one set aside")
+            assertEquals(0L, engine.summaries(false).first { it.id == onId }.photoStatus?.counts?.waitingOnDevice)
             photoState.lastStatus = journalWaitsFor(3L)
             assertEquals(2, engine.waitingSnapshot().heldPhotoWantedCount)
             photoState.journalPaused = false

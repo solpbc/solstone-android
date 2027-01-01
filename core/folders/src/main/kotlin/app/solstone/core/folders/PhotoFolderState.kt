@@ -624,7 +624,7 @@ class PhotoFolderState(
             root["pending_wanted"] = pendingWanted.mapValues { it.value.toJsonMap() }
         }
         if (attentionWantedRevisions.isNotEmpty()) {
-            root["attention_wanted_revisions"] = LinkedHashMap(attentionWantedRevisions)
+            root["refused_wanted_revisions"] = LinkedHashMap(attentionWantedRevisions)
         }
         recognizedExport?.let { root["recognized_export"] = it.toJsonMap() }
         if (historyOptedIn) root["history_opted_in"] = true
@@ -1818,7 +1818,13 @@ class PhotoFolderState(
                 boundRevision = boundRevision,
             )
             if (attentionWantedRevisions[item.candidateId]?.let { it != item.wantedRevision } == true) {
-                attentionWantedRevisions.remove(item.candidateId)
+                if (existing?.boundRevision != null && existing.boundRevision == boundRevision &&
+                    existing.item.deliveryMode == item.deliveryMode
+                ) {
+                    attentionWantedRevisions[item.candidateId] = item.wantedRevision
+                } else {
+                    attentionWantedRevisions.remove(item.candidateId)
+                }
             }
         }
         val cachedWaiting = lastStatus?.counts?.let { it.waitingOnPhone ?: it.waitingOnDevice } ?: 0L
@@ -1904,10 +1910,16 @@ class PhotoFolderState(
         return true
     }
 
-    fun eligiblePendingWantedCount(): Int =
-        pendingWanted.entries.count { (cid, lease) ->
-            attentionWantedRevisions[cid] != lease.item.wantedRevision
-        }
+    fun isEligible(lease: PendingWantedLease): Boolean =
+        attentionWantedRevisions[lease.item.candidateId] != lease.item.wantedRevision
+
+    fun eligiblePendingWantedCount(): Int = pendingWanted.values.count(::isEligible)
+
+    fun waitingWithoutRefusals(count: Long): Long =
+        (count - pendingWanted.values.count {
+            !isEligible(it) && (lastStatus?.selectionRevision == null ||
+                lastStatus?.selectionRevision == it.item.selectionRevision)
+        }).coerceAtLeast(0L)
 
     /**
      * Records a local revision mismatch or mid-read TOCTOU change without clobbering an already-
@@ -1944,7 +1956,7 @@ class PhotoFolderState(
 
     fun waitingCount(): Long {
         val cloud = items.values.count { it.candidate.availability == CloudAvailability.CLOUD_ONLY }.toLong()
-        return cloud + pendingWanted.size.toLong()
+        return cloud + eligiblePendingWantedCount()
     }
 
     /**
@@ -2370,8 +2382,9 @@ class PhotoFolderState(
                 wanted[ks] = lease
             }
 
+            // Older attention_wanted_revisions included interrupted transfers. Retry those once.
             val attentionRevisions = TreeMap<String, String>()
-            asJsonMap(root["attention_wanted_revisions"])?.forEach { (k, v) ->
+            asJsonMap(root["refused_wanted_revisions"])?.forEach { (k, v) ->
                 val ks = asJsonString(k) ?: return@forEach
                 val vs = asJsonString(v) ?: return@forEach
                 if (wanted[ks]?.item?.wantedRevision == vs) {

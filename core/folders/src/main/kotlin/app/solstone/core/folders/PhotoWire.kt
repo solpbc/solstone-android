@@ -306,7 +306,7 @@ fun uploadCollectionPhoto(
         "Content-Type" to "multipart/form-data; boundary=$boundary"
     )
     val resp = client.requestStreaming("POST", "/app/devices/ingest", headers, body)
-    return classifyPhotoUploadResponse(resp.status, resp.bodyText())
+    return classifyPhotoUploadResponse(resp.status, resp.bodyText(), metaPhoto)
 }
 
 /**
@@ -314,7 +314,7 @@ fun uploadCollectionPhoto(
  * A `200 OK` without a valid `pixel_receipt_ack` (`client_class == "delivered"`) — including a
  * response carrying only `metadata_ack` — ALWAYS classifies as [PhotoUploadOutcome.Hold].
  */
-fun classifyPhotoUploadResponse(status: Int, bodyText: String): PhotoUploadOutcome {
+fun classifyPhotoUploadResponse(status: Int, bodyText: String, expected: MetaPhotoUpload? = null): PhotoUploadOutcome {
     if (status == 401 || status == 403) return PhotoUploadOutcome.AuthStop
     val parsed = runCatching { parseJson(bodyText) as? Map<*, *> }.getOrNull()
     val reasonCode = parsed?.get("reason_code") as? String
@@ -334,7 +334,6 @@ fun classifyPhotoUploadResponse(status: Int, bodyText: String): PhotoUploadOutco
                         PhotoUploadOutcome.Hold(200, "invalid_pixel_receipt_ack")
                     }
                 }
-                "failed" -> PhotoUploadOutcome.Attention(200, reasonCode)
                 else -> PhotoUploadOutcome.Hold(200, reasonCode)
             }
         }
@@ -343,7 +342,22 @@ fun classifyPhotoUploadResponse(status: Int, bodyText: String): PhotoUploadOutco
         } else {
             PhotoUploadOutcome.Hold(409, reasonCode)
         }
-        400, 413, 422 -> PhotoUploadOutcome.Attention(status, reasonCode)
+        400, 413, 422 -> {
+            val refused = if (parsed?.containsKey("pixel_receipt_ack") == true) {
+                val ack = PixelReceiptAck.fromJson(parsed["pixel_receipt_ack"])
+                ack != null && expected != null && ack.clientClass == PixelReceiptClientClass.ATTENTION &&
+                    ack.collection == expected.collection && ack.candidateId == expected.assetId &&
+                    ack.wantedRevision == expected.wantedRevision
+            } else {
+                // Interrupted multipart bodies also get a 400. Only the photo itself can be set aside.
+                when (reasonCode) {
+                    "envelope_invalid", "file_metadata_invalid", "file_name_invalid",
+                    "multipart_part_too_large", "multipart_filename_too_long" -> true
+                    else -> false
+                }
+            }
+            if (refused) PhotoUploadOutcome.Attention(status, reasonCode) else PhotoUploadOutcome.Hold(status, reasonCode)
+        }
         else -> PhotoUploadOutcome.Hold(status, reasonCode)
     }
 }
