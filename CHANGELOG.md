@@ -6,11 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.88] - 2027-01-01
+
 ### Fixed
 
-- if you changed phones, or reinstalled the solstone app, while your Garmin watch still had audio to send, some of it could be lost. now the app starts from the oldest audio your watch still has. and if a clip was split between phones, the part your new phone gets now goes to your journal.
-- in your journal, some changes failed every time in the solstone app on android, including sharing or unsharing an experience, saying who said a line in the memories view or an activity, moving or removing an activity's picture, separating grouped workout records, and undoing an edit you made to an activity. now they work.
-- when microphone or camera access was off, the glow guide could still say your microphone was on in voice mode or show cameras as on. now it says a glow opens in typing mode when microphone access is off, and shows the cameras-off guide when camera access is off.
+- if you moved to a new phone, or reinstalled the solstone app, while your Garmin watch still had audio to send, some of it could be lost. now the app starts from the oldest audio your watch still has. and if only the end of a clip was still on your watch, that end now goes to your journal.
+- in your journal, some changes failed every time in the solstone app on android, including sharing or unsharing an experience, naming who said a line in the memories view or an activity, moving or removing an activity's picture, separating grouped workout records, and undoing an edit you made to an activity. now they work.
+- if you'd said no when a glow asked for your microphone or camera, the glow guide could still say your microphone was on in voice mode or show cameras as on. now the guide says that access is off.
 
 ## [2.1.87] - 2026-12-31
 
