@@ -4590,15 +4590,14 @@ class FolderEngine(
             val ps = photoStates[f.id]
             if (ps != null && f.sharedPhotoPathLocal() && ps.lastStatus?.state != PhotoCollectionState.OFF) {
                 val eligible = ps.eligiblePendingWantedCount()
-                // The journal can have chosen more than it has asked for yet, such as while the folder is paused.
-                val setAside = ps.pendingWanted.size - eligible
-                val chosen = ((ps.lastStatus?.counts?.waitingOnDevice ?: 0L) - setAside)
-                    .coerceIn(eligible.toLong(), Int.MAX_VALUE.toLong()).toInt()
                 if (f.mode == FolderMode.ON && f.attention == null && !ps.journalPaused) {
                     eligiblePhotos += eligible
-                    heldPhotos += chosen - eligible
                 } else {
-                    heldPhotos += chosen
+                    // The journal can have chosen more than it has asked for yet. Its count also keeps photos this
+                    // phone said it can't copy, so it is only used while the folder is stopped.
+                    val setAside = ps.pendingWanted.size - eligible
+                    heldPhotos += ((ps.lastStatus?.counts?.waitingOnDevice ?: 0L) - setAside)
+                        .coerceIn(eligible.toLong(), Int.MAX_VALUE.toLong()).toInt()
                 }
             }
         }

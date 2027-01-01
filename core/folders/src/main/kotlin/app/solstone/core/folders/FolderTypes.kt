@@ -669,7 +669,7 @@ data class FolderWaitingSnapshot(
     val eligiblePhotoWantedCount: Int = 0,
     /** Changes kept for the journal that can't go as things are, so they aren't counted as waiting. */
     val heldWindowEndMs: List<Long> = emptyList(),
-    /** Photos the journal chose that can't go as things are, or that it hasn't asked for yet. */
+    /** Photos the journal chose that can't go while their folder is paused or needs attention. */
     val heldPhotoWantedCount: Int = 0,
 ) {
     /** True when something here is ready for the journal but [sealedPendingCount] leaves it out. */

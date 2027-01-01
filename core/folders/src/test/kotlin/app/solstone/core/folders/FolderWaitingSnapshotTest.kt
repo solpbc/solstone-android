@@ -196,28 +196,38 @@ class FolderWaitingSnapshotTest {
             // One set aside for the owner isn't on its way, so it doesn't hold status back.
             assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
 
-            // The journal's own count covers what it chose but hasn't asked for, whether or not the folder is paused.
-            fun journalWaitsFor(photos: Long) {
-                photoState.lastStatus = PhotoCollectionStatus(
-                    contractVersion = 1,
-                    collection = ref,
-                    displayName = "On",
-                    state = PhotoCollectionState.ON,
-                    substate = "ready",
-                    keepOriginals = false,
-                    counts = PhotoCollectionCounts(selected = photos, waitingOnDevice = photos),
-                )
-            }
-            journalWaitsFor(1L)
+            // While the folder is stopped, the journal's own count covers what it chose but hasn't asked for.
+            fun journalWaitsFor(photos: Long) = PhotoCollectionStatus(
+                contractVersion = 1,
+                collection = ref,
+                displayName = "On",
+                state = PhotoCollectionState.ON,
+                substate = "ready",
+                keepOriginals = false,
+                counts = PhotoCollectionCounts(selected = photos, waitingOnDevice = photos),
+            )
+            photoState.journalPaused = true
+            photoState.lastStatus = journalWaitsFor(1L)
             assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd), "only the one set aside")
-            journalWaitsFor(3L)
-            for (paused in listOf(false, true)) {
-                photoState.journalPaused = paused
-                assertEquals(0, engine.waitingSnapshot().eligiblePhotoWantedCount)
-                assertEquals(2, engine.waitingSnapshot().heldPhotoWantedCount)
-                assertTrue(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
-            }
+            photoState.lastStatus = journalWaitsFor(3L)
+            assertEquals(2, engine.waitingSnapshot().heldPhotoWantedCount)
             photoState.journalPaused = false
+
+            // The journal keeps counting a photo this phone said it can't copy. That holds nothing while the folder is on.
+            assertTrue(engine.releasePhotoWantedAfterNonCopy(onId, "cand-1", "rev-1", WantedNonCopyStatus.UNSUPPORTED_ORIGINAL))
+            photoState.lastStatus = journalWaitsFor(1L)
+            assertEquals(0, engine.waitingSnapshot().heldPhotoWantedCount)
+            assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
+            assertTrue(engine.pauseFolder(onId))
+            assertEquals(1, engine.waitingSnapshot().heldPhotoWantedCount)
+            assertTrue(engine.waitingSnapshot().holdsBack(nowMs = windowEnd - 1L), "the photo holds it, not the note")
+
+            // Resuming clears it, at once or when the journal answers if it had said the folder is paused.
+            photoState.journalPaused = true
+            assertTrue(engine.resumeFolder(onId))
+            assertEquals(1, engine.waitingSnapshot().heldPhotoWantedCount)
+            assertTrue(engine.recordPhotoWanted(onId, ref, emptyList(), paused = false))
+            assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
             engine.turnOffFolder(onId)
             assertEquals(true, photoState.attentionWantedRevisions.isEmpty())
             assertEquals(0, engine.waitingSnapshot().sealedPendingCount(nowMs = windowEnd))
