@@ -3394,14 +3394,14 @@ class PhotoFolderAndroidTest {
                 safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
             )
             val takenIn = { events.add("taken in"); Unit }
-            assertEquals(FolderStageResult.CLEAN, session.deliverStage(client, { true }, "fp-init", takenIn))
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(client, { true }, "fp-init", onTakenIn = takenIn))
             session.addFolder(tree)
             waitUntil("$tag added") { session.ui.folders.size == 1 }
             val folderId = session.ui.folders.single().id
             session.confirm(folderId, FolderSpan.LAST_30_DAYS)
             waitUntil("$tag ON") { session.ui.folders.single().mode == FolderMode.ON }
             assertEquals("nothing has gone", emptyList<String>(), events.toList())
-            assertEquals(FolderStageResult.CLEAN, session.deliverStage(client, { true }, "fp-$tag", takenIn))
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(client, { true }, "fp-$tag", onTakenIn = takenIn))
             return events.toList()
         }
 
