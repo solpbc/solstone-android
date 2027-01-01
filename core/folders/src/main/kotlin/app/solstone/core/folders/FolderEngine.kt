@@ -4589,10 +4589,16 @@ class FolderEngine(
             }
             val ps = photoStates[f.id]
             if (ps != null && f.sharedPhotoPathLocal() && ps.lastStatus?.state != PhotoCollectionState.OFF) {
+                val eligible = ps.eligiblePendingWantedCount()
+                // The journal can have chosen more than it has asked for yet, such as while the folder is paused.
+                val setAside = ps.pendingWanted.size - eligible
+                val chosen = ((ps.lastStatus?.counts?.waitingOnDevice ?: 0L) - setAside)
+                    .coerceIn(eligible.toLong(), Int.MAX_VALUE.toLong()).toInt()
                 if (f.mode == FolderMode.ON && f.attention == null && !ps.journalPaused) {
-                    eligiblePhotos += ps.eligiblePendingWantedCount()
+                    eligiblePhotos += eligible
+                    heldPhotos += chosen - eligible
                 } else {
-                    heldPhotos += ps.eligiblePendingWantedCount()
+                    heldPhotos += chosen
                 }
             }
         }
