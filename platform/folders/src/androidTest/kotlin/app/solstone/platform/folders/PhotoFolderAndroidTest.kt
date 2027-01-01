@@ -1949,8 +1949,11 @@ class PhotoFolderAndroidTest {
             assertEquals(listOf("$folderId:fp-1", "$folderId:fp-2"), server.photoIngestCalls.toList())
             assertEquals(0, session.ui.folders.single().photoPendingWantedCount)
             assertEquals(1L, session.ui.folders.single().photoStatus?.counts?.received)
+            assertTrue(session.hasRefusedFolderPhoto())
             assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
             assertEquals(2, server.photoIngestCalls.size)
+            assertTrue(session.hasRefusedFolderPhoto())
+            assertFalse(session.holdsBack())
         }
     }
 

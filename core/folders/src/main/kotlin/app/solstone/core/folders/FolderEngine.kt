@@ -4578,6 +4578,7 @@ class FolderEngine(
         val heldWindowEnds = ArrayList<Long>()
         var eligiblePhotos = 0
         var heldPhotos = 0
+        var hasRefusal = false
         for (f in folders) {
             if (f.mode == FolderMode.OFF) continue
             val canDeliver = f.canDeliverPending() && f.attention == null
@@ -4591,6 +4592,7 @@ class FolderEngine(
             val ps = photoStates[f.id]
             if (ps != null && f.sharedPhotoPathLocal() && ps.lastStatus?.state != PhotoCollectionState.OFF) {
                 val eligible = ps.eligiblePendingWantedCount()
+                if (eligible < ps.pendingWanted.size) hasRefusal = true
                 if (f.mode == FolderMode.ON && f.attention == null && !ps.journalPaused) {
                     eligiblePhotos += eligible
                 } else {
@@ -4606,6 +4608,7 @@ class FolderEngine(
             eligiblePhotoWantedCount = eligiblePhotos,
             heldWindowEndMs = heldWindowEnds,
             heldPhotoWantedCount = heldPhotos,
+            hasRefusedFolderPhoto = hasRefusal,
         )
     }
 

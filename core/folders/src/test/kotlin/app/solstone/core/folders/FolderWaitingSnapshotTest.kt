@@ -200,6 +200,7 @@ class FolderWaitingSnapshotTest {
             photoState.journalPaused = false
             photoState.markWantedAttention("cand-1", "rev-1")
             assertEquals(0, engine.waitingSnapshot().eligiblePhotoWantedCount)
+            assertTrue(engine.waitingSnapshot().hasRefusedFolderPhoto)
             // One set aside for the owner isn't on its way, so it doesn't hold status back.
             assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
 
@@ -216,6 +217,7 @@ class FolderWaitingSnapshotTest {
             photoState.journalPaused = true
             photoState.lastStatus = journalWaitsFor(1L)
             assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd), "only the one set aside")
+            assertTrue(engine.waitingSnapshot().hasRefusedFolderPhoto)
             assertEquals(0L, engine.summaries(false).first { it.id == onId }.photoStatus?.counts?.waitingOnDevice)
             photoState.lastStatus = journalWaitsFor(3L)
             assertEquals(2, engine.waitingSnapshot().heldPhotoWantedCount)
@@ -223,6 +225,7 @@ class FolderWaitingSnapshotTest {
 
             // The journal keeps counting a photo this phone said it can't copy. That holds nothing while the folder is on.
             assertTrue(engine.releasePhotoWantedAfterNonCopy(onId, "cand-1", "rev-1", WantedNonCopyStatus.UNSUPPORTED_ORIGINAL))
+            assertFalse(engine.waitingSnapshot().hasRefusedFolderPhoto)
             photoState.lastStatus = journalWaitsFor(1L)
             assertEquals(0, engine.waitingSnapshot().heldPhotoWantedCount)
             assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))

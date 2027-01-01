@@ -135,6 +135,7 @@ fun buildObserverFlavor(
         pendingFolders = hostHooks::foldersPending,
         obsidianHoldsBack = hostHooks::obsidianHoldsBack,
         foldersHoldBack = hostHooks::foldersHoldBack,
+        hasRefusedFolderPhoto = hostHooks::hasRefusedFolderPhoto,
         activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
     )
     return SharedObserverFlavor(

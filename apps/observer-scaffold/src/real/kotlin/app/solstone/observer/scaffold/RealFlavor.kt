@@ -212,6 +212,7 @@ fun buildObserverFlavor(
         lastDelivery = { stores.journalDeliveryStore?.last() },
         obsidianHoldsBack = hostHooks::obsidianHoldsBack,
         foldersHoldBack = hostHooks::foldersHoldBack,
+        hasRefusedFolderPhoto = hostHooks::hasRefusedFolderPhoto,
         glowsHoldBack = { glowHost?.holdsBackGlows() == true },
     )
     return SharedObserverFlavor(

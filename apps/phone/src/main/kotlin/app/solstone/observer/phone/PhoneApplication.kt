@@ -358,6 +358,9 @@ class PhoneApplication : ObserverApplication(
         override fun foldersPending(): Int =
             app.solstone.platform.folders.FoldersRuntimes.current?.sealedPendingCount() ?: 0
 
+        override fun hasRefusedFolderPhoto(): Boolean =
+            app.solstone.platform.folders.FoldersRuntimes.current?.hasRefusedFolderPhoto() == true
+
         override fun foldersHoldBack(): Boolean =
             app.solstone.platform.folders.FoldersRuntimes.current?.holdsBack() == true
     }

@@ -393,6 +393,7 @@ class RealSeamsTest {
             screenshots: Boolean? = null,
             notes: Boolean = false,
             folders: Boolean = false,
+            refused: Boolean = false,
             glows: Boolean = false,
             waiting: Set<String> = emptySet(),
         ) = RealBacklogStatusReader(
@@ -405,6 +406,7 @@ class RealSeamsTest {
             screenshotsCapability = { screenshots },
             obsidianHoldsBack = { notes },
             foldersHoldBack = { folders },
+            hasRefusedFolderPhoto = { refused },
             glowsHoldBack = { glows },
         ).read()
 
@@ -414,6 +416,8 @@ class RealSeamsTest {
         assertEquals(true, read(screenshots = false, waiting = shots).holdsBack)
         assertEquals(true, read(notes = true).holdsBack)
         assertEquals(true, read(folders = true).holdsBack)
+        assertEquals(true, read(refused = true).hasRefusedFolderPhoto)
+        assertEquals(false, read(refused = true).holdsBack)
         assertEquals(true, read(glows = true).holdsBack)
 
         // Nothing is kept, or what is here is counted as waiting.

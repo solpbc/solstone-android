@@ -855,6 +855,8 @@ class FoldersSession(
 
     fun pendingCount(): Int = ui.pendingCount
 
+    fun hasRefusedFolderPhoto(): Boolean = waitingSnapshot.hasRefusedFolderPhoto
+
     fun sealedPendingCount(nowMs: Long = clock.nowMs()): Int =
         waitingSnapshot.sealedPendingCount(
             nowMs = nowMs,

@@ -671,6 +671,7 @@ data class FolderWaitingSnapshot(
     val heldWindowEndMs: List<Long> = emptyList(),
     /** Photos the journal chose that can't go while their folder is paused or needs attention. */
     val heldPhotoWantedCount: Int = 0,
+    val hasRefusedFolderPhoto: Boolean = false,
 ) {
     /** True when something here is ready for the journal but [sealedPendingCount] leaves it out. */
     fun holdsBack(
