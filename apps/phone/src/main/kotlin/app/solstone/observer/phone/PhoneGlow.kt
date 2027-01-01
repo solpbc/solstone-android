@@ -322,9 +322,9 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         if (delivery.pending() > 0 || delivery.heldForJournal() || (supported.value && !ready.value)) SyncScheduler.enqueueFollowUp(app, phoneSpec.stream)
     }
 
-    fun deliver(client: PlHttpClient, fingerprint: String, current: () -> Boolean): GlowResult {
+    fun deliver(client: PlHttpClient, fingerprint: String, onTakenIn: () -> Unit, current: () -> Boolean): GlowResult {
         if (reconcile() != fingerprint) return GlowResult.CHANGED
-        val outcome = delivery.sync(client, fingerprint) { current() && authorized() == fingerprint }
+        val outcome = delivery.sync(client, fingerprint, onTakenIn) { current() && authorized() == fingerprint }
         return outcome
     }
 }

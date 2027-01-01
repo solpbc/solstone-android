@@ -1321,11 +1321,24 @@ class FolderCoreTest {
         // Verify answers table parser.
         assertEquals(FolderUploadReply.AuthStop, classifyFolderIngestResponse(403, "{}"))
         assertEquals(
-            FolderUploadReply.Outcome(DeliveryOutcome.Delivered),
+            FolderUploadReply.Outcome(DeliveryOutcome.Delivered, tookIn = true),
             classifyFolderIngestResponse(200, """{"status":"duplicate"}"""),
         )
+        // A window the journal is removing is finished here, and the journal took none of it.
+        for (status in listOf(400, 409)) {
+            assertEquals(
+                FolderUploadReply.Outcome(DeliveryOutcome.Delivered),
+                classifyFolderIngestResponse(status, """{"reason_code":"segment_removed"}"""),
+            )
+            for (held in listOf("duplicate", "collision")) {
+                assertEquals(
+                    FolderUploadReply.Outcome(DeliveryOutcome.Delivered, tookIn = true),
+                    classifyFolderIngestResponse(status, """{"reason_code":"$held"}"""),
+                )
+            }
+        }
         assertEquals(
-            FolderUploadReply.Outcome(DeliveryOutcome.DeliveredWithRefusedContent(listOf("bad.pdf"))),
+            FolderUploadReply.Outcome(DeliveryOutcome.DeliveredWithRefusedContent(listOf("bad.pdf")), tookIn = true),
             classifyFolderIngestResponse(200, """{"status":"ok","refused_files":[{"path":"bad.pdf","part":"c_01.pdf","reason_code":"folder_file_invalid"}]}"""),
         )
         assertEquals(

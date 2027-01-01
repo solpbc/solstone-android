@@ -765,6 +765,14 @@ class PhotoFolderEngineTest {
         assertFalse(engine.applyPhotoReceiptAck(folderId, baseAck.copy(clientClass = PixelReceiptClientClass.ATTENTION)))
         assertTrue(engine.photoState(folderId)!!.pendingWanted.containsKey(cid))
 
+        // A receipt puts a photo in the journal only when it names where. A photo it left out settles too.
+        fun receipt(ack: PixelReceiptAck) = classifyPhotoUploadResponse(
+            200,
+            toJson(linkedMapOf("status" to "duplicate", "pixel_receipt_ack" to ack.toJsonMap())),
+        ) as PhotoUploadOutcome.Receipt
+        assertFalse(receipt(baseAck).tookIn)
+        assertTrue(receipt(baseAck.copy(coordinate = PhotoSegmentCoordinate("20260715", "photos", "120000_1"))).tookIn)
+
         // 5. Exact matching DELIVERED PixelReceiptAck releases pendingWanted[cid]!
         assertTrue(engine.applyPhotoReceiptAck(folderId, baseAck))
         assertTrue(engine.photoState(folderId)!!.pendingWanted.isEmpty())

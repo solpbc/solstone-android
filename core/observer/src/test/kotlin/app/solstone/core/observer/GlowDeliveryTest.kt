@@ -261,6 +261,30 @@ class GlowDeliveryTest {
         assertEquals(0, resumed.pending())
     }
 
+    @Test fun onlyAWholeGlowCountsAsTakenIn() {
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        var waiting: Int? = null
+        fun sync() {
+            waiting = null
+            queue.sync(journal, "a", onTakenIn = { waiting = queue.pending() }) { true }
+        }
+        thought()
+        journal.reply = { _, fields -> fields["reason_code"] = "glow_conflict"; 409 }
+        sync()
+        assertNull(waiting, "a refused glow isn't in the journal")
+        val kept = thought()
+        journal.reply = { path, _ -> if (path.endsWith("/finish")) 503 else 201 }
+        sync()
+        assertEquals(listOf("part", "finish"), journal.sent.takeLast(2).map { it.first })
+        assertNull(waiting, "parts without the finish aren't a glow")
+        assertEquals(1, queue.pending())
+        journal.reply = { _, _ -> 201 }
+        sync()
+        assertEquals(0, waiting, "it is done with here before it counts")
+        assertFalse(root.resolve("sealed").resolve(kept.id).exists())
+    }
+
     @Test fun discardRemovesOnlyRefusedGlowsForGood() {
         val bad = thought()
         val journal = Journal()

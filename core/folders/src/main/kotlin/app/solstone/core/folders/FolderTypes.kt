@@ -667,7 +667,21 @@ sealed class FileExistence {
 data class FolderWaitingSnapshot(
     val pendingWindowEndMs: List<Long> = emptyList(),
     val eligiblePhotoWantedCount: Int = 0,
+    /** Changes kept for the journal that can't go as things are, so they aren't counted as waiting. */
+    val heldWindowEndMs: List<Long> = emptyList(),
+    /** Photos the journal asked for that can't go as things are. */
+    val heldPhotoWantedCount: Int = 0,
 ) {
+    /** True when something here is ready for the journal but [sealedPendingCount] leaves it out. */
+    fun holdsBack(
+        nowMs: Long,
+        includeFolderSegments: Boolean = true,
+        includeFolderPhotos: Boolean = true,
+    ): Boolean =
+        heldWindowEndMs.any { it <= nowMs } || heldPhotoWantedCount > 0 ||
+            (!includeFolderSegments && pendingWindowEndMs.any { it <= nowMs }) ||
+            (!includeFolderPhotos && eligiblePhotoWantedCount > 0)
+
     fun sealedPendingCount(
         nowMs: Long,
         includeFolderSegments: Boolean = true,

@@ -862,6 +862,14 @@ class FoldersSession(
             includeFolderPhotos = capability != false && folderPhotosCapability != false,
         )
 
+    /** True when a folder keeps something ready for the journal that [sealedPendingCount] leaves out. */
+    fun holdsBack(nowMs: Long = clock.nowMs()): Boolean =
+        waitingSnapshot.holdsBack(
+            nowMs = nowMs,
+            includeFolderSegments = capability != false,
+            includeFolderPhotos = capability != false && folderPhotosCapability != false,
+        )
+
     fun registryStatus(): FoldersRegistryStatus {
         val list = ui.folders
         if (list.isEmpty()) return FoldersRegistryStatus()
@@ -887,13 +895,15 @@ class FoldersSession(
      * Runs inside `SyncWithTransport` on the live authenticated `PlHttpClient` (after mark
      * confirmation). Checks `"folder"` and `"folder_photos"` capabilities in one status read,
      * refreshes `/supported` and `/facets`, scans, probes photo headers out-of-lock, delivers
-     * closed 5-minute folder segments, and synchronizes shared photo collections.
+     * closed 5-minute folder segments, and synchronizes shared photo collections. [onTakenIn] runs
+     * each time the journal has taken something in and this side has saved that.
      */
     fun deliverStage(
         client: PlHttpClient,
         pairingCurrent: () -> Boolean,
         clientCertFingerprint: String,
         statusKey: String = clientCertFingerprint,
+        onTakenIn: () -> Unit = {},
     ): FolderStageResult {
         if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
         if (switchesUnreadable()) return FolderStageResult.CLEAN
@@ -1045,13 +1055,14 @@ class FoldersSession(
             when (reply) {
                 FolderUploadReply.AuthStop -> return FolderStageResult.AUTH_STOP
                 is FolderUploadReply.Outcome -> {
-                    checks.blocking(15) {
+                    val recorded = checks.blocking(15) {
                         reply.metadataAck?.let { ack ->
                             engine.applyPhotoMetadataAck(delivery.folderId, ack)
                         }
                         engine.recordOutcome(delivery, reply.outcome, stagedSourceHashes)
                         publishLocked()
                     }
+                    if (recorded != null && reply.tookIn) onTakenIn()
                     when (reply.outcome) {
                         DeliveryOutcome.Hold -> {
                             hadRetryable = true
@@ -1070,7 +1081,7 @@ class FoldersSession(
         // 5. Synchronize shared folder-photo collections when journal supports `folder_photos`.
         var morePhotosWanted = false
         if (folderPhotosCapability == true) {
-            val photoOutcome = syncFolderPhotos(client, pairingCurrent)
+            val photoOutcome = syncFolderPhotos(client, pairingCurrent, onTakenIn)
             morePhotosWanted = photoOutcome.moreWanted
             when (photoOutcome.result) {
                 FolderStageResult.AUTH_STOP -> return FolderStageResult.AUTH_STOP
@@ -1113,6 +1124,7 @@ class FoldersSession(
     private fun syncFolderPhotos(
         client: PlHttpClient,
         pairingCurrent: () -> Boolean,
+        onTakenIn: () -> Unit,
     ): PhotoSyncStageOutcome {
         if (switchesUnreadable()) return PhotoSyncStageOutcome(FolderStageResult.CLEAN, moreWanted = false)
         var hadRetryable = false
@@ -2067,7 +2079,10 @@ class FoldersSession(
                                             when (commitOutcome) {
                                                 PhotoLeaseCommitOutcome.PAIRING_LEFT ->
                                                     return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                                                PhotoLeaseCommitOutcome.APPLIED -> if (isReceipt) uploadedThisSync++
+                                                PhotoLeaseCommitOutcome.APPLIED -> if (uploadOutcome is PhotoUploadOutcome.Receipt) {
+                                                    uploadedThisSync++
+                                                    if (uploadOutcome.tookIn) onTakenIn()
+                                                }
                                                 PhotoLeaseCommitOutcome.UNMATCHED, PhotoLeaseCommitOutcome.TIMED_OUT -> {
                                                     hadRetryable = true
                                                     folderDeliveryStopped = true

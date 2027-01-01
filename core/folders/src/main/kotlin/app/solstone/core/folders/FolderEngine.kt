@@ -4574,25 +4574,33 @@ class FolderEngine(
 
     fun waitingSnapshot(): FolderWaitingSnapshot {
         val windowEnds = ArrayList<Long>()
+        val heldWindowEnds = ArrayList<Long>()
         var eligiblePhotos = 0
+        var heldPhotos = 0
         for (f in folders) {
-            if (f.canDeliverPending() && f.attention == null) {
-                for (ev in f.pending) {
-                    if (ev.id !in awaitingClassification) {
-                        windowEnds.add(ev.windowEndMs)
-                    }
+            if (f.mode == FolderMode.OFF) continue
+            val canDeliver = f.canDeliverPending() && f.attention == null
+            for (ev in f.pending) {
+                if (canDeliver && ev.id !in awaitingClassification) {
+                    windowEnds.add(ev.windowEndMs)
+                } else {
+                    heldWindowEnds.add(ev.windowEndMs)
                 }
             }
-            if (f.sharedPhotoPathLocal() && f.mode == FolderMode.ON && f.attention == null) {
-                val ps = photoStates[f.id]
-                if (ps != null && !ps.journalPaused && ps.lastStatus?.state != PhotoCollectionState.OFF) {
+            val ps = photoStates[f.id]
+            if (ps != null && f.sharedPhotoPathLocal() && ps.lastStatus?.state != PhotoCollectionState.OFF) {
+                if (f.mode == FolderMode.ON && f.attention == null && !ps.journalPaused) {
                     eligiblePhotos += ps.eligiblePendingWantedCount()
+                } else {
+                    heldPhotos += ps.eligiblePendingWantedCount()
                 }
             }
         }
         return FolderWaitingSnapshot(
             pendingWindowEndMs = windowEnds,
             eligiblePhotoWantedCount = eligiblePhotos,
+            heldWindowEndMs = heldWindowEnds,
+            heldPhotoWantedCount = heldPhotos,
         )
     }
 

@@ -55,6 +55,7 @@ internal fun <T, C> syncWithTransport(
     receiptCurrent: () -> Boolean = { true },
     statusKey: String = attempt?.pairing?.clientCertFingerprint.orEmpty(),
     glowStage: ((PlHttpClient, () -> Boolean) -> app.solstone.core.observer.GlowResult)? = null,
+    onTakenIn: () -> Unit = {},
 ): SyncOutcome where C : PlHttpClient, C : Closeable {
     val legs = attempt ?: JournalAttempt.untracked(PairingGeneration("", ""))
     val client = try {
@@ -153,6 +154,7 @@ internal fun <T, C> syncWithTransport(
                     postScreenshots = postScreenshots,
                     obsidianCurrent = obsidianCurrent,
                     screenshotsCurrent = screenshotsCurrent,
+                    onTakenIn = onTakenIn,
                 )
                 val foldersResult = foldersStage?.invoke(c, pairingCurrent)
                 when (foldersResult) {

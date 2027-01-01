@@ -38,6 +38,8 @@ sealed class FolderUploadReply {
     data class Outcome(
         val outcome: DeliveryOutcome,
         val metadataAck: MetadataAck? = null,
+        /** The journal has some of this window. A window it is removing finishes here without that. */
+        val tookIn: Boolean = false,
     ) : FolderUploadReply()
 
     data object AuthStop : FolderUploadReply()
@@ -281,11 +283,11 @@ fun classifyFolderIngestResponse(status: Int, bodyText: String): FolderUploadRep
             // without failing an accepted 200 OK folder delivery into Hold.
             val metadataAck = json?.get("metadata_ack")?.let { MetadataAck.fromJson(it) }
             when (statusWord) {
-                "duplicate" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered, metadataAck)
+                "duplicate" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered, metadataAck, tookIn = true)
                 "ok" -> if (refusedPaths.isEmpty()) {
-                    FolderUploadReply.Outcome(DeliveryOutcome.Delivered, metadataAck)
+                    FolderUploadReply.Outcome(DeliveryOutcome.Delivered, metadataAck, tookIn = true)
                 } else {
-                    FolderUploadReply.Outcome(DeliveryOutcome.DeliveredWithRefusedContent(refusedPaths), metadataAck)
+                    FolderUploadReply.Outcome(DeliveryOutcome.DeliveredWithRefusedContent(refusedPaths), metadataAck, tookIn = true)
                 }
                 else -> FolderUploadReply.Outcome(DeliveryOutcome.Hold)
             }
@@ -293,14 +295,16 @@ fun classifyFolderIngestResponse(status: Int, bodyText: String): FolderUploadRep
         409 -> {
             val reason = (json?.get("reason_code") as? String)?.lowercase(Locale.ROOT)
             when (reason) {
-                "segment_removed", "duplicate", "collision" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered)
+                "duplicate", "collision" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered, tookIn = true)
+                "segment_removed" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered)
                 else -> FolderUploadReply.Outcome(DeliveryOutcome.Hold)
             }
         }
         400 -> {
             val reason = (json?.get("reason_code") as? String)?.lowercase(Locale.ROOT)
             when (reason) {
-                "segment_removed", "duplicate", "collision" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered)
+                "duplicate", "collision" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered, tookIn = true)
+                "segment_removed" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered)
                 "folder_file_invalid" -> FolderUploadReply.Outcome(DeliveryOutcome.AllFilesRefused(refusedPaths))
                 "folder_ahead" -> FolderUploadReply.Outcome(DeliveryOutcome.Hold)
                 "folder_invalid" -> FolderUploadReply.Outcome(DeliveryOutcome.InvalidPermanent)

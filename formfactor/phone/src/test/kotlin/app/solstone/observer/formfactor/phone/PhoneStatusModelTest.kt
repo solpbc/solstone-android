@@ -254,6 +254,37 @@ class PhoneStatusModelTest {
     }
 
     @Test
+    fun aJournalThatHasTakenNothingInIsOnlyConnected() {
+        val now = at(2026, 10, 25, 15, 0)
+        val connected = phoneText("android.source.connected")
+        val nothingWaiting = phoneText("android.status.nothing.waiting.sync")
+        val fresh = ready(journalTookIn = false)
+        assertEquals(StatusPillKind.CONNECTED, statusPillKind(fresh, now, ny))
+        val pane = statusPaneCopy(fresh, now, ny)!!
+        assertEquals(connected, pane.lead)
+        assertEquals(listOf(nothingWaiting), pane.lines)
+
+        // Something kept here that can't go yet leaves only the connection to say, before or after the first delivery.
+        for (tookIn in listOf(false, true)) {
+            for (unknown in listOf(false, true)) {
+                val holding = ready(journalTookIn = tookIn, unknownPresent = unknown).copy(holdsBack = true)
+                assertEquals(StatusPillKind.CONNECTED, statusPillKind(holding, now, ny))
+                val held = statusPaneCopy(holding, now, ny)!!
+                assertEquals(connected, held.lead)
+                assertTrue(held.lines.isEmpty())
+            }
+        }
+
+        // What needs the owner, or an update, still comes first.
+        val both = fresh.copy(holdsBack = true)
+        assertEquals(phoneText("android.status.imports.need"), statusPaneCopy(both, now, ny, importsNeedYou = true)!!.lead)
+        assertEquals(
+            phoneText("android.status.journal.needs.update"),
+            statusPaneCopy(both.copy(calendarHeldForJournal = true), now, ny)!!.lead,
+        )
+    }
+
+    @Test
     fun journalVersionDisplayTextFormatsExpectedCopy() {
         assertEquals("unknown", journalVersionDisplayText(null))
         assertEquals(
@@ -451,6 +482,7 @@ class PhoneStatusModelTest {
         online: Boolean = true,
         paired: Boolean = true,
         calendarHeldForJournal: Boolean = false,
+        journalTookIn: Boolean = true,
     ) = PhoneStatusModel(
         paired = paired,
         online = online,
@@ -461,6 +493,7 @@ class PhoneStatusModelTest {
         audioAwaitingCustody = audioAwaitingCustody,
         unknownPresent = unknownPresent,
         calendarHeldForJournal = calendarHeldForJournal,
+        journalTookIn = journalTookIn,
     )
 
     private fun supportOf(model: PhoneStatusModel): String =

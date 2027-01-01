@@ -100,6 +100,7 @@ private fun capturedStatusState(
                 unknownJournals = unknownJournals,
                 refused = refused,
                 networkPresent = networkPresent,
+                journalTookIn = paired,
             ),
             waiting = waiting,
         ),

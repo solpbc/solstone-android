@@ -33,6 +33,7 @@ import app.solstone.core.identity.JournalConfirmationStore
 import app.solstone.platform.identity.file.AndroidKeyStoreProtector
 import app.solstone.platform.identity.file.PairingBoundary
 import app.solstone.platform.identity.file.FileJournalConfirmationStore
+import app.solstone.platform.identity.file.FileJournalDeliveryStore
 import app.solstone.platform.identity.file.FilePairingRefusalStore
 import app.solstone.platform.identity.file.FileRefusalRecordStore
 import app.solstone.core.pl.HandshakeGuard
@@ -69,6 +70,8 @@ data class SyncStores(
     val journalBrowserOrigins: JournalBrowserOriginKeeper? = null,
     /** True when the host app offers the newer, keyed pairing. */
     val keyedEnabled: Boolean = false,
+    /** The journal that last took something in from this device. One per process. */
+    val journalDeliveryStore: FileJournalDeliveryStore? = null,
     internal val keyedJournalOverride: KeyedJournal? = null,
 ) {
     fun keyedJournal(): KeyedJournal =
@@ -296,6 +299,8 @@ private object SyncStoresHolder {
     @Volatile
     private var pairingRefusalStore: FilePairingRefusalStore? = null
     @Volatile
+    private var journalDeliveryStore: FileJournalDeliveryStore? = null
+    @Volatile
     private var handshakeGuard: HandshakeGuard? = null
     @Volatile
     private var pairingMigrationOwner: PairingMigrationOwner? = null
@@ -332,6 +337,12 @@ private object SyncStoresHolder {
         pairingRefusalStore ?: synchronized(this) {
             pairingRefusalStore ?: FilePairingRefusalStore(File(dir, "pairing_refusal.json"))
                 .also { pairingRefusalStore = it }
+        }
+
+    fun getJournalDeliveryStore(dir: File): FileJournalDeliveryStore =
+        journalDeliveryStore ?: synchronized(this) {
+            journalDeliveryStore ?: FileJournalDeliveryStore(File(dir, "journal_delivery.json"))
+                .also { journalDeliveryStore = it }
         }
 
     fun getHandshakeGuard(dir: File, publisher: PairingPublisher, refusalStore: PairingRefusalStore): HandshakeGuard =
@@ -454,6 +465,7 @@ private object SyncStoresHolder {
         jiCoordinator = null
         journalConfirmationStore = null
         pairingRefusalStore = null
+        journalDeliveryStore = null
         handshakeGuard = null
         pairingMigrationOwner = null
         pushCoordinator = null
@@ -505,5 +517,6 @@ fun syncStores(context: Context): SyncStores {
         handshakeGuard = SyncStoresHolder.getHandshakeGuard(dir, graph, SyncStoresHolder.getPairingRefusalStore(dir)),
         journalBrowserOrigins = SyncStoresHolder.getJournalBrowserOrigins(dir),
         keyedEnabled = keyedEnabled,
+        journalDeliveryStore = SyncStoresHolder.getJournalDeliveryStore(dir),
     )
 }

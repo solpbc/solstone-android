@@ -168,7 +168,7 @@ class ColdGapStatusTest {
             assertFalse(cleared.unknownPresent)
             assertFalse(cleared.technicalDetails.contains("unknown items kept="))
             val statusCleared = phoneStatusSnapshotOf(
-                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()),
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList(), journalTookIn = true),
                 registered = emptyList(),
                 awaitingMarkConfirmation = false,
                 recoveryCompleted = true,
@@ -185,7 +185,7 @@ class ColdGapStatusTest {
     }
 
     @Test
-    fun unreadableGapStoreFailsClosedAndFreshInstallIsAllCaughtUp() {
+    fun unreadableGapStoreFailsClosedAndNothingKeptIsAllCaughtUpOnceSomethingWentIn() {
         val root = Files.createTempDirectory("gap-unreadable").toFile()
         try {
             val files = File(root, "files").apply { mkdirs() }
@@ -220,7 +220,7 @@ class ColdGapStatusTest {
             assertFalse(freshCold.unknownPresent)
             assertEquals("not run", freshCold.gapTechnicalDetails)
             val freshStatus = phoneStatusSnapshotOf(
-                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()),
+                backlog = HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList(), journalTookIn = true),
                 registered = emptyList(),
                 awaitingMarkConfirmation = false,
                 recoveryCompleted = true,
@@ -230,6 +230,11 @@ class ColdGapStatusTest {
             val freshPane = statusPaneCopy(freshStatus, now, zone)!!
             assertEquals("all caught up", freshPane.lead)
             assertEquals(listOf("everything is in your journal"), freshPane.lines)
+
+            // Nothing is unknown here either, but the journal hasn't taken anything in.
+            val newlyPaired = statusPaneCopy(freshStatus.copy(journalTookIn = false), now, zone)!!
+            assertEquals("connected", newlyPaired.lead)
+            assertEquals(listOf("nothing waiting to sync"), newlyPaired.lines)
 
             // A piece of a Garmin's glow that came damaged is kept here, and nothing asks for the owner.
             assertTrue(coldPhoneStatus(fresh, File(root, "cache"), now, zone, damagedGlows = 1).unknownPresent)

@@ -96,6 +96,7 @@ internal fun drainSegments(
     receiptCurrent: () -> Boolean = { true },
     obsidianCurrent: () -> Boolean = { true },
     screenshotsCurrent: (String?) -> Boolean = { true },
+    onTakenIn: () -> Unit = {},
 ): DrainReport {
     val syncState = store.syncState()
     val priorLastSuccessAt = syncState?.lastSuccessAt
@@ -140,6 +141,7 @@ internal fun drainSegments(
                 receiptCurrent = receiptCurrent,
                 obsidianCurrent = obsidianCurrent,
                 screenshotsCurrent = screenshotsCurrent,
+                onTakenIn = onTakenIn,
             )
         ) {
             failedThisRun = true
@@ -182,6 +184,7 @@ internal fun drainSegments(
             receiptCurrent = receiptCurrent,
             obsidianCurrent = obsidianCurrent,
             screenshotsCurrent = screenshotsCurrent,
+            onTakenIn = onTakenIn,
         )
     }
 
@@ -230,6 +233,7 @@ private fun drainBatches(
     receiptCurrent: () -> Boolean,
     obsidianCurrent: () -> Boolean,
     screenshotsCurrent: (String?) -> Boolean,
+    onTakenIn: () -> Unit,
 ): Boolean {
     var failed = false
     val logPrefix = if (isWatch) "watch " else ""
@@ -310,7 +314,10 @@ private fun drainBatches(
 
                 when (actions.getValue(segment.id)) {
                     is DrainAction.Skip -> {
-                        confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
+                        val reason = confirmThenRemove(store, finisher, segment, log, receiptCurrent)
+                        if (reason == null) {
+                            onTakenIn()
+                        } else {
                             failed = true
                             state.lastFailureAt = now()
                             state.lastErrorReason = reason
@@ -340,11 +347,11 @@ private fun drainBatches(
                             state.pairingLeft = true
                             break
                         }
+                        var tookIn = false
                         val result = try {
-                            resolveIngestOutcomes(
-                                uploading,
-                                ingest(uploading) { file -> openPayload(segment, file) },
-                            )
+                            val outcomes = ingest(uploading) { file -> openPayload(segment, file) }
+                            tookIn = outcomes.any(::journalTookIn)
+                            resolveIngestOutcomes(uploading, outcomes)
                         } catch (e: RelayWebSocketClosedException) {
                             throw e
                         } catch (e: FileNotFoundException) {
@@ -371,10 +378,13 @@ private fun drainBatches(
                         when (result) {
                             is SegmentSyncResult.Uploaded,
                             is SegmentSyncResult.JournalRemoved -> {
-                                confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
+                                val reason = confirmThenRemove(store, finisher, segment, log, receiptCurrent)
+                                if (reason != null) {
                                     failed = true
                                     state.lastFailureAt = now()
                                     state.lastErrorReason = reason
+                                } else if (tookIn) {
+                                    onTakenIn()
                                 }
                             }
                             is SegmentSyncResult.Retry -> {
@@ -417,6 +427,15 @@ private fun drainBatches(
         if (state.halted || state.pairingLeft || (isWatch && failed)) break
     }
     return failed
+}
+
+/**
+ * A segment can also finish when the journal took none of it: it is being removed there, or there
+ * was nothing to send. Neither put anything in the journal.
+ */
+private fun journalTookIn(outcome: IngestOutcome): Boolean = when (outcome) {
+    is IngestOutcome.Accepted, is IngestOutcome.Duplicate, is IngestOutcome.Collision -> true
+    else -> false
 }
 
 private fun drainActionId(action: DrainAction): String =

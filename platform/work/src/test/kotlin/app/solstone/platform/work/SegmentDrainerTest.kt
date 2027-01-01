@@ -2171,6 +2171,62 @@ class SegmentDrainerTest {
         assertFalse(Files.exists(mixedDir))
     }
 
+    @Test
+    fun aSegmentCountsAsTakenInOnlyWhenTheJournalHasItAndItIsFinishedHere() {
+        val audio = BundleFile("audio", "a.bin", "a".repeat(64), 1, "application/octet-stream", 1, 2)
+        val photo = BundleFile("photo", "b.bin", "b".repeat(64), 1, "image/jpeg", 1, 2)
+        fun receipt(file: BundleFile) =
+            IngestDescriptors.Listed(listOf(IngestFileDescriptor(file.name, file.name, file.byteSize, file.sha256, "written")))
+        val removed = IngestOutcome.Rejected(500, """{"status":"error","reason_code":"segment_removed"}""")
+
+        fun takenIn(
+            files: List<BundleFile>,
+            vararg outcomes: IngestOutcome,
+            needsUpload: Boolean = true,
+            spoil: (Path) -> Unit = {},
+        ): List<QueueState> {
+            val fixture = TestFixture()
+            val (row, dir) = fixture.createSegment("a", files = files)
+            spoil(dir)
+            val seen = mutableListOf<QueueState>()
+            drainSegments(
+                store = fixture.store,
+                reconcile = { manifests, _ -> manifests.map { ReconcileVerdict(it.key, needsUpload) } },
+                ingest = { _, _ -> outcomes.toList() },
+                openPayload = openBytes,
+                now = { NOW },
+                log = fixture.store::log,
+                finisher = fixture.finisher,
+                onTakenIn = {
+                    assertFalse(Files.exists(dir), "the copy here goes first")
+                    seen += fixture.store.row(row.id).state
+                },
+            )
+            return seen
+        }
+
+        val once = listOf(QueueState.EVICTED)
+        assertEquals(once, takenIn(listOf(audio), IngestOutcome.Accepted("srv", receipt(audio))))
+        assertEquals(once, takenIn(listOf(audio), IngestOutcome.Duplicate("srv", receipt(audio))))
+        assertEquals(once, takenIn(listOf(audio), IngestOutcome.Collision("srv", receipt(audio))))
+        assertEquals(once, takenIn(listOf(audio, photo), removed, IngestOutcome.Accepted("srv", receipt(photo))))
+        assertEquals(once, takenIn(listOf(audio), needsUpload = false), "the listing proved that the journal has it")
+
+        // These finish here or wait, and the journal took nothing in.
+        assertEquals(emptyList(), takenIn(listOf(audio), removed))
+        assertEquals(emptyList(), takenIn(emptyList()))
+        assertEquals(emptyList(), takenIn(listOf(audio), IngestOutcome.Accepted("srv", IngestDescriptors.Absent)))
+        for (status in listOf(401, 403, 422, 503)) {
+            assertEquals(emptyList(), takenIn(listOf(audio), IngestOutcome.Rejected(status, "{}")), "$status")
+        }
+        assertEquals(emptyList(), takenIn(listOf(audio), IngestOutcome.Failed("calendar_note_invalid")))
+        assertEquals(
+            emptyList(),
+            takenIn(listOf(audio), needsUpload = false, spoil = { Files.delete(it.resolve("manifest")) }),
+            "nothing is finished here yet",
+        )
+    }
+
     private fun httpReturning(response: HttpResponse) = object : PlHttpClient {
         override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse = response
     }

@@ -594,6 +594,16 @@ private fun sync(
             }
         }
         var importOnlyRetry = false
+        // One write a run is enough: status only needs the journal that last took something in.
+        // Imports keep their own record of that.
+        var deliveryRecorded = false
+        val onTakenIn: () -> Unit = {
+            val record = stores.journalDeliveryStore
+            if (record != null && !deliveryRecorded) {
+                deliveryRecorded = record.record(instanceId, now())
+                if (!deliveryRecorded) workerLog("w", "journal delivery not recorded", null)
+            }
+        }
         fun <T> deliver(
             transport: T,
             attempt: JournalAttempt,
@@ -682,13 +692,13 @@ private fun sync(
                 },
                 glowStage = { connected, pairingNow ->
                     glowHost?.deliverGlow(
-                        connected, attemptPairing.clientCertFingerprint, pairingNow,
+                        connected, attemptPairing.clientCertFingerprint, onTakenIn, pairingNow,
                     ) ?: app.solstone.core.observer.GlowResult.CLEAN
                 },
                 foldersStage = { connected, pairingNow ->
                     val source = app.solstone.platform.folders.FoldersRuntimes.current
                         ?: (context?.applicationContext as? app.solstone.platform.folders.FoldersWorkerHost)?.foldersSessionForWork()
-                    source?.deliverStage(connected, pairingNow, attemptPairing.clientCertFingerprint, statusKey)
+                    source?.deliverStage(connected, pairingNow, attemptPairing.clientCertFingerprint, statusKey, onTakenIn)
                         ?: app.solstone.platform.folders.FolderStageResult.CLEAN
                 },
                 onCalendarCapability = capabilityDb?.let { calendarDb ->
@@ -704,6 +714,7 @@ private fun sync(
                     }
                 },
                 onImportOnlyRetry = { importOnlyRetry = true },
+                onTakenIn = onTakenIn,
             )
 
         fun legacy(credentials: SyncCredentials.Ready): SyncOutcome =

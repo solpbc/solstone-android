@@ -209,6 +209,9 @@ fun buildObserverFlavor(
             stores.displayPairing(includeOfflineKeyed = true)?.takeIf { it.keyed }
                 ?.let { it.pairing.instanceId to it.caChainFingerprint }
         },
+        lastDelivery = { stores.journalDeliveryStore?.last() },
+        foldersHoldBack = hostHooks::foldersHoldBack,
+        glowsHoldBack = { glowHost?.holdsBackGlows() == true },
     )
     return SharedObserverFlavor(
         controller = controller,

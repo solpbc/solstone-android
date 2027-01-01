@@ -32,6 +32,7 @@ interface ObserverHostHooks {
     fun foldersHasAccess(): Boolean = true
     fun foldersPaused(): Boolean = false
     fun foldersPending(): Int = 0
+    fun foldersHoldBack(): Boolean = false
 
     companion object {
         val NoOp: ObserverHostHooks = object : ObserverHostHooks {}

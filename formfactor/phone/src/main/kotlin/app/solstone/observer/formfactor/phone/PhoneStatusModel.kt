@@ -134,6 +134,10 @@ data class PhoneStatusModel(
     val pairingUnfinished: Boolean = false,
     /** Non-null when `source-wishes` exists on disk and cannot be read; all sources failed closed. */
     val unreadableSwitches: WishStoreState.Unreadable? = null,
+    /** The paired journal is the one that last took something in from this device. False when unknown. */
+    val journalTookIn: Boolean = false,
+    /** Something here can't go yet, and no count or held line says so. Status then says only that it's connected. */
+    val holdsBack: Boolean = false,
 ) {
     val switchesUnreadable: Boolean
         get() = unreadableSwitches != null
@@ -346,7 +350,9 @@ fun statusPaneCopy(
         effectiveImportsNeedYou -> phoneText("android.status.imports.need")
         effectiveImportsReview > 0 -> phoneText("android.status.ready.to.review.lead", "count" to (effectiveImportsReview))
         anyHeldForJournal -> phoneText("android.status.journal.needs.update")
+        model.holdsBack -> phoneText("android.source.connected")
         model.unknownPresent || model.switchesUnreadable -> phoneText("android.status.nothing.waiting.sync")
+        !model.journalTookIn -> phoneText("android.source.connected")
         else -> phoneText("android.status.all.caught.up")
     }
     val lead = when (summary.lead) {
@@ -375,7 +381,8 @@ fun statusPaneCopy(
                     if (model.glowsHeldForJournal) lines += GLOWS_HELD_SUB
                     if (effectiveImportsHeldForJournal) lines += IMPORTS_HELD_SUB
                 }
-                model.unknownPresent || model.switchesUnreadable -> Unit
+                model.holdsBack || model.unknownPresent || model.switchesUnreadable -> Unit
+                !model.journalTookIn -> lines += phoneText("android.status.nothing.waiting.sync")
                 else -> lines += phoneText("android.status.everything.journal")
             }
             StatusPillKind.SYNCING -> if (model.pendingCount > 0) {

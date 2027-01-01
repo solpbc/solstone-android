@@ -72,7 +72,11 @@ sealed class PhotoRouteOutcome<out T> {
 
 /** Structured outcome of `POST /app/devices/ingest` (`source = "photos"`). */
 sealed class PhotoUploadOutcome {
-    data class Receipt(val ack: PixelReceiptAck) : PhotoUploadOutcome()
+    data class Receipt(val ack: PixelReceiptAck) : PhotoUploadOutcome() {
+        /** A receipt that names no place in the journal settles a photo the journal left out. */
+        val tookIn: Boolean get() = ack.coordinate != null
+    }
+
     data class NotWanted(val reasonCode: String?) : PhotoUploadOutcome()
     data class Hold(val statusCode: Int?, val reasonCode: String?) : PhotoUploadOutcome()
     data class Attention(val statusCode: Int?, val reasonCode: String?) : PhotoUploadOutcome()

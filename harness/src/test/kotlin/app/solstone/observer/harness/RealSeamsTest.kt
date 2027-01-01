@@ -18,7 +18,9 @@ import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.JournalVersionFreshness
 import app.solstone.core.pl.JournalVersionRefreshCoordinator
 import app.solstone.core.pl.PlHttpClient
+import app.solstone.platform.identity.file.JournalDelivery
 import app.solstone.platform.persistence.room.EventRow
+import app.solstone.platform.persistence.room.ImportLastDelivery
 import app.solstone.platform.persistence.room.SegmentDao
 import app.solstone.platform.persistence.room.SegmentDaoWithoutIntake
 import app.solstone.platform.persistence.room.SegmentFileRow
@@ -334,6 +336,89 @@ class RealSeamsTest {
         assertEquals(4, status.pendingCount)
         assertEquals(setOf("audio", "glow"), status.pendingSourceIds.toSet())
         assertEquals(true, status.activelyTransferring)
+    }
+
+    @Test
+    fun onlyTheJournalThatLastTookSomethingInHasIt() {
+        var paired: String? = "journal-a"
+        var record: JournalDelivery? = null
+        var imported: ImportLastDelivery? = null
+        // Rows that went to some journal before this was kept don't say which one, so they decide nothing.
+        val dao = object : TestSegmentDao() {
+            override fun segmentsByState(state: QueueState): List<SegmentRow> = error("no segment row is asked")
+        }
+        fun tookIn() = RealBacklogStatusReader(
+            dao = dao,
+            plStatus = { HarnessPlStatus.Reachable(200) },
+            currentJournalId = { paired },
+            imports = {
+                HarnessImportBacklog(
+                    pendingCount = 0,
+                    attentionCount = 0,
+                    pairingIncomplete = false,
+                    refused = false,
+                    gate = app.solstone.platform.work.ImportVersionGate.SUPPORTED,
+                    sending = false,
+                    lastDelivery = imported,
+                    currentInstanceId = paired,
+                )
+            },
+            lastDelivery = { record },
+        ).read().journalTookIn
+
+        assertEquals(false, tookIn())
+        // Someone connected before this was kept: an import already names the journal that took it.
+        imported = ImportLastDelivery(at = 10, instanceId = "journal-a")
+        assertEquals(true, tookIn())
+        record = JournalDelivery("journal-a", 20)
+        assertEquals(true, tookIn())
+
+        paired = "journal-b"
+        assertEquals(false, tookIn())
+        record = JournalDelivery("journal-b", 30)
+        assertEquals(true, tookIn())
+        // Back again. What went to the other journal isn't in this one, whatever the older import says.
+        paired = "journal-a"
+        assertEquals(false, tookIn())
+        imported = ImportLastDelivery(at = 40, instanceId = "journal-a")
+        assertEquals(true, tookIn())
+        paired = null
+        assertEquals(false, tookIn())
+    }
+
+    @Test
+    fun whatASourceCantSendYetHoldsStatusBack() {
+        fun read(
+            obsidian: Boolean? = null,
+            screenshots: Boolean? = null,
+            folders: Boolean = false,
+            glows: Boolean = false,
+            waiting: Set<String> = emptySet(),
+        ) = RealBacklogStatusReader(
+            dao = object : TestSegmentDao() {
+                override fun pendingCount(stream: String, homeInstanceId: String?): Int = if (stream in waiting) 1 else 0
+            },
+            plStatus = { HarnessPlStatus.Reachable(200) },
+            currentJournalId = { "journal-a" },
+            obsidianCapability = { obsidian },
+            screenshotsCapability = { screenshots },
+            foldersHoldBack = { folders },
+            glowsHoldBack = { glows },
+        ).read()
+
+        val notes = setOf(app.solstone.core.sources.OBSIDIAN_STREAM)
+        val shots = setOf(app.solstone.core.sources.SCREENSHOTS_STREAM)
+        assertEquals(true, read(obsidian = false, waiting = notes).holdsBack)
+        assertEquals(true, read(screenshots = false, waiting = shots).holdsBack)
+        assertEquals(true, read(folders = true).holdsBack)
+        assertEquals(true, read(glows = true).holdsBack)
+
+        // Nothing is kept, or what is here is counted as waiting.
+        assertEquals(false, read(obsidian = false, screenshots = false).holdsBack)
+        for (status in listOf(read(obsidian = true, waiting = notes), read(screenshots = null, waiting = shots))) {
+            assertEquals(false, status.holdsBack)
+            assertEquals(1, status.pendingCount)
+        }
     }
 
     @Test

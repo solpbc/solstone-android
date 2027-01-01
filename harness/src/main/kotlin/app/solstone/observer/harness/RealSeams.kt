@@ -50,6 +50,7 @@ import app.solstone.platform.pl.transport.conscrypt.defaultRelayPairDialer
 import app.solstone.platform.pl.transport.conscrypt.pairAndProbe as conscryptPairAndProbe
 import app.solstone.platform.pl.transport.conscrypt.pairOverRelay as conscryptPairOverRelay
 import app.solstone.core.identity.PairingPublisher
+import app.solstone.platform.identity.file.JournalDelivery
 import app.solstone.core.pl.HandshakeGuard
 import app.solstone.core.pl.JournalAttempt
 import app.solstone.core.pl.JournalVerdictListener
@@ -641,6 +642,8 @@ internal data class PendingBacklogCounts(
     val foldersPending: Int,
     val glowPending: Int,
     val importPending: Int,
+    /** Segments the journal is too old to take, which the counts above leave out. */
+    val segmentsHeldBack: Boolean = false,
 ) {
     val totalPending: Int
         get() = mainPending + calendarPending + obsidianPending + screenshotsPending + foldersPending + glowPending + watchPending + importPending
@@ -658,16 +661,20 @@ internal fun countPendingBacklog(
 ): PendingBacklogCounts {
     val rawCalendarPending = dao.pendingCount(CALENDAR_STREAM, instance)
     val calendarHeldForJournal = calendarHeld && rawCalendarPending > 0
+    val rawObsidianPending = dao.pendingCount(OBSIDIAN_STREAM, instance)
+    val rawScreenshotsPending = dao.pendingCount(SCREENSHOTS_STREAM, instance)
     return PendingBacklogCounts(
         mainPending = dao.pendingCount(MAIN_STREAM, instance),
         watchPending = dao.pendingCount(WATCH_STREAM, instance),
         calendarPending = if (calendarHeldForJournal) 0 else rawCalendarPending,
         calendarHeldForJournal = calendarHeldForJournal,
-        obsidianPending = if (obsidianSupported) dao.pendingCount(OBSIDIAN_STREAM, instance) else 0,
-        screenshotsPending = if (screenshotsSupported) dao.pendingCount(SCREENSHOTS_STREAM, instance) else 0,
+        obsidianPending = if (obsidianSupported) rawObsidianPending else 0,
+        screenshotsPending = if (screenshotsSupported) rawScreenshotsPending else 0,
         foldersPending = pendingFolders,
         glowPending = pendingGlows,
         importPending = pendingImports,
+        segmentsHeldBack = (!obsidianSupported && rawObsidianPending > 0) ||
+            (!screenshotsSupported && rawScreenshotsPending > 0),
     )
 }
 
@@ -740,6 +747,9 @@ class RealBacklogStatusReader(
     private val currentJournalId: () -> String? = { null },
     /** The keyed pairing's journal and its CA fingerprint, read only when there is no older pairing. */
     private val keyedJournal: () -> Pair<String, String>? = { null },
+    private val lastDelivery: () -> JournalDelivery? = { null },
+    private val foldersHoldBack: () -> Boolean = { false },
+    private val glowsHoldBack: () -> Boolean = { false },
 ) : BacklogStatusReader {
     override fun read(): HarnessBacklogStatus {
         val status = plStatus()
@@ -772,6 +782,12 @@ class RealBacklogStatusReader(
             pendingGlows = pendingGlows(),
             pendingImports = importBacklog?.pendingCount ?: 0,
         )
+        // Imports keep their own record of the last one a journal took. The newer of the two says which
+        // journal has what this device last sent: an older one may have missed what came after.
+        val newestDelivery = listOfNotNull(
+            lastDelivery(),
+            importBacklog?.lastDelivery?.let { JournalDelivery(it.instanceId, it.at) },
+        ).maxByOrNull { it.at }
         val pendingCount = counts.totalPending
         val transferring = activelyTransferring() || (importBacklog?.sending == true)
         val presented = present?.invoke(pendingCount, transferring)
@@ -796,6 +812,8 @@ class RealBacklogStatusReader(
             activelyTransferring = transferring,
             syncingLingers = presented?.syncingLingers ?: false,
             networkPresent = presented?.networkPresent ?: false,
+            journalTookIn = instance != null && newestDelivery?.instanceId == instance,
+            holdsBack = counts.segmentsHeldBack || foldersHoldBack() || glowsHoldBack(),
         )
         return if (presented != null) backlog.copy(connection = presented.connection) else backlog
     }

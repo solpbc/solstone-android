@@ -7,6 +7,8 @@ import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class FolderWaitingSnapshotTest {
     @Test
@@ -155,6 +157,18 @@ class FolderWaitingSnapshotTest {
             assertEquals(0, snap.sealedPendingCount(nowMs = windowEnd - 1L))
             assertEquals(1, snap.sealedPendingCount(nowMs = windowEnd))
 
+            // The paused folder and the one needing access keep theirs, and the one that is off keeps nothing.
+            assertEquals(2, snap.heldWindowEndMs.size)
+            assertFalse(snap.holdsBack(nowMs = windowEnd - 1L))
+            assertTrue(snap.holdsBack(nowMs = windowEnd))
+            engine.turnOffFolder(pausedId)
+            assertTrue(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
+            engine.turnOffFolder(attentionId)
+            val none = engine.waitingSnapshot()
+            assertFalse(none.holdsBack(nowMs = windowEnd))
+            // What can go is held too while the journal doesn't take folders.
+            assertTrue(none.holdsBack(nowMs = windowEnd, includeFolderSegments = false))
+
             // Turning off a folder clears photo attention state and excludes both pending items and photos.
             engine.setKinds(onId, noteKinds.copy(photos = true))
             engine.setPhotoPathOptedIn(onId, true)
@@ -172,8 +186,15 @@ class FolderWaitingSnapshotTest {
             )
             photoState.recordWantedBatch(ref, listOf(wanted))
             assertEquals(1, engine.waitingSnapshot().eligiblePhotoWantedCount)
+            assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
+            photoState.journalPaused = true
+            assertEquals(0, engine.waitingSnapshot().eligiblePhotoWantedCount)
+            assertTrue(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
+            photoState.journalPaused = false
             photoState.markWantedAttention("cand-1", "rev-1")
             assertEquals(0, engine.waitingSnapshot().eligiblePhotoWantedCount)
+            // One set aside for the owner isn't on its way, so it doesn't hold status back.
+            assertFalse(engine.waitingSnapshot().holdsBack(nowMs = windowEnd))
             engine.turnOffFolder(onId)
             assertEquals(true, photoState.attentionWantedRevisions.isEmpty())
             assertEquals(0, engine.waitingSnapshot().sealedPendingCount(nowMs = windowEnd))

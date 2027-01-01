@@ -363,6 +363,7 @@ private fun snapshot(
     awaitingMarkConfirmation: Boolean = false,
     unknownPresent: Boolean = false,
     calendarHeldForJournal: Boolean = false,
+    journalTookIn: Boolean = true,
 ): PhoneStatusSnapshot = PhoneStatusSnapshot(
     status = PhoneStatusModel(
         paired = paired,
@@ -374,6 +375,7 @@ private fun snapshot(
         audioAwaitingCustody = false,
         unknownPresent = unknownPresent,
         calendarHeldForJournal = calendarHeldForJournal,
+        journalTookIn = journalTookIn,
     ),
     waiting = waiting,
 )

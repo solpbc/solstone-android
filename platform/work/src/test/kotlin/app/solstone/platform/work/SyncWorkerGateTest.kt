@@ -44,9 +44,11 @@ import app.solstone.platform.identity.file.FileClientCredentialStore
 import app.solstone.platform.identity.file.FileEndpointStore
 import app.solstone.platform.identity.file.FileIdentityStore
 import app.solstone.platform.identity.file.FileJournalConfirmationStore
+import app.solstone.platform.identity.file.FileJournalDeliveryStore
 import app.solstone.platform.identity.file.FileJournalMarkStore
 import app.solstone.platform.identity.file.FileJournalVersionStore
 import app.solstone.platform.identity.file.FilePairingGraph
+import app.solstone.platform.identity.file.JournalDelivery
 import app.solstone.platform.identity.file.SecretProtector
 import app.solstone.platform.persistence.room.ConfirmedCopyFinisher
 import app.solstone.platform.persistence.room.EventRow
@@ -87,6 +89,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SyncWorkerGateTest {
@@ -451,6 +454,70 @@ class SyncWorkerGateTest {
         assertTrue(port == null || port.registeredVapidKeys.isEmpty())
         assertFalse(client.requests.any { it.path == "/api/push/register" })
         assertFalse(client.requests.any { it.path == "/api/push/vapid-key" })
+    }
+
+    @Test
+    fun aRunRecordsTheJournalThatTookSomethingInAndNothingElseDoes() {
+        val (base, graph, _) = createStores(enablePush = false)
+        val file = File(temp.newFolder(), "journal_delivery.json")
+        val stores = base.copy(journalDeliveryStore = FileJournalDeliveryStore(file))
+        fun pair(cert: String, id: String) {
+            graph.installOrReplace(testHome(cert, id), testCred(), DirectEndpoint("10.0.0.1", 7657), true)
+            confirmCurrentJournal(graph, stores.journalConfirmationStore, cert)
+        }
+        fun run(at: Long, ingest: HttpResponse? = null) {
+            val spoolDir = temp.newFolder()
+            val (drainStore, segmentIds) = setupSpoolAndDrainStore(spoolDir)
+            completeSyncRun(
+                openStores = { stores },
+                spoolDir = spoolDir,
+                drainStore = drainStore,
+                openClient = { _, _ ->
+                    MockPlHttpClient { method, path, body ->
+                        ingest?.takeIf { method == "POST" && path == INGEST_PATH } ?: standardMockResponses(method, path, body)
+                    }
+                },
+                localDescriptionProvider = { ClientReportedDescription("Phone", "1.0", "Android", appId = "app.solstone.phone") },
+                now = { at },
+            )
+            segmentIds.forEach { assertEquals(QueueState.EVICTED, drainStore.row(it).state) }
+        }
+        pair("sha256:cert-1", "home-1")
+        // The rows end up done, but the journal was removing those segments and took nothing in.
+        run(1_000L, HttpResponse(500, emptyMap(), """{"status":"error","reason_code":"segment_removed"}""".toByteArray()))
+        assertNull(stores.journalDeliveryStore?.last())
+        run(2_000L)
+        assertEquals(JournalDelivery("home-1", 2_000L), FileJournalDeliveryStore(file).last())
+        pair("sha256:cert-2", "home-2")
+        run(3_000L)
+        assertEquals(JournalDelivery("home-2", 3_000L), FileJournalDeliveryStore(file).last())
+    }
+
+    @Test
+    fun aRecordThatCantBeWrittenLeavesTheDeliveryAsItIs() {
+        val (base, graph, _) = createStores(enablePush = false)
+        graph.installOrReplace(testHome("sha256:cert-1"), testCred(), DirectEndpoint("10.0.0.1", 7657), true)
+        confirmCurrentJournal(graph, base.journalConfirmationStore, "sha256:cert-1")
+        val stores = base.copy(
+            journalDeliveryStore = FileJournalDeliveryStore(File(temp.newFolder(), "journal_delivery.json")) { _, _ ->
+                throw IOException("no space left")
+            },
+        )
+        val spoolDir = temp.newFolder()
+        val (drainStore, segmentIds) = setupSpoolAndDrainStore(spoolDir)
+        val client = MockPlHttpClient { method, path, body -> standardMockResponses(method, path, body) }
+        fun run() = completeSyncRun(
+            openStores = { stores },
+            spoolDir = spoolDir,
+            drainStore = drainStore,
+            openClient = { _, _ -> client },
+            localDescriptionProvider = { ClientReportedDescription("Phone", "1.0", "Android", appId = "app.solstone.phone") },
+        )
+        assertEquals(SyncOutcome.SUCCESS, run())
+        segmentIds.forEach { assertEquals(QueueState.EVICTED, drainStore.row(it).state) }
+        assertEquals(SyncOutcome.SUCCESS, run())
+        assertEquals(segmentIds.size, client.requests.count { it.method == "POST" && it.path == INGEST_PATH }, "each goes once")
+        assertNull(stores.journalDeliveryStore?.last())
     }
 
     @Test
@@ -916,19 +983,23 @@ class SyncWorkerGateTest {
 
     @Test
     fun keyedGlowDeliversOnlyWhenSupportedAndRetainsAnUnconfirmedFinish() {
-        val (stores, _, _) = createStores()
+        val record = FileJournalDeliveryStore(File(temp.newFolder(), "journal_delivery.json"))
+        val stores = createStores().first.copy(journalDeliveryStore = record)
         val spool = temp.newFolder()
-        val (store, _) = setupSpoolAndDrainStore(spool)
+        // Only a glow here, so only a glow can be what the journal took in.
+        val store = FakeDrainStore()
         val root = temp.newFolder()
         val queue = GlowDelivery(root)
         val host = object : GlowWorkerHost {
             override fun pendingGlows() = queue.pending()
             override fun glowsHeldForJournal() = queue.heldForJournal()
-            override fun deliverGlow(client: PlHttpClient, fingerprint: String, current: () -> Boolean):
-                app.solstone.core.observer.GlowResult {
+            override fun holdsBackGlows() = false
+            override fun deliverGlow(
+                client: PlHttpClient, fingerprint: String, onTakenIn: () -> Unit, current: () -> Boolean,
+            ): app.solstone.core.observer.GlowResult {
                 assertEquals("sha256:device", fingerprint)
                 queue.pair(fingerprint)
-                return queue.sync(client, fingerprint, current)
+                return queue.sync(client, fingerprint, onTakenIn, current)
             }
         }
         var supported = false
@@ -974,11 +1045,13 @@ class SyncWorkerGateTest {
         assertEquals(listOf("part", "finish"), uploads)
         assertFalse(active.current())
         assertEquals(1, queue.pending())
+        assertNull(record.last())
         retire = false
         active = admission(http)
         run()
         assertEquals("finish", uploads.last())
         assertEquals(0, queue.pending())
+        assertEquals("keyed", record.last()?.instanceId)
         active.close()
     }
 

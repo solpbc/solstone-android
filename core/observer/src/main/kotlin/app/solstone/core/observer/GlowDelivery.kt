@@ -261,7 +261,13 @@ class GlowDelivery(
         }
     }
 
-    @Synchronized fun sync(client: PlHttpClient, key: String, current: () -> Boolean): GlowResult {
+    /** [onTakenIn] runs each time the journal has a whole glow, once it is done with here. */
+    @Synchronized fun sync(
+        client: PlHttpClient,
+        key: String,
+        onTakenIn: () -> Unit = {},
+        current: () -> Boolean,
+    ): GlowResult {
         val generation = synchronized(monitor) { epoch }
         fun valid() = current() && synchronized(monitor) { epoch == generation && key == peer }
         if (!valid()) return GlowResult.CHANGED
@@ -351,7 +357,7 @@ class GlowDelivery(
                 if (!watch && dir.resolve("parts/watch").exists()) continue
                 if (!opus && dir.resolve("parts/opus").exists()) continue
                 val result = try {
-                    send(dir, client, version, ::valid)
+                    send(dir, client, version, onTakenIn, ::valid)
                 } catch (_: BrokenGlow) {
                     // It stays here, still waiting. The others can go.
                     continue
@@ -383,7 +389,13 @@ class GlowDelivery(
         return GlowResult.CHANGED
     }
 
-    private fun send(dir: File, client: PlHttpClient, version: String, current: () -> Boolean): GlowResult {
+    private fun send(
+        dir: File,
+        client: PlHttpClient,
+        version: String,
+        onTakenIn: () -> Unit,
+        current: () -> Boolean,
+    ): GlowResult {
         val parts = dir.resolve("parts")
         val finish = parts.resolve("finish")
         val count = glowPartCount(glowBytes(finish))
@@ -457,6 +469,7 @@ class GlowDelivery(
                     GlowCapture.retireSealed(root, dir.name)
                     progress.delete()
                     changed()
+                    onTakenIn()
                     return GlowResult.CLEAN
                 }
                 save(index + 1)

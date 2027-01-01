@@ -9,5 +9,15 @@ import app.solstone.core.pl.PlHttpClient
 interface GlowWorkerHost {
     fun pendingGlows(): Int
     fun glowsHeldForJournal(): Boolean
-    fun deliverGlow(client: PlHttpClient, fingerprint: String, current: () -> Boolean): GlowResult
+
+    /** Glows wait here that [pendingGlows] leaves out, because the journal isn't known to take any. */
+    fun holdsBackGlows(): Boolean
+
+    /** [onTakenIn] runs each time the journal has a whole glow, once it is done with here. */
+    fun deliverGlow(
+        client: PlHttpClient,
+        fingerprint: String,
+        onTakenIn: () -> Unit,
+        current: () -> Boolean,
+    ): GlowResult
 }

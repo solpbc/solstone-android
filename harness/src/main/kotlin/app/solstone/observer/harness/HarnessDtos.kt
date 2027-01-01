@@ -116,6 +116,10 @@ data class HarnessBacklogStatus(
     val syncingLingers: Boolean = false,
     val networkPresent: Boolean = false,
     val pendingCountKnown: Boolean = true,
+    /** The paired journal is the one that last took something in from this device. */
+    val journalTookIn: Boolean = false,
+    /** A source keeps something here that can't go yet and that no count or held line above says. */
+    val holdsBack: Boolean = false,
 )
 
 /**

@@ -123,14 +123,18 @@ class PhoneApplication : ObserverApplication(
     override fun glowsHeldForJournal() =
         BuildConfig.GLOW && !AgeSignalGate.closed() && glow.delivery.heldForJournal()
 
+    override fun holdsBackGlows() =
+        BuildConfig.GLOW && !AgeSignalGate.closed() && !glow.supported.value && glow.delivery.pending() > 0
+
     override fun deliverGlow(
         client: app.solstone.core.pl.PlHttpClient,
         fingerprint: String,
+        onTakenIn: () -> Unit,
         current: () -> Boolean,
     ): app.solstone.core.observer.GlowResult {
         if (!BuildConfig.GLOW || AgeSignalGate.closed()) return app.solstone.core.observer.GlowResult.CLEAN
         runtime.container()
-        return glow.deliver(client, fingerprint, current)
+        return glow.deliver(client, fingerprint, onTakenIn, current)
     }
 
     private val sharedSourcesLazy = lazy { phoneSharedSources(this) }
@@ -346,6 +350,9 @@ class PhoneApplication : ObserverApplication(
 
         override fun foldersPending(): Int =
             app.solstone.platform.folders.FoldersRuntimes.current?.sealedPendingCount() ?: 0
+
+        override fun foldersHoldBack(): Boolean =
+            app.solstone.platform.folders.FoldersRuntimes.current?.holdsBack() == true
     }
 
     override fun hostHooks(): ObserverHostHooks = phoneHostHooks
