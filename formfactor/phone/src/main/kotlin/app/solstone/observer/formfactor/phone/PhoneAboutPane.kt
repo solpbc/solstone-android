@@ -3,8 +3,8 @@
 
 package app.solstone.observer.formfactor.phone
 
-import app.solstone.core.i18n.journalLocaleHeaderValue
 import app.solstone.core.i18n.phoneText
+import app.solstone.core.i18n.shouldShowEnglishPrivacyNotice
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -92,7 +92,7 @@ fun PhoneAboutPane(
             )
         }
         if (copyFailed) PaneNote(phoneText("android.about.couldn.t.copy.select.text"))
-        if (journalLocaleHeaderValue() != null) {
+        if (shouldShowEnglishPrivacyNotice()) {
             PaneNote(
                 text = phoneText("android.legal.english.notice.support"),
                 modifier = Modifier.testTag("aboutPrivacyEnglishNotice"),

@@ -3,8 +3,8 @@
 
 package app.solstone.observer.formfactor.phone
 
-import app.solstone.core.i18n.journalLocaleHeaderValue
 import app.solstone.core.i18n.phoneText
+import app.solstone.core.i18n.shouldShowEnglishPrivacyNotice
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -206,7 +206,7 @@ internal fun PhoneShelfContent(
                 modifier = Modifier.align(Alignment.CenterVertically).testTag("shelfVersion"),
             )
         }
-        if (journalLocaleHeaderValue() != null) {
+        if (shouldShowEnglishPrivacyNotice()) {
             Text(
                 text = phoneText("android.legal.english.notice.support"),
                 style = MaterialTheme.typography.bodySmall,

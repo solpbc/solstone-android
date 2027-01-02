@@ -197,9 +197,9 @@ android.calendar.all.only.history.phone.s = అన్నీ అంటే ఈ ప
 
 android.calendar.all.phone = ఈ పరికరంలో అన్నీ
 
-android.calendar.allow.calendar = క్యాలెండర్‌ను అనుమతించండి
+android.calendar.allow.calendar = క్యాలెండర్ యాక్సెస్‌కు అనుమతి ఇవ్వండి
 
-android.calendar.allow.calendar.access.preview.events = మీ ఈవెంట్‌ల ప్రివ్యూకు క్యాలెండర్ యాక్సెస్ అనుమతించండి. మీరు నిర్ధారించే వరకు ఏమీ చేర్చబడదు.
+android.calendar.allow.calendar.access.preview.events = మీ ఈవెంట్‌లను ముందుగా చూడటానికి క్యాలెండర్ యాక్సెస్‌కు అనుమతి ఇవ్వండి. మీరు నిర్ధారించే వరకు ఏ ఈవెంట్‌నూ జర్నల్‌కు జోడించదు.
 
 android.calendar.bringing.state.importcompleted.state.importtotal =
     { $done ->
@@ -229,9 +229,9 @@ android.calendar.last.n30.days = గత 30 రోజులు
 
 android.calendar.needs.permission = అనుమతి కావాలి
 
-android.calendar.no.complete.check.yet = పూర్తి తనిఖీ ఇంకా లేదు
+android.calendar.no.complete.check.yet = ఇంకా పూర్తి తనిఖీ జరగలేదు
 
-android.calendar.none.before.today = ఈ రోజుకు ముందు ఏవీ లేవు
+android.calendar.none.before.today = ఈ రోజు నుంచి మాత్రమే
 
 android.calendar.note.needs.attention.before.can = ఈ నోట్‌ను జర్నల్‌కు చేర్చే ముందు దాన్ని సరిచూడాలి.
 
@@ -249,7 +249,7 @@ android.calendar.resume.calendar = క్యాలెండర్ కొనస�
 
 android.calendar.six.months = ఆరు నెలలు
 
-android.calendar.what.s.already.journal.stays = క్యాలెండర్‌ను పాజ్ చేసినా, ఆఫ్ చేసినా, మీ జర్నల్‌లో ఇప్పటికే ఉన్నది అలాగే ఉంటుంది.
+android.calendar.what.s.already.journal.stays = క్యాలెండర్‌ను పాజ్ చేసినా, ఆఫ్ చేసినా, మీ జర్నల్‌లో ఇప్పటికే చేరిన ఈవెంట్‌లు అలాగే ఉంటాయి.
 
 android.calendar.while.calendar.solstone.app.checks = క్యాలెండర్ ఆన్‌లో ఉంటే solstone యాప్ దాన్ని బ్యాక్‌గ్రౌండ్‌లో తనిఖీ చేస్తుంది. android ఆ తనిఖీలను ఆలస్యం చేయవచ్చు.
 
@@ -295,7 +295,7 @@ android.import.add.journal = మీ జర్నల్‌కు చేర్చ�
 
 android.import.add.journal.n2 = మీ జర్నల్‌కు చేర్చండి
 
-android.import.adds.pdfs.audio.images.text = మీరు ఇక్కడ ఎంచుకున్న లేదా ఇతర యాప్‌ల నుండి పంచుకున్న ఏ ఫైల్‌నైనా చేర్చుతుంది. అది ఏమిటో మీ జర్నల్ తేల్చుకుంటుంది.
+android.import.adds.pdfs.audio.images.text = ఇక్కడ ఎంచుకున్న లేదా ఇతర యాప్‌ల నుంచి షేర్ చేసిన ఫైళ్లను మీ జర్నల్‌కు జోడించవచ్చు. మీ జర్నల్ ఫైల్ రకాన్ని గుర్తిస్తుంది.
 
 android.import.cancel.row.name = రద్దు చేయండి: { $name }
 
@@ -371,7 +371,7 @@ android.import.openscreenshots = స్క్రీన్‌షాట్‌ల�
 
 android.import.queue.offline = మీ జర్నల్ మళ్ళీ కనెక్ట్ అవ్వడానికి వేచి ఉంది.
 
-android.import.recent = ఇటీవలి
+android.import.recent = ఇటీవలి దిగుమతులు
 
 android.import.recent.all.history = మీ జర్నల్‌లో దిగుమతి చరిత్ర అంతా
 
@@ -960,7 +960,7 @@ android.push.on = ఆన్
 
 android.push.setting.up = సెటప్ చేస్తోంది
 
-android.push.short.heads.up.never.content = చిన్న సూచన మాత్రమే, కంటెంట్ ఎప్పుడూ ఉండదు
+android.push.short.heads.up.never.content = చిన్న నోటిఫికేషన్ మాత్రమే, అందులో జర్నల్ సమాచారం ఉండదు
 
 android.push.start.intake = స్వీకరణ ప్రారంభించండి
 
@@ -974,7 +974,7 @@ android.screenshots.addsscreenshotstakejournal = ఇది ఆన్‌లో �
 
 android.screenshots.all = అంతా
 
-android.screenshots.allowaccess = తర్వాతి స్క్రీన్‌లో ఈ ఫోల్డర్‌ను వాడి, యాక్సెస్ అనుమతించండి.
+android.screenshots.allowaccess = తదుపరి స్క్రీన్‌లో ఈ ఫోల్డర్‌ను ఉపయోగించే ఎంపికను ఎంచుకుని, యాక్సెస్‌కు అనుమతి ఇవ్వండి.
 
 android.screenshots.backfillinyourjournal =
     { $done ->
@@ -1016,7 +1016,7 @@ android.screenshots.lastyear = గత సంవత్సరం
 
 android.screenshots.llseehowmany = స్క్రీన్‌షాట్‌లు చేరకముందే అవి ఎన్ని ఉన్నాయో మీరు చూస్తారు.
 
-android.screenshots.nothingbeforetoday = ఈ రోజుకు ముందువి ఏమీ లేవు
+android.screenshots.nothingbeforetoday = ఈ రోజు నుంచి మాత్రమే
 
 android.screenshots.onlywhatsolstoneapp = స్క్రీన్‌షాట్‌లుగా గుర్తించిన వాటినే solstone యాప్ స్వీకరిస్తుంది.
 
@@ -1040,9 +1040,9 @@ android.screenshots.screenshotstakewaitdevice = మీరు జర్నల్�
 
 android.screenshots.screenshottoobigcome = ఈ స్క్రీన్‌షాట్ లోపలికి రావడానికి చాలా పెద్దది, కాబట్టి అది ఫోల్డర్‌లోనే ఉంటుంది.
 
-android.screenshots.solstoneapplooksnew = తెరిచినప్పుడు solstone యాప్ కొత్త స్క్రీన్‌షాట్‌ల కోసం చూస్తుంది. అవి మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు.
+android.screenshots.solstoneapplooksnew = solstone యాప్‌ను తెరిచినప్పుడు, కొత్త స్క్రీన్‌షాట్‌లు ఉన్నాయో లేదో తనిఖీ చేస్తుంది. అవి మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు.
 
-android.screenshots.solstoneapplooksnew2 = solstone యాప్ తెరిచినప్పుడు, అప్పుడప్పుడు బ్యాక్‌గ్రౌండ్‌లో కూడా కొత్త స్క్రీన్‌షాట్‌ల కోసం చూస్తుంది. అవి మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు.
+android.screenshots.solstoneapplooksnew2 = solstone యాప్‌ను తెరిచినప్పుడు, అప్పుడప్పుడు బ్యాక్‌గ్రౌండ్‌లో కూడా కొత్త స్క్రీన్‌షాట్‌లు ఉన్నాయో లేదో తనిఖీ చేస్తుంది. అవి మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు.
 
 android.screenshots.solstoneappreadsonly = solstone యాప్ మీరు ఎంచుకున్న ఫోల్డర్‌ను మాత్రమే చదువుతుంది.
 
@@ -1052,7 +1052,7 @@ android.screenshots.waitinggojournal = మీ జర్నల్‌కు వె
 
 android.screenshots.waitingjournalupdatescreenshots = జర్నల్ అప్‌డేట్ కోసం వేచి ఉంది. మీ స్క్రీన్‌షాట్‌లు ఈ పరికరంలో వేచి ఉంటాయి.
 
-android.screenshots.whatsalreadyjournal = మీరు పాజ్ చేసినా, లేదా దీన్ని ఆఫ్ చేసినా, మీ జర్నల్‌లో ఇప్పటికే ఉన్నది అలాగే ఉంటుంది.
+android.screenshots.whatsalreadyjournal = మీరు పాజ్ చేసినా, లేదా దీన్ని ఆఫ్ చేసినా, మీ జర్నల్‌లో ఇప్పటికే చేరిన స్క్రీన్‌షాట్‌లు అలాగే ఉంటాయి.
 
 android.screenshots.whilesolstoneapptakes = ఇది ఆన్‌లో ఉంటే solstone యాప్ మీ స్క్రీన్‌షాట్‌లను స్వీకరిస్తుంది. తీసిన నిమిషం ఆధారంగా ప్రతి స్క్రీన్‌షాట్‌ను మీ జర్నల్ ఉంచుకుంటుంది.
 
@@ -1144,13 +1144,13 @@ android.shelf.get.help = సహాయం పొందండి
 
 android.shelf.get.ntfy = ntfy పొందండి
 
-android.shelf.haptics = హాప్టిక్స్
+android.shelf.haptics = హాప్టిక్స్ (టచ్ వైబ్రేషన్)
 
 android.shelf.journal.holds.what.share.with = ఈ పరికరంలోని solstone యాప్‌తో మీరు పంచుకున్నదాన్ని మీ జర్నల్ ఉంచుతుంది.
 
 android.shelf.manufacturer.model = { $manufacturer } { $model }
 
-android.shelf.microphone.location.camera.android.settings = మైక్రోఫోన్, లొకేషన్ మరియు కెమెరా, android సెట్టింగ్‌లలో
+android.shelf.microphone.location.camera.android.settings = మైక్రోఫోన్, లొకేషన్, కెమెరా అనుమతులను android సెట్టింగ్‌లలో నిర్వహించండి.
 
 android.shelf.more.than.one.app.phone = ఈ ఫోన్‌లో ఒకటి కంటే ఎక్కువ యాప్‌లు నోటిఫికేషన్‌లు చేరవేయగలవు
 
@@ -1200,7 +1200,7 @@ android.shelf.unpair = పెయిరింగ్ తీసివేయండ�
 
 android.shelf.unpair.device = ఈ పరికరం పెయిరింగ్ తీసివేయాలా?
 
-android.shelf.when.there.s.something.worth = చూడదగినది ఏదైనా ఉన్నప్పుడు
+android.shelf.when.there.s.something.worth = జర్నల్‌లో చూడదగినది ఏదైనా ఉన్నప్పుడు
 
 android.shellactivity.confirmjournalsmark = నిలిచి ఉన్న సమాచారం పంపడానికి మీ జర్నల్ మార్క్‌ను నిర్ధారించండి.
 
@@ -2325,7 +2325,7 @@ android.phone.notice.local.phone = ఈ ఫోన్‌లో నోటిఫి�
 android.phone.notice.local.tablet = ఈ టాబ్లెట్‌లో నోటిఫికేషన్‌లు
 android.phone.notice.local.toggle = మీ జర్నల్ నుండి అలర్ట్‌లు
 android.phone.notice.perm.cta = android సెట్టింగ్‌లు తెరవండి
-android.phone.notice.perm.denied = solstone కోసం android నోటిఫికేషన్‌లు ఆఫ్‌లో ఉన్నాయి.
+android.phone.notice.perm.denied = android సెట్టింగ్‌లలో solstone నోటిఫికేషన్‌లు ఆఫ్‌లో ఉన్నాయి.
 android.phone.notice.test.failed = పరీక్ష నోటిఫికేషన్ పంపడం సాధ్యం కాలేదు.
 android.phone.notice.up.choose = డెలివరీ యాప్ ఎంచుకోండి
 android.phone.notice.up.insecure = ఈ డెలివరీ చిరునామా HTTPS వాడటం లేదు. మీ డెలివరీ యాప్‌లో సురక్షిత సర్వర్‌ను ఎంచుకోండి.
@@ -2374,7 +2374,7 @@ android.status.model.pendingcount.waiting = { $count ->
     [one] { $count } వేచి ఉంది
    *[other] { $count } వేచి ఉన్నాయి
 }
-android.status.offline.pair.again.detail = మీ జర్నల్ నడుస్తోందని, ఫైర్‌వాల్ దాన్ని అడ్డుకోవడం లేదని సరిచూడండి. మీరు నేరుగా కనెక్ట్ అవుతుంటే, మీ జర్నల్ ఈ పరికరం ఉన్న నెట్‌వర్క్‌లోనే ఉందో సరిచూడండి. దాని చిరునామాలు మారితే, మళ్ళీ పెయిరింగ్ చేస్తే అవి అప్‌డేట్ అవుతాయి.
+android.status.offline.pair.again.detail = మీ జర్నల్ నడుస్తోందో, ఫైర్‌వాల్ కనెక్షన్‌ను అడ్డుకుంటోందో సరిచూడండి. మీరు నేరుగా కనెక్ట్ అవుతుంటే, మీ జర్నల్ ఈ పరికరం ఉన్న నెట్‌వర్క్‌లోనే ఉందో సరిచూడండి. దాని చిరునామాలు మారితే, మళ్ళీ పెయిరింగ్ చేస్తే అవి అప్‌డేట్ అవుతాయి.
 android.status.pill.syncing = సింక్ అవుతోంది
 android.technical.held.remove.failed = ప్రస్తుతం ఈ కాపీని తొలగించడం సాధ్యం కాలేదు.
 android.technical.held.remove.title = ఈ పరికరం నుండి తొలగించాలా?

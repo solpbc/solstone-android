@@ -327,11 +327,11 @@ internal fun PaneChoiceUnsavedNote() {
 
 const val SUPPORT_SITE_URL = "https://support.solstone.app"
 internal const val SUPPORT_EMAIL = "support@solstone.app"
-internal const val PRIVACY_URL = "https://solpbc.org/privacy"
 internal const val SOURCE_URL = "https://github.com/solpbc/solstone-android"
 
 /**
- * Opens the published privacy policy.
+ * Opens the published privacy policy, using the localized `/<slug>/privacy` page when
+ * the app's language has a published translation and bare `/privacy` otherwise.
  *
  * ⚠ `solpbc.org`, not `solstone.app`, and that is settled rather than convenient:
  * `solpbc.org/privacy` is the policy the org publishes and the URL registered as the
@@ -344,7 +344,7 @@ internal const val SOURCE_URL = "https://github.com/solpbc/solstone-android"
 internal fun openPrivacyPolicy(context: android.content.Context) {
     val intent = android.content.Intent(
         android.content.Intent.ACTION_VIEW,
-        android.net.Uri.parse(PRIVACY_URL),
+        android.net.Uri.parse(app.solstone.core.i18n.privacyPolicyUrl()),
     ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(intent)

@@ -14,6 +14,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - status no longer says "everything is in your journal" while your phone still keeps an audio or screen recording it couldn't finish.
 - when the glow guide showed that microphone or camera access was off, its pictures could still show a lit microphone or an opening camera, and it still mentioned dragging the camera preview. those pictures now show the microphone muted or the camera closed, the camera-preview note stays hidden while camera access is off, and glow settings updates when you come back from android settings.
 - status no longer says "all caught up" or "everything is in your journal" while your phone holds a Garmin watch audio clip it couldn't finish or an item your journal couldn't take, or while a source is waiting for you to finish setting it up again. it says "connected" or "nothing waiting to sync" instead.
+- when the solstone app on android is in a language that has a translated privacy policy on solpbc.org, the privacy links in settings and about now open that language's page directly instead of following your browser's language, and the notice saying the policy is in English no longer appears.
+- in Telugu, labels and instructions across import, screenshots, folders, calendar, settings, notifications, and connection status now read more clearly.
 
 ## [2.1.88] - 2027-01-01
 
