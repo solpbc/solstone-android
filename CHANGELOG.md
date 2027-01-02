@@ -6,14 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.89] - 2027-01-01
+
 ### Fixed
 
 - one photo your journal couldn't take could hold up the rest of a folder. the other photos can now go through.
-- status said "all caught up" and "everything is in your journal" on a newly connected journal before anything from your phone had gone into it. it now says "connected" and "nothing waiting to sync" until something goes in. if you were already connected, you may see this until the next thing goes in.
-- status no longer says "all caught up" while notes, screenshots, glows or folder changes on your phone can't go in yet, such as when a folder is paused or your journal needs an update. it says "connected".
-- status no longer says "everything is in your journal" while your phone still keeps an audio or screen recording it couldn't finish.
+- after you connected a journal, status said "all caught up" and "everything is in your journal" before anything from your phone had gone into it. status now says "connected" and "nothing waiting to sync" until something goes in. if you were already connected, you may see this until the next thing goes in.
+- status no longer says "all caught up" while notes, screenshots, glows or folder changes your phone has picked up can't go into your journal yet, such as when a folder is paused or your journal needs an update.
 - when the glow guide showed that microphone or camera access was off, its pictures could still show a lit microphone or an opening camera, and it still mentioned dragging the camera preview. those pictures now show the microphone muted or the camera closed, the camera-preview note stays hidden while camera access is off, and glow settings updates when you come back from android settings.
-- status no longer says "all caught up" or "everything is in your journal" while your phone holds a Garmin watch audio clip it couldn't finish or an item your journal couldn't take, or while a source is waiting for you to finish setting it up again. it says "connected" or "nothing waiting to sync" instead.
+- status no longer says "all caught up" or "everything is in your journal" while your phone holds a recording or a Garmin watch audio clip it couldn't finish, or an item your journal couldn't take, or while a source is waiting for you to finish setting it up again. it says "connected" or "nothing waiting to sync" instead.
 
 ## [2.1.88] - 2027-01-01
 
